@@ -1,0 +1,18 @@
+<!-- Aliased so the resource tree is /qml/... while the files live under
+     src/ui/qml. QML resolves sibling components by resource directory, so the
+     alias structure has to mirror the import structure. -->
+<RCC>
+    <qresource prefix="/">
+        <file alias="qml/Main.qml">ui/qml/Main.qml</file>
+        <file alias="qml/EmptyDropView.qml">ui/qml/EmptyDropView.qml</file>
+        <file alias="qml/FileGrid.qml">ui/qml/FileGrid.qml</file>
+        <file alias="qml/FileTile.qml">ui/qml/FileTile.qml</file>
+        <file alias="qml/OptionsColumn.qml">ui/qml/OptionsColumn.qml</file>
+        <file alias="qml/CollapsibleSection.qml">ui/qml/CollapsibleSection.qml</file>
+        <file alias="qml/sections/DateSection.qml">ui/qml/sections/DateSection.qml</file>
+        <file alias="qml/sections/OutputSection.qml">ui/qml/sections/OutputSection.qml</file>
+        <file alias="qml/sections/RenameSection.qml">ui/qml/sections/RenameSection.qml</file>
+        <file alias="qml/sections/LocationSection.qml">ui/qml/sections/LocationSection.qml</file>
+        <file alias="qml/sections/OffsetBox.qml">ui/qml/sections/OffsetBox.qml</file>
+    </qresource>
+</RCC>

@@ -1,0 +1,147 @@
+#pragma once
+#include <QAbstractListModel>
+#include <QHash>
+#include <QSet>
+
+#include "core/BatchRunner.h"
+#include "core/DateChange.h"
+#include "core/GeoChange.h"
+#include "core/DatePlanner.h"
+#include "core/MediaFile.h"
+#include "core/MetadataReader.h"
+#include "core/RenameMask.h"
+#include "geo/GeoResolver.h"
+#include "ui/AppLibExport.h"
+#include "core/TagRecipe.h"
+
+class QThread;
+class MetadataWorker;
+
+// The grid's data source.
+//
+// The scan walks the filesystem on one thread and metadata is read in batches
+// through a persistent ExifTool session on another, so the window never blocks.
+// Rows appear as soon as the scan finds them and fill in afterwards, which is
+// what lets a folder of ten thousand files show something immediately.
+//
+// Thumbnails are not held here: QML asks ThumbnailImageProvider for them, and
+// only for the tiles actually on screen.
+//
+// It also holds the pending DatePlanner result. The preview QML draws and the
+// commands buildBatch() produces come from that same plan, so what the user
+// reads is by construction what gets written.
+class APPLIB_EXPORT FileGridModel : public QAbstractListModel {
+    Q_OBJECT
+public:
+    enum Roles {
+        PathRole = Qt::UserRole + 1,
+        FileNameRole,
+        KindRole,
+        SizeRole,
+        CaptureTimeRole,
+        SecondaryTextRole,  // what the tile shows under the name
+        BadgeRole,          // short kind/status marker
+        BadgeKindRole,      // so QML can colour it without matching on text
+        ThumbnailUrlRole,
+        ErrorRole,
+        HasPositionRole,
+        MetadataLoadedRole,
+        WillChangeRole,
+        TooltipRole,
+        NewFileNameRole,
+        GeoTextRole,
+        PendingGeoRole,
+    };
+    Q_ENUM(Roles)
+
+    // Kept parallel to BadgeRole so the delegate never has to compare strings,
+    // which would break the moment the UI is translated.
+    enum BadgeKind { NoBadge, VideoBadge, ReadOnlyBadge, ErrorBadge, BlockedBadge };
+    Q_ENUM(BadgeKind)
+
+    explicit FileGridModel(QObject* parent = nullptr);
+    ~FileGridModel() override;
+
+    int rowCount(const QModelIndex& parent = QModelIndex()) const override;
+    QVariant data(const QModelIndex& index, int role) const override;
+    QHash<int, QByteArray> roleNames() const override;
+
+    void load(const QStringList& paths, bool recursive);
+    void clear();
+
+    void setDateChange(const DateChange& change);
+    DateChange dateChange() const { return m_dateChange; }
+
+    // Empty disables renaming. An invalid mask is kept so the UI can show why.
+    void setRenameMask(const QString& mask);
+    QString renameMaskError() const;
+
+    void setGeoChange(const GeoChange& change);
+    // Empty when the track loaded, or when there is no track to load.
+    QString trackError() const { return m_trackError; }
+    int pendingGeoCount() const;
+
+    bool isLoading() const { return m_loading; }
+    int fileCount() const { return m_files.size(); }
+    int writableCount() const;
+    int unsupportedCount() const;
+    int plannedChangeCount() const;
+
+    // How many files in the pending batch this session has already written
+    // once. Only meaningful for a relative change; see DateChange::isRelative.
+    int plannedChangeAlreadyWrittenCount() const;
+    qint64 totalBytes() const;
+    qint64 plannedBytes() const;
+
+    // One item per file that will actually change. Files with nothing to do are
+    // left out rather than sent as empty commands, so the progress count means
+    // what it says.
+    QList<BatchRunner::Item> buildBatch(const TagRecipe::Options& options) const;
+
+    // The files the pending batch would touch, for the space check.
+    QList<MediaFile> filesToWrite() const;
+
+    // Records what happened to one file and queues a re-read, so the grid shows
+    // what is now on disk rather than what was intended.
+    void applyOutcome(const BatchRunner::Outcome& outcome);
+    void refreshWritten();
+
+signals:
+    void loadingChanged(bool loading);
+    void summaryChanged();
+    void sessionProblem(const QString& message);
+
+private:
+    void applyScanResults(const QList<MediaFile>& files);
+    void applyMetadata(const QHash<QString, MediaMetadata>& metadata);
+    void applyPreflight(const QHash<QString, QString>& problems);
+    void requestNextMetadataBatch();
+    void recomputePlans();
+    void recomputeAnchors();
+    void recomputeGeo();
+    // A file is worth writing when its date moves or its name does.
+    bool rowWillChange(int row) const;
+    void setLoading(bool loading);
+
+    QList<MediaFile> m_files;
+    QList<DatePlanner::Plan> m_plans;  // aligned with m_files
+    QHash<QString, int> m_rowByPath;
+    DateChange m_dateChange;
+    QString m_renameMaskText;
+    RenameMask m_renameMask{QString()};
+    QStringList m_newNames;  // aligned with m_files; empty entry means no rename
+
+    GeoChange m_geoChange;
+    QList<GeoPoint> m_anchors;               // from the track, or from the files
+    QList<GeoResolver::Result> m_geoResults; // aligned with m_files
+    QString m_trackError;
+
+    QThread* m_metadataThread = nullptr;
+    MetadataWorker* m_metadataWorker = nullptr;
+    int m_nextMetadataRow = 0;
+    bool m_metadataBusy = false;
+    QStringList m_pendingRefresh;
+    QSet<QString> m_writtenThisSession;
+
+    bool m_loading = false;
+};

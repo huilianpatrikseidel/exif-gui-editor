@@ -1,0 +1,371 @@
+#include "AppController.h"
+
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QLocale>
+
+#include "core/AppSettings.h"
+#include "core/FilenameDateParser.h"
+#include "core/PreflightCheck.h"
+#include "core/RenameMask.h"
+#include "geo/TrackLog.h"
+#include "core/TagRecipe.h"
+#include "exiftool/ExifToolLocator.h"
+#include "ui/ExportController.h"
+#include "ui/FileGridModel.h"
+
+namespace {
+
+// ExifTool rewrites through a sibling temporary; watching it grow is the only
+// way to know how far into a single multi-gigabyte file the write has got.
+// -progress reports whole files only, which for one 9.8 GB video is a bar that
+// does not move for a minute.
+constexpr const char* kExifToolTempSuffix = "_exiftool_tmp";
+constexpr int kProgressPollMs = 250;
+
+// Below this the fraction is noise: the file is written before the first poll.
+constexpr qint64 kWorthWatchingBytes = 64LL * 1024 * 1024;
+
+// Folders dropped or picked are walked recursively. The original tool made this
+// a checkbox that defaulted to off, which quietly ignored most of a library.
+constexpr bool kRecursiveScan = true;
+}  // namespace
+
+// ---------------------------------------------------------------------------
+
+DateChangeController::DateChangeController(QObject* parent) : QObject(parent) {}
+
+QStringList DateChangeController::knownFilenamePatterns() const {
+    return FilenameDateParser::knownPatterns();
+}
+
+DateChange DateChangeController::value() const {
+    DateChange change;
+    switch (m_mode) {
+        case Shift:        change.mode = DateChange::Mode::Shift; break;
+        case Absolute:     change.mode = DateChange::Mode::Absolute; break;
+        case FromFilename: change.mode = DateChange::Mode::FromFilename; break;
+        default:           change.mode = DateChange::Mode::None; break;
+    }
+    change.days = m_days;
+    change.hours = m_hours;
+    change.minutes = m_minutes;
+    change.seconds = m_seconds;
+    change.date = m_date;
+    change.time = m_time;
+    change.applyDate = m_applyDate;
+    change.applyTime = m_applyTime;
+    change.incrementSeconds = m_incrementSeconds;
+    change.setFileModified = m_setFileModified;
+    change.setFileCreated = m_setFileCreated;
+    return change;
+}
+
+// ---------------------------------------------------------------------------
+
+AppController::AppController(QObject* parent) : QObject(parent) {
+    m_model = new FileGridModel(this);
+    m_dateChange = new DateChangeController(this);
+    m_export = new ExportController(this);
+
+    connect(m_dateChange, &DateChangeController::changed, this, [this]() {
+        m_model->setDateChange(m_dateChange->value());
+    });
+
+    connect(m_model, &FileGridModel::summaryChanged, this, &AppController::stateChanged);
+    connect(m_model, &FileGridModel::loadingChanged, this, &AppController::stateChanged);
+    connect(m_model, &FileGridModel::sessionProblem, this, [this](const QString& message) {
+        // Not fatal: the grid still lists files and sizes. Only the dates are
+        // missing, so say so once instead of per file.
+        emit problem(tr("ExifTool unavailable"), message);
+    });
+
+    m_progressTimer = new QTimer(this);
+    m_progressTimer->setInterval(kProgressPollMs);
+    connect(m_progressTimer, &QTimer::timeout, this, &AppController::pollCurrentFile);
+
+    connect(m_export, &ExportController::progress, this,
+            [this](int done, int total, const QString& currentFile) {
+                m_exportDone = done;
+                m_exportTotal = total;
+                m_exportCurrentPath = currentFile;
+                m_exportCurrentFile =
+                    currentFile.isEmpty() ? QString() : QFileInfo(currentFile).fileName();
+                m_exportCurrentSize =
+                    currentFile.isEmpty() ? 0 : QFileInfo(currentFile).size();
+                m_exportFileFraction =
+                    m_exportCurrentSize >= kWorthWatchingBytes ? 0.0 : -1.0;
+                emit exportChanged();
+            });
+    connect(m_export, &ExportController::fileFinished, this,
+            [this](const BatchRunner::Outcome& outcome) {
+                m_model->applyOutcome(outcome);
+                // Only after the write succeeded, and only when a copy exists
+                // somewhere else to succeed into.
+                if (outcome.ok && removeOriginal()) {
+                    QFile::remove(outcome.path);
+                }
+            });
+    connect(m_export, &ExportController::finished, this, &AppController::onExportComplete);
+    connect(m_export, &ExportController::failedToStart, this,
+            [this](const QString& message) {
+                emit exportChanged();
+                emit stateChanged();
+                emit problem(tr("Cannot start ExifTool"), message);
+            });
+
+    const ExifToolLocator::Result located =
+        ExifToolLocator::locate(AppSettings::instance().exifToolPath());
+    m_exifToolStatus = located.ok() ? tr("ExifTool %1").arg(located.version)
+                                    : tr("ExifTool not found");
+    m_exifToolTooltip = located.ok() ? located.executable : located.error;
+}
+
+QAbstractListModel* AppController::fileModel() const { return m_model; }
+QObject* AppController::dateChangeObject() const { return m_dateChange; }
+
+bool AppController::hasFiles() const { return m_model->fileCount() > 0; }
+bool AppController::loading() const { return m_model->isLoading(); }
+QString AppController::exifToolStatus() const { return m_exifToolStatus; }
+QString AppController::exifToolTooltip() const { return m_exifToolTooltip; }
+bool AppController::exporting() const { return m_export->isBusy(); }
+
+bool AppController::canExport() const {
+    return m_model->plannedChangeCount() > 0 && !m_export->isBusy();
+}
+
+QString AppController::summaryText() const {
+    if (m_model->fileCount() == 0) return tr("No files loaded.");
+
+    QString text = tr("%n file(s)", "", m_model->fileCount()) + " · " +
+                   QLocale().formattedDataSize(m_model->totalBytes(), 1,
+                                               QLocale::DataSizeIecFormat);
+    if (m_model->unsupportedCount() > 0) {
+        text += " · " + tr("%n cannot be written", "", m_model->unsupportedCount());
+    }
+
+    // The byte count is the honest measure of what Export costs: rewriting one
+    // 9.8 GB video is a very different proposition from a hundred JPEGs.
+    const int changeCount = m_model->plannedChangeCount();
+    if (changeCount > 0) {
+        text += "\n" + tr("%n file(s) will change", "", changeCount) + " · " +
+                QLocale().formattedDataSize(m_model->plannedBytes(), 1,
+                                            QLocale::DataSizeIecFormat) +
+                tr(" to rewrite");
+    }
+    return text;
+}
+
+QString AppController::statusText() const {
+    if (m_model->isLoading()) return tr("Reading metadata…");
+    if (m_model->fileCount() > 0) {
+        return tr("%n file(s) loaded", "", m_model->fileCount());
+    }
+    return {};
+}
+
+void AppController::setDestinationFolder(const QString& folder) {
+    // Accepts a file:// URL as well, because that is what a QML FolderDialog
+    // hands back.
+    const QString path =
+        folder.startsWith("file:") ? QUrl(folder).toLocalFile() : folder;
+    if (m_destinationFolder == path) return;
+    m_destinationFolder = path;
+    emit outputChanged();
+    emit stateChanged();
+}
+
+void AppController::setRemoveOriginal(bool remove) {
+    if (m_removeOriginal == remove) return;
+    m_removeOriginal = remove;
+    emit outputChanged();
+}
+
+void AppController::setRenameMask(const QString& mask) {
+    if (m_renameMask == mask) return;
+    m_renameMask = mask;
+    m_model->setRenameMask(mask);
+    emit outputChanged();
+    emit stateChanged();
+}
+
+QString AppController::renameMaskError() const { return m_model->renameMaskError(); }
+QString AppController::defaultRenameMask() const { return RenameMask::defaultMask(); }
+QStringList AppController::renameTokens() const { return RenameMask::describeTokens(); }
+
+void AppController::pushGeoChange() {
+    switch (m_geoMode) {
+        case GeoTrackLog:   m_geo.mode = GeoChange::Mode::TrackLog; break;
+        case GeoNeighbours: m_geo.mode = GeoChange::Mode::Neighbours; break;
+        default:            m_geo.mode = GeoChange::Mode::None; break;
+    }
+    m_model->setGeoChange(m_geo);
+    emit outputChanged();
+    emit stateChanged();
+}
+
+void AppController::setGeoMode(int mode) {
+    if (m_geoMode == mode) return;
+    m_geoMode = mode;
+    pushGeoChange();
+}
+
+void AppController::setTrackFile(const QString& file) {
+    // A QML FileDialog hands back a file:// URL.
+    const QString path = file.startsWith("file:") ? QUrl(file).toLocalFile() : file;
+    if (m_geo.trackFile == path) return;
+    m_geo.trackFile = path;
+    pushGeoChange();
+}
+
+void AppController::setGeoMaxInterpolationSecs(int seconds) {
+    if (m_geo.maxInterpolationSecs == seconds) return;
+    m_geo.maxInterpolationSecs = seconds;
+    pushGeoChange();
+}
+
+void AppController::setGeoMaxExtrapolationSecs(int seconds) {
+    if (m_geo.maxExtrapolationSecs == seconds) return;
+    m_geo.maxExtrapolationSecs = seconds;
+    pushGeoChange();
+}
+
+QString AppController::geoStatus() const {
+    if (m_geoMode == GeoNone) return QString();
+
+    const QString problem = m_model->trackError();
+    if (!problem.isEmpty()) return problem;
+
+    const int pending = m_model->pendingGeoCount();
+    if (pending == 0) {
+        return tr("No file is close enough in time to be given a position.");
+    }
+    return tr("%n file(s) will get a position.", "", pending);
+}
+
+void AppController::openUrls(const QList<QUrl>& urls) {
+    QStringList paths;
+    for (const QUrl& url : urls) {
+        if (url.isLocalFile()) paths << url.toLocalFile();
+    }
+    openPaths(paths);
+}
+
+void AppController::openPaths(const QStringList& paths) {
+    if (paths.isEmpty()) return;
+    m_model->load(paths, kRecursiveScan);
+}
+
+QString AppController::exportConfirmation() const {
+    const int count = m_model->plannedChangeCount();
+    const qint64 bytes = m_model->plannedBytes();
+
+    QString message =
+        tr("%n file(s) will be rewritten in place, %1 in total.\n\n"
+           "The originals are replaced. Continue?", "", count)
+            .arg(QLocale().formattedDataSize(bytes, 1, QLocale::DataSizeIecFormat));
+
+    // A shift reads each file's current time and moves it, so exporting twice
+    // moves it twice. "Set to" and "Read from the filename" recompute the same
+    // target instead, which makes them no-ops the second time round - the
+    // planner reports nothing to change and Export disables itself. So this
+    // warning belongs to the relative mode alone; adding it everywhere would
+    // train people to click through it.
+    const int repeats = m_model->plannedChangeAlreadyWrittenCount();
+    if (m_dateChange->value().isRelative() && repeats > 0) {
+        message = tr("%n of these file(s) were already written once in this session.\n\n"
+                     "This is a relative adjustment, so it applies on top of the change "
+                     "already made rather than replacing it.\n\n", "", repeats) +
+                  message;
+    }
+    return message;
+}
+
+void AppController::startExport() {
+    if (m_export->isBusy()) return;
+
+    TagRecipe::Options options;
+    options.quickTimeUtc = AppSettings::instance().quickTimeUtc();
+    options.destinationDirectory = m_destinationFolder;
+    // The track goes to every file; the per-file position is set by the model,
+    // which is the only place that knows what GeoResolver decided for each one.
+    if (m_geo.mode == GeoChange::Mode::TrackLog) {
+        options.geoTrackFile = m_geo.trackFile;
+    }
+    options.geoMaxInterpolationSecs = m_geo.maxInterpolationSecs;
+    options.geoMaxExtrapolationSecs = m_geo.maxExtrapolationSecs;
+    const DateChange change = m_dateChange->value();
+    options.setFileModified = change.setFileModified;
+    options.setFileCreated = change.setFileCreated;
+
+    const QList<BatchRunner::Item> items = m_model->buildBatch(options);
+    if (items.isEmpty()) return;
+
+    // Running out of room halfway through leaves a partial temporary beside a
+    // file that has not been replaced. Cheaper to refuse up front.
+    const PreflightCheck::SpaceCheck space =
+        PreflightCheck::checkSpace(m_model->filesToWrite(), m_destinationFolder);
+    if (!space.ok) {
+        emit problem(tr("Not enough space"), space.explanation);
+        return;
+    }
+
+    const ExifToolLocator::Result located =
+        ExifToolLocator::locate(AppSettings::instance().exifToolPath());
+    if (!located.ok()) {
+        emit problem(tr("Cannot start ExifTool"), located.error);
+        return;
+    }
+
+    m_exportDone = 0;
+    m_exportTotal = items.size();
+    m_exportCurrentFile.clear();
+    emit exportChanged();
+    emit stateChanged();
+
+    m_export->start(located.executable, items);
+    m_progressTimer->start();
+}
+
+void AppController::pollCurrentFile() {
+    if (m_exportCurrentPath.isEmpty() || m_exportCurrentSize < kWorthWatchingBytes) return;
+
+    const qint64 written =
+        QFileInfo(m_exportCurrentPath + QString::fromLatin1(kExifToolTempSuffix)).size();
+    const double fraction =
+        qBound(0.0, double(written) / double(m_exportCurrentSize), 1.0);
+
+    // Only report forward motion: the temporary vanishes when the file is done,
+    // and a fraction snapping back to zero reads as a failure.
+    if (fraction > m_exportFileFraction) {
+        m_exportFileFraction = fraction;
+        emit exportChanged();
+    }
+}
+
+void AppController::cancelExport() {
+    m_export->cancel();
+}
+
+void AppController::onExportComplete(int succeeded, int failed, bool cancelled) {
+    m_progressTimer->stop();
+    m_exportFileFraction = -1.0;
+    m_exportCurrentPath.clear();
+
+    // Re-read what is now on disk rather than trusting the intent.
+    m_model->refreshWritten();
+
+    QString summary;
+    if (cancelled) {
+        summary = tr("Cancelled after %n file(s).", "", succeeded + failed) + "\n";
+    }
+    summary += tr("%n written", "", succeeded);
+    if (failed > 0) {
+        summary += "\n" + tr("%n failed — see the tiles marked in red", "", failed);
+    }
+
+    emit exportChanged();
+    emit stateChanged();
+    emit exportFinished(summary, failed > 0);
+}

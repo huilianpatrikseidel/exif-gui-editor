@@ -1,0 +1,28 @@
+build/
+build-asan/
+.vscode/
+.idea/
+.vs/
+.cache/
+*.exe
+*.dll
+*.pdb
+*.ilk
+*.lib
+*.exp
+*.obj
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+Makefile
+*.sln
+*.vcxproj*
+*.dir/
+Deploy/
+Installer/*_Setup.exe
+
+# ExifTool is vendored by tools/fetch-exiftool.ps1 rather than committed:
+# 508 files and 33 MB do not belong in the history.
+vendor/exiftool/
+
+scratch/

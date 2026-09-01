@@ -1,0 +1,112 @@
+# Decisions
+
+Settled trade-offs, recorded so they are not re-litigated.
+
+## Drive ExifTool as a subprocess rather than parsing containers
+
+ExifTool is thirty thousand lines of format knowledge covering formats this project would
+otherwise reimplement badly. The cost is a Perl process and a text protocol; `-stay_open`
+reduces the former from roughly 300 ms per file to about 5 ms.
+
+## Keep `-api LargeFileSupport=1` even though 13.59 defaults it on
+
+The project was planned on the belief that EXIF Date Changer failed on large videos because
+it never passed this option. Measurement in phase 1 showed the belief was half wrong: the
+option is the correct mechanism, but its default flipped to `1` somewhere between 12.52 and
+13.59, so on a current ExifTool the flag is a no-op. See
+[../03-exiftool-reference/large-files-and-quicktime.md](../03-exiftool-reference/large-files-and-quicktime.md)
+for the two-version comparison.
+
+It stays because a default that changed once can change again, because the 12.x default was
+`0`, and because Settings lets a user point at their own ExifTool. It costs one argument.
+
+The consequence worth stating plainly: with 13.59 in place, EXIF Date Changer's remaining
+failure on large files is inside EXIF Date Changer. Replacing it is still the answer —
+that is the component being replaced — but this app is not "the version that passes the
+missing flag".
+
+## Bundle ExifTool instead of requiring an install
+
+The bug that motivated this project came from a stale bundled copy, which argues for the
+opposite. The deciding factor is reproducibility: behaviour must not change with whatever
+is on the user's `PATH`. The compromise is that an explicit path in Settings **wins over
+the bundle**, so a newer ExifTool can be tested without rebuilding.
+
+Note this reverses the search order written in the original plan, which put the bundle
+first. As planned, the setting could never take effect while the bundle existed, which
+made it useless.
+
+## Topaz-style shell instead of the EXIF Date Changer tab layout
+
+The original packs five tabs of options above a folder picker, with no view of the files
+being changed. Reversing that — files on the left, options on the right, nothing written
+until Export — is what makes a pre-flight preview possible at all.
+
+## Reuse ExifTool's geotag interpolation via a synthetic GPX
+
+For "these three files are in sequence and only the first has GPS", the obvious
+implementation is a bespoke interpolator. Instead `SyntheticGpxWriter` builds a GPX in
+memory from the anchors and hands it to `-geotag`, which reuses ExifTool's interpolation
+along with its `GeoMaxIntSecs` / `GeoMaxExtSecs` tolerances for free.
+
+`GeoPoint::interpolate` still exists, but for previewing the result in the grid — not for
+deciding what gets written.
+
+## The repeat-export warning is limited to relative changes
+
+After a successful export the files are re-read and the pending change is applied to the
+new values, so the controls stay as the user left them. For a shift that means the grid
+immediately shows another shift of the same size waiting to be committed - press Export
+twice and everything moves by double.
+
+Warning on every re-export would be wrong, because the hazard is not general. `Absolute`
+and `FromFilename` compute a target that does not depend on the stored value, so a second
+run produces the identical result: `DatePlanner` reports nothing to change and Export
+disables itself with no special handling. Only `Shift` reads the current time and moves it.
+
+So `DateChange::isRelative()` gates the warning, and `FileGridModel` remembers which paths
+this session already wrote so the message can say how many are affected. Both behaviours
+are pinned by `onlyShiftCompoundsWhenExportedTwice`.
+
+The alternative - resetting the section to "Leave dates alone" after each run - was
+rejected: it throws away settings the user may want to apply to a second folder, and it
+would fire on the modes where nothing can go wrong.
+
+## The UI is Qt Quick with FluentWinUI3, not QWidgets
+
+Decided at phase 3, after the widget UI already worked. FluentWinUI3 is a Qt Quick Controls
+style with no widget equivalent, and it is the only way to get one consistent Fluent look
+across platforms - native widget styles give three different looks instead.
+
+Timing drove it more than preference: phases 4 to 8 are almost entirely new UI, so the
+rewrite cost roughly triples if deferred. At phase 3 it was about 1,200 lines, all of it
+inside `src/ui`.
+
+The evidence that the layering was right is that the 46 tests passed before and after
+without a single change: the four libraries never moved. See
+[../02-architecture/ui-styling.md](../02-architecture/ui-styling.md).
+
+## The controller layer lives in a library, not the executable
+
+`AppController`, `FileGridModel`, `ExportController` and `ThumbnailImageProvider` were
+compiled into the executable, which meant the test binary could not link them. Whole paths -
+writing copies to a destination folder, deleting originals afterwards - could only be
+checked by driving the UI, and driving a native `FolderDialog` through UI automation tests
+the Windows shell rather than this project.
+
+Moving them into `AppLib` turned that from an automation problem into a linking one. The
+three tests that now cover it run headless in ctest, use real files and the real ExifTool,
+and assert on what is on disk afterwards.
+
+It paid immediately: the extraction surfaced
+`QMetaObject::invokeMethod: No such method BatchRunner::stop()` - the string-based invoke in
+`ExportController`'s destructor had never matched anything, so the ExifTool child process was
+never asked to exit. A GUI-subsystem binary had been swallowing that warning.
+
+## Console test binary
+
+The sibling SamplerEditor project builds its tests as a GUI-subsystem executable and
+documents that a failing case therefore cannot be identified from CI logs. Building a
+console binary costs nothing and avoids inheriting that.
+
+*Last verified: 2026-08-31*

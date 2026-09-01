@@ -1,0 +1,13 @@
+# Normalise line endings in the repository and check out native.
+# Without this every file shows as modified on a machine with a different
+# autocrlf setting.
+* text=auto
+
+*.cpp   text diff=cpp
+*.h     text diff=cpp
+*.qml   text
+*.cmake text
+*.md    text
+*.ps1   text eol=crlf
+*.rc.in text eol=crlf
+*.iss   text eol=crlf

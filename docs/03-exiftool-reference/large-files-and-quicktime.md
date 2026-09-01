@@ -1,0 +1,128 @@
+# ExifTool behaviour this project depends on
+
+Findings measured against ExifTool **13.59** on Windows. Every claim here was checked
+against the shipped Perl source or a real file, not against documentation.
+
+## Files larger than 4 GB
+
+`WriteQuickTime.pl` reads an extended (64-bit) atom header and refuses to continue unless
+the option is set:
+
+```perl
+} elsif (not $et->Options('LargeFileSupport')) {
+    $et->Error('End of processing at large atom (LargeFileSupport not enabled)');
+    last;
+}
+```
+
+`QuickTime.pm` has the mirror check on the read path.
+
+**The default changed between the versions that matter.** In 13.59 the Options table reads
+`[ 'LargeFileSupport', 1, 'flag indicating support of 64-bit file offsets' ]`; through the
+12.x series it was `0`.
+
+Measured, not inferred. A synthetic 4.3 GB MP4 was built by appending a second `mdat` with
+a 64-bit extended header to a real 1.4 MB Samsung clip, leaving `moov` and the original
+`mdat` byte-identical so chunk offsets stayed valid (a sparse file, so the padding cost no
+disk until written):
+
+| ExifTool | Writing `QuickTime:CreateDate` |
+|---|---|
+| 12.52 | `Error: End of processing at large atom (LargeFileSupport not enabled)` |
+| 13.59 | `1 image files updated`, and the value reads back correctly |
+
+So passing `-api LargeFileSupport=1` on 13.59 changes nothing. It is kept as version
+pinning — see the invariant in [CLAUDE.md](../../CLAUDE.md) — not as a fix.
+
+### Verified on the real file
+
+`carnavalia-extendido.mp4`, 9,765,989,938 bytes: `ftyp` → `moov` (4.48 MB) → a 64-bit
+`mdat` of 9,761,503,856 bytes, two `co64` boxes and one small `stco`. 4K, 23.976 fps,
+1:34:38.
+
+Driven through the app's own `ExifToolSession` on a copy, writing every QuickTime date tag
+from a single value with `-api QuickTimeUTC=1`:
+
+- **42.6 s**, exit status 0, no warnings.
+- All `QuickTime`, `Track*` and `Media*` dates landed on `23:30:10` UTC from a typed local
+  `20:30:10` (UTC−3); `UserData` got `20:30:10-03:00`, XMP got `20:30:10`.
+- `QuickTime:ModifyDate` came out **consistent with `CreateDate`**. In the source file it
+  was three hours out of step — the defect described in [CLAUDE.md](../../CLAUDE.md).
+- Output size byte-identical to the input, so `moov` did not grow and nothing shifted. The
+  `stco` promotion hazard therefore never triggered; it remains a pre-flight case for files
+  where `moov` does grow.
+- Three 32 MB samples across `mdat` (start, middle, end) hash identically to the original,
+  while `moov` differs. The media data was not touched.
+
+Duration, resolution, frame rate and audio format all still read back correctly afterwards.
+
+### Atoms other than `mdat` cannot be rewritten past a size limit
+
+The first attempt at the synthetic file appended a giant `free` atom instead of an `mdat`,
+and 13.59 refused it outright:
+
+```
+Error: 'free' atom is too large for rewriting (4403 MB)
+```
+
+That is a different gate (`$size > $maxReadLen` in `WriteQuickTime.pl`), and it is not
+about `LargeFileSupport`. ExifTool streams `mdat` past its buffer but reads every other
+atom into memory, so an oversized `free`, `skip` or `uuid` blocks the whole rewrite
+regardless of version or options. `PreflightCheck` needs to cover it.
+
+### The other case that still fails
+
+If a file above 4 GB uses 32-bit `stco` offsets and the edit pushes them past the 4 GB
+mark, ExifTool gives up rather than promoting the box:
+
+```perl
+$et->Error("Can't yet promote $tag offset to 64 bits");
+```
+
+`PreflightCheck` detects `stco` in a large file and reports it before the batch starts.
+Muxers generally emit `co64` for files this size, so it is rare — but silent failure
+halfway through a multi-GB rewrite is not an acceptable way to discover it.
+
+`moof`/`mfra` (fragmented MP4) and `sidx`/`saio` are refused outright by
+`WriteQuickTime.pl`; pre-flight covers those too.
+
+## Dates
+
+QuickTime stores `mvhd`, `tkhd` and `mdhd` times as UTC per the specification. XMP and the
+`UserData` atoms carry local time. See the invariant in [CLAUDE.md](../../CLAUDE.md) for
+the measured example and what the app must do about it.
+
+API options that matter: `QuickTimeUTC` (default off), `WindowsLongPath` (default on when
+`Win32::API` is available, and it is in the Windows build), `WindowsWideFile`.
+
+## Geotagging
+
+`-geotag` accepts GPX, NMEA RMC/GGA/GLL, KML, IGC, Garmin XML and TCX, Magellan PMGNTRK,
+Honeywell PTNTHPR, Winplus Beacon text, Bramor gEO, Google Takeout JSON and CSV.
+
+Interpolation and extrapolation are tunable through the API: `GeoMaxIntSecs` (default
+1800), `GeoMaxExtSecs` (1800), `GeoMaxHDOP`, `GeoMaxPDOP`, `GeoMinSats`.
+
+**`-geotag` writes only EXIF/GPS/XMP groups** — the `Geotag` pseudo-tag in `ExifTool.pm`
+is declared `AllowGroup => '(exif|gps|xmp|xmp-exif)'`. That makes it useless on its own for
+MP4. See the invariant in [CLAUDE.md](../../CLAUDE.md).
+
+`©xyz` (`GPSCoordinates`) appears in three separate QuickTime tables in `QuickTime.pm`:
+`UserData` (the iPhone form), `Keys`/`ItemList` as `@xyz` (marked `Avoid`), and a third
+table annotated "written by Google Photos". ISO-6709 conversion is handled by
+`ConvertISO6709` / `ConvInvISO6709`.
+
+## Offline reverse geocoding
+
+`Geolocation.dat` (3.15 MB) ships inside the standard Windows ExifTool distribution, so
+`-geolocate=geotag` resolves city, region, country and — usefully — `GeolocationTimeZone`
+with no network access. That last one is the only way the app can know a file's real
+timezone rather than assuming the machine's.
+
+## Formats
+
+Read/write for JPEG, TIFF, HEIC, most raw formats, MP4, MOV, M4V, 3GP.
+**Read-only** for MKV/WebM, AVI and WMV — the grid must show this as a badge rather than
+letting a batch discover it midway.
+
+*Last verified: 2026-08-31*

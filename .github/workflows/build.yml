@@ -1,0 +1,52 @@
+name: Build and Test
+
+on:
+  push:
+    branches: [ "master" ]
+  pull_request:
+    branches: [ "master" ]
+
+jobs:
+  build:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      # Report every platform independently instead of cancelling the others.
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Install Linux system dependencies
+      if: runner.os == 'Linux'
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y libgl1-mesa-dev libxkbcommon-dev
+
+    - name: Install Qt
+      uses: jurplel/install-qt-action@v4
+      with:
+        # 6.8 LTS is what aqt mirrors reliably on all three platforms. Svg ships
+        # with the base install; Location is not needed until the map lands in
+        # phase 6, and CMake only probes for it.
+        version: '6.8.1'
+
+    # ExifTool is not vendored in the repository (508 files, 33 MB). The suite is
+    # written to pass without it - ExifToolLocator must report a reason rather
+    # than a version - but installing it exercises the success path too.
+    - name: Install ExifTool
+      if: runner.os == 'Linux'
+      run: sudo apt-get install -y libimage-exiftool-perl
+
+    - name: Configure CMake
+      run: cmake -B ${{github.workspace}}/build -DCMAKE_BUILD_TYPE=Release
+
+    - name: Build
+      run: cmake --build ${{github.workspace}}/build --config Release --parallel 4
+
+    - name: Run Tests
+      # QT_QPA_PLATFORM is set as a test property in tests/CMakeLists.txt, so
+      # headless runners need nothing extra here.
+      run: ctest --test-dir ${{github.workspace}}/build -C Release --output-on-failure

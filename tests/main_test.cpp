@@ -1,0 +1,1628 @@
+#include <QGuiApplication>
+#include <QSettings>
+#include <QTemporaryDir>
+#include <QtTest>
+
+#include <QDir>
+#include <QFileInfo>
+#include <QDataStream>
+#include <QJsonObject>
+
+#include "core/AppSettings.h"
+#include "ui/AppController.h"
+#include "ui/FileGridModel.h"
+#include "core/BatchRunner.h"
+#include "core/PreflightCheck.h"
+#include "core/RenameMask.h"
+#include "core/DateChange.h"
+#include "core/DatePlanner.h"
+#include "core/FileScanner.h"
+#include "core/FilenameDateParser.h"
+#include "core/TagRecipe.h"
+#include "core/MediaFile.h"
+#include "core/MetadataReader.h"
+#include "exiftool/ExifToolCommand.h"
+#include "exiftool/ExifToolLocator.h"
+#include "exiftool/ExifToolSession.h"
+#include "geo/GeoPoint.h"
+#include "geo/GeoResolver.h"
+#include "geo/GeoTagRecipe.h"
+#include "geo/SyntheticGpxWriter.h"
+#include "geo/TrackLog.h"
+#include "imaging/ThumbnailProvider.h"
+
+namespace {
+
+// The vendored copy is what ships, so test that one. Fall back to whatever the
+// locator finds, and let the caller skip when there is nothing at all.
+QString exifToolForTests() {
+#ifdef EGE_VENDORED_EXIFTOOL
+    const QString vendored = QString::fromUtf8(EGE_VENDORED_EXIFTOOL);
+    if (QFileInfo::exists(vendored)) return vendored;
+#endif
+    const ExifToolLocator::Result located = ExifToolLocator::locate();
+    return located.ok() ? located.executable : QString();
+}
+
+// Builds an MP4 atom: a big-endian size covering header plus payload, the
+// four-character type, then the payload. Enough to construct the container
+// shapes PreflightCheck has to recognise without shipping binary fixtures.
+QByteArray atom(const char* type, const QByteArray& payload) {
+    QByteArray result;
+    QDataStream stream(&result, QIODevice::WriteOnly);
+    stream.setByteOrder(QDataStream::BigEndian);
+    stream << quint32(8 + payload.size());
+    result.append(type, 4);
+    result.append(payload);
+    return result;
+}
+
+// Wraps track points in a minimal GPX document.
+//
+// Written as joined lines rather than a raw string literal on purpose: moc's
+// lexer loses track inside R"(...)", and the generated main_test.moc came out
+// empty, which surfaces as "undefined reference to vtable" at link time. XML
+// attributes use single quotes so nothing needs escaping.
+QByteArray gpxFixture(const QStringList& points) {
+    QString document = "<?xml version='1.0'?>"
+                       "<gpx version='1.1' xmlns='http://www.topografix.com/GPX/1/1'>"
+                       "<trk><trkseg>";
+    document += points.join("");
+    document += "</trkseg></trk></gpx>";
+    return document.toUtf8();
+}
+
+// A JPEG with no metadata of its own. ExifTool creates the EXIF block when
+// asked to write a tag, which is exactly the path the app takes for a photo
+// straight out of a scanner or an editor.
+bool writeBlankJpeg(const QString& path) {
+    QImage image(64, 48, QImage::Format_RGB32);
+    image.fill(Qt::darkCyan);
+    return image.save(path, "JPEG");
+}
+
+}  // namespace
+
+class ExifGuiEditorTests : public QObject {
+    Q_OBJECT
+
+private slots:
+    // --- GeoPoint ------------------------------------------------------------
+
+    void geoPointRejectsNullIsland() {
+        GeoPoint zeroed;
+        QVERIFY2(!zeroed.isValid(),
+                 "(0,0) is a zeroed field far more often than a real fix");
+
+        GeoPoint santaMaria;
+        santaMaria.latitude = -29.68472;
+        santaMaria.longitude = -53.80694;
+        QVERIFY(santaMaria.isValid());
+    }
+
+    void geoPointRejectsOutOfRange() {
+        GeoPoint p;
+        p.latitude = 91.0;
+        p.longitude = 10.0;
+        QVERIFY(!p.isValid());
+
+        p.latitude = 10.0;
+        p.longitude = 181.0;
+        QVERIFY(!p.isValid());
+    }
+
+    void geoPointInterpolatesMidpoint() {
+        const QDateTime start = QDateTime(QDate(2026, 8, 30), QTime(18, 0, 0), QTimeZone::UTC);
+
+        GeoPoint before;
+        before.latitude = -29.0;
+        before.longitude = -53.0;
+        before.timestamp = start;
+
+        GeoPoint after;
+        after.latitude = -30.0;
+        after.longitude = -54.0;
+        after.timestamp = start.addSecs(600);
+
+        const GeoPoint middle =
+            GeoPoint::interpolate(before, after, start.addSecs(300));
+
+        QVERIFY(middle.isValid());
+        QCOMPARE(middle.latitude, -29.5);
+        QCOMPARE(middle.longitude, -53.5);
+        QCOMPARE(middle.timestamp, start.addSecs(300));
+    }
+
+    void geoPointInterpolationNeedsTimestamps() {
+        GeoPoint before;
+        before.latitude = -29.0;
+        before.longitude = -53.0;  // no timestamp
+
+        GeoPoint after;
+        after.latitude = -30.0;
+        after.longitude = -54.0;
+        after.timestamp = QDateTime::currentDateTimeUtc();
+
+        QVERIFY(!GeoPoint::interpolate(before, after, after.timestamp).isValid());
+    }
+
+    void geoPointCarriesAltitudeOnlyWhenBothHaveIt() {
+        const QDateTime start = QDateTime(QDate(2026, 8, 30), QTime(18, 0, 0), QTimeZone::UTC);
+
+        GeoPoint before;
+        before.latitude = -29.0;
+        before.longitude = -53.0;
+        before.altitude = 100.0;
+        before.hasAltitude = true;
+        before.timestamp = start;
+
+        GeoPoint after;
+        after.latitude = -30.0;
+        after.longitude = -54.0;
+        after.timestamp = start.addSecs(100);  // hasAltitude stays false
+
+        QVERIFY(!GeoPoint::interpolate(before, after, start.addSecs(50)).hasAltitude);
+
+        after.altitude = 200.0;
+        after.hasAltitude = true;
+        const GeoPoint both = GeoPoint::interpolate(before, after, start.addSecs(50));
+        QVERIFY(both.hasAltitude);
+        QCOMPARE(both.altitude, 150.0);
+    }
+
+    // --- AppSettings ---------------------------------------------------------
+
+    void quickTimeUtcDefaultsOn() {
+        // mvhd/tkhd/mdhd are UTC by specification. Defaulting this off would
+        // silently shift every video by the machine's UTC offset.
+        QVERIFY(AppSettings::instance().quickTimeUtc());
+    }
+
+    void settingsRoundTrip() {
+        AppSettings& settings = AppSettings::instance();
+
+        settings.setExifToolPath("D:/somewhere/exiftool.exe");
+        QCOMPARE(settings.exifToolPath(), QString("D:/somewhere/exiftool.exe"));
+
+        settings.setQuickTimeUtc(false);
+        QVERIFY(!settings.quickTimeUtc());
+        settings.setQuickTimeUtc(true);
+        QVERIFY(settings.quickTimeUtc());
+
+        settings.setExifToolPath(QString());
+    }
+
+    // --- ExifToolLocator -----------------------------------------------------
+
+    void locatorReportsEitherVersionOrReason() {
+        // CI has no exiftool; the dev machine does. Both outcomes are valid, but
+        // a result that is neither usable nor explained is a bug.
+        const ExifToolLocator::Result result = ExifToolLocator::locate();
+        if (result.ok()) {
+            QVERIFY(!result.version.isEmpty());
+            QVERIFY(result.version.toDouble() >= ExifToolLocator::minimumVersion());
+        } else {
+            QVERIFY2(!result.error.isEmpty(),
+                     "a failed lookup must say why it failed");
+        }
+    }
+
+    void locatorPrefersAnExplicitOverride() {
+        // A path that does not exist must not silently win, but it also must not
+        // stop the search - the bundled copy and PATH are still tried.
+        const ExifToolLocator::Result result =
+            ExifToolLocator::locate("D:/definitely/not/here/exiftool.exe");
+        if (!result.ok()) {
+            QVERIFY(result.error.contains("does not exist"));
+        }
+    }
+
+    // --- ThumbnailProvider ---------------------------------------------------
+
+    void thumbnailScalesDownAndKeepsAspect() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+
+        const QString path = dir.filePath("wide.png");
+        QImage source(400, 200, QImage::Format_RGB32);
+        source.fill(Qt::red);
+        QVERIFY(source.save(path));
+
+        QVERIFY(ThumbnailProvider::canDecodeDirectly(path));
+
+        const ThumbnailProvider::Result thumb =
+            ThumbnailProvider::thumbnailFor(path, QSize(100, 100));
+        QVERIFY(!thumb.isNull());
+        QCOMPARE(thumb.source, ThumbnailProvider::Source::Decoded);
+        QCOMPARE(thumb.image.size(), QSize(100, 50));
+    }
+
+    // --- ExifToolCommand ------------------------------------------------------
+
+    void commandAlwaysCarriesLargeFileSupport() {
+        // Redundant against ExifTool 13.59, where it is already the default, and
+        // pinned regardless: the 12.x default was 0, and Settings lets a user
+        // point at their own binary. If this ever stops being emitted, files
+        // above 4 GB fail on exactly those setups and nowhere else.
+        const QStringList args = ExifToolCommand().arguments();
+        const int index = args.indexOf("LargeFileSupport=1");
+        QVERIFY2(index > 0, "every command must carry -api LargeFileSupport=1");
+        QCOMPARE(args.at(index - 1), QString("-api"));
+    }
+
+    void commandSplitsTwoPartOptions() {
+        // ExifTool reads one argument per line and takes an option's value as a
+        // separate argument. "-api LargeFileSupport=1" on a single line is
+        // accepted and silently ignored, which is the worst possible failure.
+        const QStringList args = ExifToolCommand().arguments();
+        for (const QString& arg : args) {
+            QVERIFY2(!arg.contains(' ') || !arg.startsWith('-'),
+                     qPrintable(QString("'%1' packs an option and its value into "
+                                        "one argument").arg(arg)));
+        }
+        QVERIFY(args.contains("-charset"));
+        QVERIFY(args.contains("filename=UTF8"));
+        QVERIFY(args.contains("exiftool=UTF8"));
+    }
+
+    void commandPutsFilesLast() {
+        ExifToolCommand command;
+        command.addFile("a.jpg").tag("CreateDate").addFile("b.mp4").json();
+
+        const QStringList args = command.arguments();
+        QCOMPARE(args.at(args.size() - 2), QString("a.jpg"));
+        QCOMPARE(args.last(), QString("b.mp4"));
+        QVERIFY(args.contains("-json"));
+        QVERIFY(args.indexOf("-CreateDate") < args.indexOf("a.jpg"));
+    }
+
+    void commandBuildsTagForms() {
+        ExifToolCommand command;
+        command.tag("QuickTime:CreateDate")
+            .setTag("XMP:Rights", "Huilian Patrik")
+            .shiftTag("AllDates", "0:0:0 1:0:0", true)
+            .shiftTag("AllDates", "0:0:0 0:30:0", false)
+            .copyTag("FileCreateDate", "CreateDate")
+            .setTag("gps:all", QString());
+
+        const QStringList args = command.arguments();
+        QVERIFY(args.contains("-QuickTime:CreateDate"));
+        QVERIFY(args.contains("-XMP:Rights=Huilian Patrik"));
+        QVERIFY(args.contains("-AllDates+=0:0:0 1:0:0"));
+        QVERIFY(args.contains("-AllDates-=0:0:0 0:30:0"));
+        QVERIFY(args.contains("-FileCreateDate<CreateDate"));
+        QVERIFY2(args.contains("-gps:all="), "an empty value deletes the tag");
+    }
+
+    // --- ExifToolSession ------------------------------------------------------
+
+    void sessionStartsAndAnswers() {
+        const QString exe = exifToolForTests();
+        if (exe.isEmpty()) QSKIP("no exiftool available");
+
+        ExifToolSession session;
+        QString error;
+        QVERIFY2(session.start(exe, &error), qPrintable(error));
+        QVERIFY(session.isRunning());
+
+        ExifToolCommand version;
+        version.add("-ver");
+        const ExifToolResult result = session.run(version, 30000);
+
+        QVERIFY2(result.ok, qPrintable(result.firstError()));
+        QCOMPARE(result.status, 0);
+        QVERIFY(result.stdOut.toDouble() > 0.0);
+
+        session.stop();
+        QVERIFY(!session.isRunning());
+    }
+
+    void sessionAcceptsLargeFileSupportOption() {
+        // Proves the option is understood rather than merely passed. An unknown
+        // API option makes ExifTool warn on stderr; a real one is silent.
+        const QString exe = exifToolForTests();
+        if (exe.isEmpty()) QSKIP("no exiftool available");
+
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString photo = dir.filePath("probe.jpg");
+        QVERIFY(writeBlankJpeg(photo));
+
+        ExifToolSession session;
+        QVERIFY(session.start(exe));
+
+        ExifToolCommand read;
+        read.json().tag("FileType").addFile(photo);
+        const ExifToolResult result = session.run(read, 30000);
+
+        QVERIFY2(result.ok, qPrintable(result.firstError()));
+        QVERIFY2(!result.stdErr.contains("Unknown API option", Qt::CaseInsensitive),
+                 qPrintable(result.stdErr));
+        QCOMPARE(result.json.size(), 1);
+        QCOMPARE(result.json.at(0).toObject().value("FileType").toString(),
+                 QString("JPEG"));
+    }
+
+    void sessionRoundTripsADate() {
+        // Write then read back through the same session: the end-to-end proof
+        // that the protocol, the encoding and the argument shape all line up.
+        const QString exe = exifToolForTests();
+        if (exe.isEmpty()) QSKIP("no exiftool available");
+
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString photo = dir.filePath("dated.jpg");
+        QVERIFY(writeBlankJpeg(photo));
+
+        ExifToolSession session;
+        QVERIFY(session.start(exe));
+
+        ExifToolCommand write;
+        write.add("-overwrite_original")
+            .setTag("AllDates", "2025:11:28 19:30:10")
+            .addFile(photo);
+        const ExifToolResult written = session.run(write, 60000);
+        QVERIFY2(written.ok, qPrintable(written.firstError()));
+
+        ExifToolCommand read;
+        read.json().tag("DateTimeOriginal").tag("CreateDate").addFile(photo);
+        const ExifToolResult readBack = session.run(read, 30000);
+        QVERIFY2(readBack.ok, qPrintable(readBack.firstError()));
+        QCOMPARE(readBack.json.size(), 1);
+
+        const QJsonObject tags = readBack.json.at(0).toObject();
+        QCOMPARE(tags.value("DateTimeOriginal").toString(),
+                 QString("2025:11:28 19:30:10"));
+        QCOMPARE(tags.value("CreateDate").toString(),
+                 QString("2025:11:28 19:30:10"));
+    }
+
+    void sessionHandlesAccentedPaths() {
+        // The target library is full of paths like
+        // "Galeria Samsung/huilian-patrik/concertos". Getting the charset
+        // options or the stdin encoding wrong breaks exactly these and nothing
+        // else, so it has to be tested with real accents.
+        const QString exe = exifToolForTests();
+        if (exe.isEmpty()) QSKIP("no exiftool available");
+
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QVERIFY(QDir(dir.path()).mkpath(QString::fromUtf8("coração/apresentações")));
+
+        const QString photo =
+            dir.filePath(QString::fromUtf8("coração/apresentações/ação nº1.jpg"));
+        QVERIFY(writeBlankJpeg(photo));
+
+        ExifToolSession session;
+        QVERIFY(session.start(exe));
+
+        ExifToolCommand read;
+        read.json().tag("FileName").tag("FileType").addFile(photo);
+        const ExifToolResult result = session.run(read, 30000);
+
+        QVERIFY2(result.ok, qPrintable(result.firstError()));
+        QCOMPARE(result.json.size(), 1);
+        QCOMPARE(result.json.at(0).toObject().value("FileName").toString(),
+                 QString::fromUtf8("ação nº1.jpg"));
+    }
+
+    void sessionStaysUsableAfterAnError() {
+        // A failed command must not desynchronise the sentinel exchange - if it
+        // did, one missing file would poison the rest of the batch.
+        const QString exe = exifToolForTests();
+        if (exe.isEmpty()) QSKIP("no exiftool available");
+
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString photo = dir.filePath("good.jpg");
+        QVERIFY(writeBlankJpeg(photo));
+
+        ExifToolSession session;
+        QVERIFY(session.start(exe));
+
+        ExifToolCommand bad;
+        bad.json().tag("FileType").addFile(dir.filePath("does-not-exist.jpg"));
+        const ExifToolResult failure = session.run(bad, 30000);
+        QVERIFY(!failure.ok);
+        QVERIFY(failure.status != 0);
+        QVERIFY(!failure.firstError().isEmpty());
+        QVERIFY2(failure.transportError.isEmpty(),
+                 "an ExifTool-level error is not a transport failure");
+
+        ExifToolCommand good;
+        good.json().tag("FileType").addFile(photo);
+        const ExifToolResult recovered = session.run(good, 30000);
+        QVERIFY2(recovered.ok, qPrintable(recovered.firstError()));
+        QCOMPARE(recovered.json.at(0).toObject().value("FileType").toString(),
+                 QString("JPEG"));
+    }
+
+    void sessionTreatsRejectedTagsAsFailure() {
+        // ExifTool exits 0 and prints "1 image files updated" even when it
+        // refused individual tags. Found the hard way against a real 9.8 GB
+        // video: seven date tags rejected, exit status 0, and the session called
+        // it success. In a batch that is silent partial corruption.
+        const QString exe = exifToolForTests();
+        if (exe.isEmpty()) QSKIP("no exiftool available");
+
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString photo = dir.filePath("partial.jpg");
+        QVERIFY(writeBlankJpeg(photo));
+
+        ExifToolSession session;
+        QVERIFY(session.start(exe));
+
+        // A date with no time: ExifTool accepts it for XMP and rejects it for
+        // EXIF DateTimeOriginal, so one command produces both outcomes.
+        ExifToolCommand mixed;
+        mixed.add("-overwrite_original")
+            .setTag("EXIF:DateTimeOriginal", "2025:11:28")
+            .setTag("XMP:CreateDate", "2025:11:28")
+            .addFile(photo);
+        const ExifToolResult result = session.run(mixed, 60000);
+
+        QVERIFY2(!result.warnings.isEmpty(), "the rejected tag must be reported");
+        QVERIFY(result.hasSevereWarnings());
+        QVERIFY2(!result.ok, "a partially applied write is not a success");
+        QVERIFY2(result.transportError.isEmpty(),
+                 "the session itself was fine - only ExifTool objected");
+    }
+
+    void sessionRefusesToRunWhenStopped() {
+        ExifToolSession session;
+        ExifToolCommand command;
+        command.add("-ver");
+
+        const ExifToolResult result = session.run(command, 5000);
+        QVERIFY(!result.ok);
+        QVERIFY(!result.transportError.isEmpty());
+    }
+
+    void thumbnailDeclinesWhatQtCannotDecode() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+
+        const QString path = dir.filePath("clip.mp4");
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write("not really an mp4");
+        file.close();
+
+        QVERIFY(!ThumbnailProvider::canDecodeDirectly(path));
+
+        // On Windows the shell still answers for an unreadable .mp4, but with a
+        // per-type icon rather than a picture of the content. The grid has to be
+        // able to tell those apart, so the source must never claim Decoded.
+        const ThumbnailProvider::Result thumb =
+            ThumbnailProvider::thumbnailFor(path, QSize(100, 100));
+        QVERIFY(thumb.source != ThumbnailProvider::Source::Decoded);
+        if (!ThumbnailProvider::platformThumbnailsAvailable()) {
+            QVERIFY(thumb.isNull());
+        }
+    }
+
+    // --- MediaFile / FileScanner ---------------------------------------------
+
+    void mediaFileClassifiesByExtension() {
+        QCOMPARE(MediaFile::kindForPath("a/b/photo.JPG"), MediaFile::Kind::Photo);
+        QCOMPARE(MediaFile::kindForPath("clip.mp4"), MediaFile::Kind::Video);
+        QCOMPARE(MediaFile::kindForPath("raw.CR3"), MediaFile::Kind::Photo);
+
+        // Recognised but unwritable: the grid must be able to say so up front
+        // instead of a batch discovering it halfway through.
+        QCOMPARE(MediaFile::kindForPath("movie.mkv"), MediaFile::Kind::ReadOnly);
+        QCOMPARE(MediaFile::kindForPath("old.avi"), MediaFile::Kind::ReadOnly);
+
+        QCOMPARE(MediaFile::kindForPath("notes.txt"), MediaFile::Kind::Unknown);
+        QCOMPARE(MediaFile::kindForPath("noextension"), MediaFile::Kind::Unknown);
+    }
+
+    void mediaFileWritabilityFollowsKind() {
+        MediaFile photo;
+        photo.kind = MediaFile::Kind::Photo;
+        QVERIFY(photo.isWritable());
+
+        MediaFile readOnly;
+        readOnly.kind = MediaFile::Kind::ReadOnly;
+        QVERIFY(!readOnly.isWritable());
+    }
+
+    void scannerWalksFoldersAndSkipsNoise() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QDir root(dir.path());
+        QVERIFY(root.mkpath("nested/deeper"));
+
+        for (const QString& relative :
+             {QString("a.jpg"), QString("b.mp4"), QString("readme.txt"),
+              QString("nested/c.png"), QString("nested/deeper/d.mkv")}) {
+            QFile file(root.filePath(relative));
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            file.write("x");
+        }
+
+        FileScanner::Options flat;
+        flat.recursive = false;
+        const QList<MediaFile> shallow = FileScanner::scan({dir.path()}, flat);
+        QCOMPARE(shallow.size(), 2);  // a.jpg and b.mp4; readme.txt ignored
+
+        FileScanner::Options deep;
+        deep.recursive = true;
+        const QList<MediaFile> all = FileScanner::scan({dir.path()}, deep);
+        QCOMPARE(all.size(), 4);  // + nested/c.png and the read-only .mkv
+
+        // Sorted by path, so the grid order does not depend on how the drop was
+        // assembled.
+        for (int i = 1; i < all.size(); ++i) {
+            QVERIFY(all.at(i - 1).path < all.at(i).path);
+        }
+
+        deep.includeReadOnly = false;
+        QCOMPARE(FileScanner::scan({dir.path()}, deep).size(), 3);
+    }
+
+    void scannerDeduplicatesOverlappingDrops() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString photo = QDir(dir.path()).filePath("only.jpg");
+        QFile file(photo);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write("x");
+        file.close();
+
+        // Dropping a folder together with a file inside it is an easy accident
+        // and must not produce the same file twice.
+        FileScanner::Options options;
+        const QList<MediaFile> results =
+            FileScanner::scan({dir.path(), photo, dir.path()}, options);
+        QCOMPARE(results.size(), 1);
+    }
+
+    // --- MetadataReader ------------------------------------------------------
+
+    void parsesExifDateTimeForms() {
+        QCOMPARE(MetadataReader::parseDateTime("2025:11:28 19:30:10"),
+                 QDateTime(QDate(2025, 11, 28), QTime(19, 30, 10)));
+
+        QCOMPARE(MetadataReader::parseDateTime("2025:11:28 19:30:10.250"),
+                 QDateTime(QDate(2025, 11, 28), QTime(19, 30, 10)));
+
+        const QDateTime withOffset =
+            MetadataReader::parseDateTime("2025:11:28 19:30:10-03:00");
+        QVERIFY(withOffset.isValid());
+        QCOMPARE(withOffset.offsetFromUtc(), -3 * 3600);
+        QCOMPARE(withOffset.toUTC().time(), QTime(22, 30, 10));
+
+        const QDateTime utc = MetadataReader::parseDateTime("2025:11:28 22:30:10Z");
+        QVERIFY(utc.isValid());
+        QCOMPARE(utc.offsetFromUtc(), 0);
+    }
+
+    void rejectsUnusableDateValues() {
+        // Cameras leave this behind constantly. Parsed naively it becomes a real
+        // date around year zero and sorts to the top of the grid as if genuine.
+        QVERIFY(!MetadataReader::parseDateTime("0000:00:00 00:00:00").isValid());
+
+        // QuickTime ContentCreateDate is often just a year.
+        QVERIFY(!MetadataReader::parseDateTime("2025").isValid());
+
+        QVERIFY(!MetadataReader::parseDateTime("").isValid());
+        QVERIFY(!MetadataReader::parseDateTime("not a date").isValid());
+        QVERIFY(!MetadataReader::parseDateTime("2025:13:45 99:99:99").isValid());
+    }
+
+    void captureTimePrefersTheRightTagPerKind() {
+        QHash<QString, QString> tags;
+        tags.insert("ExifIFD:DateTimeOriginal", "2025:11:28 19:30:10");
+        tags.insert("QuickTime:CreateDate", "2025:11:28 22:30:10");
+        tags.insert("System:FileModifyDate", "2026:09:01 09:22:18-03:00");
+
+        QString source;
+        const QDateTime photo =
+            MetadataReader::pickCaptureTime(tags, MediaFile::Kind::Photo, &source);
+        QCOMPARE(source, QString("ExifIFD:DateTimeOriginal"));
+        QCOMPARE(photo.time(), QTime(19, 30, 10));
+
+        // A video has no DateTimeOriginal; mvhd's CreateDate is the equivalent,
+        // and picking the EXIF tag here would be a three-hour error.
+        const QDateTime video =
+            MetadataReader::pickCaptureTime(tags, MediaFile::Kind::Video, &source);
+        QCOMPARE(source, QString("QuickTime:CreateDate"));
+        QCOMPARE(video.time(), QTime(22, 30, 10));
+    }
+
+    void captureTimeFallsBackToTheFileDateLast() {
+        QHash<QString, QString> tags;
+        tags.insert("ExifIFD:DateTimeOriginal", "0000:00:00 00:00:00");  // unusable
+        tags.insert("System:FileModifyDate", "2026:09:01 09:22:18-03:00");
+
+        QString source;
+        const QDateTime picked =
+            MetadataReader::pickCaptureTime(tags, MediaFile::Kind::Photo, &source);
+        QVERIFY(picked.isValid());
+        QCOMPARE(source, QString("System:FileModifyDate"));
+    }
+
+    // --- DateChange / FilenameDateParser / DatePlanner -----------------------
+
+    void shiftUsesCalendarDaysNotFixedSeconds() {
+        DateChange change;
+        change.mode = DateChange::Mode::Shift;
+        change.days = 1;
+        change.hours = 2;
+        change.minutes = 3;
+        change.seconds = 4;
+
+        const QDateTime from(QDate(2025, 11, 28), QTime(19, 30, 10));
+        QCOMPARE(change.shifted(from),
+                 QDateTime(QDate(2025, 11, 29), QTime(21, 33, 14)));
+
+        // Negative fields move backwards.
+        DateChange back;
+        back.mode = DateChange::Mode::Shift;
+        back.hours = -3;
+        QCOMPARE(back.shifted(from), QDateTime(QDate(2025, 11, 28), QTime(16, 30, 10)));
+    }
+
+    void noopDetectionCoversEveryMode() {
+        QVERIFY(DateChange().isNoop());
+
+        DateChange emptyShift;
+        emptyShift.mode = DateChange::Mode::Shift;
+        QVERIFY(emptyShift.isNoop());
+
+        // A zero offset with a per-file increment is not a no-op: it is exactly
+        // how a burst that shares one second gets spread into a sequence.
+        emptyShift.incrementSeconds = 1;
+        QVERIFY(!emptyShift.isNoop());
+
+        DateChange absolute;
+        absolute.mode = DateChange::Mode::Absolute;
+        absolute.applyDate = false;
+        absolute.applyTime = false;
+        QVERIFY(absolute.isNoop());
+
+        // Setting a filesystem stamp is a change even with no capture edit.
+        DateChange filesystemOnly;
+        filesystemOnly.setFileCreated = true;
+        QVERIFY(!filesystemOnly.isNoop());
+    }
+
+    void parsesTheLibrarysFilenamePatterns() {
+        // Every one of these comes from the folders this app was written for.
+        const auto samsung = FilenameDateParser::parse("20230624_194503.jpg");
+        QVERIFY(samsung.ok());
+        QVERIFY(samsung.hasTime);
+        QCOMPARE(samsung.dateTime, QDateTime(QDate(2023, 6, 24), QTime(19, 45, 3)));
+
+        const auto pixel = FilenameDateParser::parse("PXL_20230624_194503123.mp4");
+        QVERIFY(pixel.ok());
+        QCOMPARE(pixel.dateTime, QDateTime(QDate(2023, 6, 24), QTime(19, 45, 3)));
+
+        const auto dotted = FilenameDateParser::parse("2023-06-24 19.45.03.jpg");
+        QVERIFY(dotted.ok());
+        QCOMPARE(dotted.dateTime, QDateTime(QDate(2023, 6, 24), QTime(19, 45, 3)));
+
+        // WhatsApp carries no time; midnight, and the caller is told.
+        const auto whatsapp = FilenameDateParser::parse("IMG-20230624-WA0001.jpg");
+        QVERIFY(whatsapp.ok());
+        QVERIFY(!whatsapp.hasTime);
+        QCOMPARE(whatsapp.dateTime.date(), QDate(2023, 6, 24));
+
+        // The broken-clock files really in the library.
+        const auto epoch = FilenameDateParser::parse("19800101_000030.JPG");
+        QVERIFY(epoch.ok());
+        QCOMPARE(epoch.dateTime, QDateTime(QDate(1980, 1, 1), QTime(0, 0, 30)));
+    }
+
+    void refusesToInventDatesFromArbitraryNumbers() {
+        // The failure mode that matters: a loose parser reads "2020" out of a
+        // sequence number and silently sets a whole folder to 1 January.
+        QVERIFY(!FilenameDateParser::parse("IMG_2020.jpg").ok());
+        QVERIFY(!FilenameDateParser::parse("DSC00123.jpg").ok());
+        QVERIFY(!FilenameDateParser::parse("holiday.jpg").ok());
+
+        // Four digits that are not a plausible year.
+        QVERIFY(!FilenameDateParser::parse("12340101_000000.jpg").ok());
+
+        // Impossible calendar values.
+        QVERIFY(!FilenameDateParser::parse("20231345_000000.jpg").ok());
+
+        // A dated folder must not decide the date of what is inside it.
+        QVERIFY(!FilenameDateParser::parse("/photos/2023-06-24/holiday.jpg").ok());
+    }
+
+    void plannerSkipsWhatItCannotAnswerFor() {
+        QList<MediaFile> files;
+
+        MediaFile dated;
+        dated.path = "a.jpg";
+        dated.kind = MediaFile::Kind::Photo;
+        dated.captureTime = QDateTime(QDate(2025, 1, 1), QTime(12, 0, 0));
+        files << dated;
+
+        MediaFile undated;  // metadata read, but the file simply has no date
+        undated.path = "b.jpg";
+        undated.kind = MediaFile::Kind::Photo;
+        files << undated;
+
+        MediaFile unwritable;
+        unwritable.path = "c.mkv";
+        unwritable.kind = MediaFile::Kind::ReadOnly;
+        unwritable.captureTime = QDateTime(QDate(2025, 1, 1), QTime(12, 0, 0));
+        files << unwritable;
+
+        DateChange shift;
+        shift.mode = DateChange::Mode::Shift;
+        shift.hours = 1;
+
+        const QList<DatePlanner::Plan> plans = DatePlanner::plan(files, shift);
+        QCOMPARE(plans.size(), 3);
+
+        QVERIFY(plans.at(0).willChange);
+        QCOMPARE(plans.at(0).newTime, QDateTime(QDate(2025, 1, 1), QTime(13, 0, 0)));
+
+        // A relative change with nothing to be relative to must not invent one.
+        QVERIFY(!plans.at(1).willChange);
+        QVERIFY(!plans.at(1).skipReason.isEmpty());
+
+        QVERIFY(!plans.at(2).willChange);
+        QVERIFY(plans.at(2).skipReason.contains("cannot be written"));
+    }
+
+    void plannerIncrementsOnlyAcrossChangedFiles() {
+        QList<MediaFile> files;
+        for (int i = 0; i < 3; ++i) {
+            MediaFile file;
+            file.path = QString("burst%1.jpg").arg(i);
+            file.kind = MediaFile::Kind::Photo;
+            files << file;
+        }
+        // The middle one is unwritable, so it must not consume an increment and
+        // leave a hole in the sequence.
+        files[1].kind = MediaFile::Kind::ReadOnly;
+
+        DateChange change;
+        change.mode = DateChange::Mode::Absolute;
+        change.date = QDate(2025, 11, 28);
+        change.time = QTime(20, 0, 0);
+        change.incrementSeconds = 10;
+
+        const QList<DatePlanner::Plan> plans = DatePlanner::plan(files, change);
+        QCOMPARE(plans.at(0).newTime, QDateTime(QDate(2025, 11, 28), QTime(20, 0, 0)));
+        QVERIFY(!plans.at(1).willChange);
+        QCOMPARE(plans.at(2).newTime, QDateTime(QDate(2025, 11, 28), QTime(20, 0, 10)));
+    }
+
+    void plannerKeepsTheHalfTheUserDidNotSet() {
+        MediaFile file;
+        file.path = "a.jpg";
+        file.kind = MediaFile::Kind::Photo;
+        file.captureTime = QDateTime(QDate(2007, 9, 3), QTime(14, 21, 13));
+
+        // "Set the time, keep the date" - the two checkboxes in the original.
+        DateChange timeOnly;
+        timeOnly.mode = DateChange::Mode::Absolute;
+        timeOnly.applyDate = false;
+        timeOnly.time = QTime(9, 0, 0);
+
+        const QList<DatePlanner::Plan> plans = DatePlanner::plan({file}, timeOnly);
+        QCOMPARE(plans.at(0).newTime, QDateTime(QDate(2007, 9, 3), QTime(9, 0, 0)));
+    }
+
+    void onlyShiftCompoundsWhenExportedTwice() {
+        // The whole reason the repeat warning is limited to one mode.
+        //
+        // Simulates a completed export by moving each file's capture time to
+        // what was written, then re-planning the same change. Absolute and
+        // FromFilename recompute an identical target, so the second pass reports
+        // nothing to do and the Export button disables itself unaided. Shift
+        // reads the stored value and moves it again.
+        const auto exportThenReplan = [](const DateChange& change) {
+            MediaFile file;
+            file.path = "20230624_194503.jpg";
+            file.kind = MediaFile::Kind::Photo;
+            file.captureTime = QDateTime(QDate(2023, 6, 24), QTime(19, 45, 3));
+
+            const QList<DatePlanner::Plan> first = DatePlanner::plan({file}, change);
+            if (!first.at(0).willChange) return false;
+
+            file.captureTime = first.at(0).newTime;  // the write landed
+            return DatePlanner::plan({file}, change).at(0).willChange;
+        };
+
+        DateChange shift;
+        shift.mode = DateChange::Mode::Shift;
+        shift.hours = 2;
+        QVERIFY(shift.isRelative());
+        QVERIFY2(exportThenReplan(shift), "a shift must still be pending, hence the warning");
+
+        DateChange absolute;
+        absolute.mode = DateChange::Mode::Absolute;
+        absolute.date = QDate(2025, 11, 28);
+        absolute.time = QTime(20, 30, 10);
+        QVERIFY(!absolute.isRelative());
+        QVERIFY2(!exportThenReplan(absolute),
+                 "setting an absolute date twice must be a no-op");
+
+        DateChange fromName;
+        fromName.mode = DateChange::Mode::FromFilename;
+        QVERIFY(!fromName.isRelative());
+        QVERIFY2(!exportThenReplan(fromName),
+                 "the filename did not change, so neither should the date");
+    }
+
+    // --- TagRecipe -----------------------------------------------------------
+
+    void recipeWritesEveryDateTagFromOneValue() {
+        // The invariant. The source 9.8 GB video has QuickTime:ModifyDate three
+        // hours out of step with its own CreateDate precisely because something
+        // wrote them separately.
+        MediaFile video;
+        video.path = "clip.mp4";
+        video.kind = MediaFile::Kind::Video;
+
+        const QDateTime when(QDate(2025, 11, 28), QTime(20, 30, 10));
+        const QStringList args =
+            TagRecipe::forFile(video, when, TagRecipe::Options()).arguments();
+
+        const QString expected = "=2025:11:28 20:30:10";
+        for (const QString& tag : TagRecipe::videoDateTags()) {
+            QVERIFY2(args.contains("-" + tag + expected),
+                     qPrintable("missing or divergent: " + tag));
+        }
+    }
+
+    void recipeAppliesQuickTimeUtcToVideoOnly() {
+        const QDateTime when(QDate(2025, 11, 28), QTime(20, 30, 10));
+
+        MediaFile video;
+        video.kind = MediaFile::Kind::Video;
+        video.path = "clip.mp4";
+        QVERIFY(TagRecipe::forFile(video, when, TagRecipe::Options())
+                    .arguments()
+                    .contains("QuickTimeUTC=1"));
+
+        // A JPEG has no QuickTime atoms; the option would be noise, and mixing
+        // it in is why batches have to be grouped by kind.
+        MediaFile photo;
+        photo.kind = MediaFile::Kind::Photo;
+        photo.path = "a.jpg";
+        QVERIFY(!TagRecipe::forFile(photo, when, TagRecipe::Options())
+                     .arguments()
+                     .contains("QuickTimeUTC=1"));
+
+        TagRecipe::Options literal;
+        literal.quickTimeUtc = false;
+        QVERIFY(!TagRecipe::forFile(video, when, literal)
+                     .arguments()
+                     .contains("QuickTimeUTC=1"));
+    }
+
+    void recipeChoosesInPlaceOrDestination() {
+        MediaFile photo;
+        photo.kind = MediaFile::Kind::Photo;
+        photo.path = "a.jpg";
+        const QDateTime when(QDate(2025, 11, 28), QTime(20, 30, 10));
+
+        QVERIFY(TagRecipe::forFile(photo, when, TagRecipe::Options())
+                    .arguments()
+                    .contains("-overwrite_original"));
+
+        TagRecipe::Options toFolder;
+        toFolder.destinationDirectory = QDir::tempPath();
+        const QStringList args = TagRecipe::forFile(photo, when, toFolder).arguments();
+        QVERIFY(args.contains("-o"));
+        // -o and -overwrite_original together make no sense; ExifTool would be
+        // asked to both copy and replace.
+        QVERIFY(!args.contains("-overwrite_original"));
+    }
+
+    void recipeIsEmptyWhenThereIsNothingToWrite() {
+        MediaFile readOnly;
+        readOnly.kind = MediaFile::Kind::ReadOnly;
+        readOnly.path = "a.mkv";
+        QVERIFY(TagRecipe::forFile(readOnly, QDateTime::currentDateTime(),
+                                   TagRecipe::Options())
+                    .isEmpty());
+
+        MediaFile photo;
+        photo.kind = MediaFile::Kind::Photo;
+        photo.path = "a.jpg";
+        QVERIFY(TagRecipe::forFile(photo, QDateTime(), TagRecipe::Options()).isEmpty());
+    }
+
+    // --- PreflightCheck ------------------------------------------------------
+
+    void preflightRejectsWhatCannotBeWritten() {
+        MediaFile missing;
+        missing.path = "D:/definitely/not/here.jpg";
+        missing.kind = MediaFile::Kind::Photo;
+        const PreflightCheck::Result gone = PreflightCheck::inspect(missing);
+        QCOMPARE(gone.verdict, PreflightCheck::Verdict::Missing);
+        QVERIFY(gone.blocks());
+        QVERIFY(!gone.explanation.isEmpty());
+
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString mkv = dir.filePath("movie.mkv");
+        QFile file(mkv);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write("x");
+        file.close();
+
+        MediaFile readOnly;
+        readOnly.path = mkv;
+        readOnly.kind = MediaFile::kindForPath(mkv);
+        QCOMPARE(PreflightCheck::inspect(readOnly).verdict,
+                 PreflightCheck::Verdict::UnsupportedFormat);
+    }
+
+    void preflightPassesAnOrdinaryPhoto() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString photo = dir.filePath("a.jpg");
+        QVERIFY(writeBlankJpeg(photo));
+
+        MediaFile file;
+        file.path = photo;
+        file.kind = MediaFile::Kind::Photo;
+        const PreflightCheck::Result result = PreflightCheck::inspect(file);
+        QVERIFY(!result.blocks());
+        QVERIFY(result.explanation.isEmpty());
+    }
+
+    void preflightSpotsAFragmentedContainer() {
+        // A minimal MP4 whose top level carries a moof box. WriteQuickTime.pl
+        // refuses those outright, and discovering it mid-batch is exactly what
+        // pre-flight exists to prevent.
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString path = dir.filePath("fragmented.mp4");
+
+        QFile out(path);
+        QVERIFY(out.open(QIODevice::WriteOnly));
+        out.write(atom("ftyp", QByteArray("isom\0\0\002\0", 8)));
+        out.write(atom("moov", QByteArray(32, '\0')));
+        out.write(atom("moof", QByteArray(16, '\0')));
+        out.close();
+
+        MediaFile file;
+        file.path = path;
+        file.kind = MediaFile::Kind::Video;
+        file.sizeBytes = QFileInfo(path).size();
+
+        const PreflightCheck::Result result = PreflightCheck::inspect(file);
+        QCOMPARE(result.verdict, PreflightCheck::Verdict::FragmentedContainer);
+    }
+
+    void preflightIgnoresStcoBelowFourGigabytes() {
+        // Every small MP4 has a 32-bit stco. Flagging those would block the
+        // whole library, so the check only applies past the 4 GB mark.
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString path = dir.filePath("small.mp4");
+
+        QByteArray stbl = atom("stco", QByteArray(16, '\0'));
+        QByteArray minf = atom("minf", atom("stbl", stbl));
+        QByteArray moov = atom("moov", atom("trak", atom("mdia", minf)));
+
+        QFile out(path);
+        QVERIFY(out.open(QIODevice::WriteOnly));
+        out.write(atom("ftyp", QByteArray("isom\0\0\002\0", 8)));
+        out.write(moov);
+        out.close();
+
+        MediaFile file;
+        file.path = path;
+        file.kind = MediaFile::Kind::Video;
+        file.sizeBytes = QFileInfo(path).size();
+
+        QVERIFY(!PreflightCheck::inspect(file).blocks());
+    }
+
+    void spaceCheckMeasuresTheLargestFileInPlace() {
+        // In place, ExifTool writes one temporary at a time, so the peak demand
+        // is the biggest single file - not the sum, which would refuse batches
+        // that fit perfectly well.
+        QList<MediaFile> files;
+        for (qint64 size : {1000LL, 5000LL, 2000LL}) {
+            MediaFile file;
+            file.path = QDir::tempPath() + "/x.jpg";
+            file.sizeBytes = size;
+            files << file;
+        }
+
+        const PreflightCheck::SpaceCheck inPlace =
+            PreflightCheck::checkSpace(files, QString());
+        QCOMPARE(inPlace.required, 5000LL);
+
+        const PreflightCheck::SpaceCheck toFolder =
+            PreflightCheck::checkSpace(files, QDir::tempPath());
+        QCOMPARE(toFolder.required, 8000LL);
+    }
+
+    void plannerRefusesFilesPreflightBlocked() {
+        MediaFile file;
+        file.path = "big.mp4";
+        file.kind = MediaFile::Kind::Video;
+        file.captureTime = QDateTime(QDate(2025, 1, 1), QTime(12, 0, 0));
+        file.preflightProblem = "over 4 GB with 32-bit offsets — remux required";
+
+        DateChange shift;
+        shift.mode = DateChange::Mode::Shift;
+        shift.hours = 1;
+
+        const QList<DatePlanner::Plan> plans = DatePlanner::plan({file}, shift);
+        QVERIFY2(!plans.at(0).willChange,
+                 "offering a new date for a file that cannot be written is a lie");
+        QCOMPARE(plans.at(0).skipReason, file.preflightProblem);
+    }
+
+    // --- RenameMask ----------------------------------------------------------
+
+    void renameMaskTranslatesTheOriginalNotation() {
+        // The mask the original tool ships with. Date components are substituted
+        // here; %%f, %%-c and %%e survive as ExifTool's own tokens.
+        const RenameMask mask(RenameMask::defaultMask());
+        QVERIFY2(mask.isValid(), qPrintable(mask.error()));
+
+        // The mask goes to ExifTool untouched: it *is* a -d format. Emitting a
+        // pre-substituted string instead produced
+        // "Invalid tag name ... Use '=' not '<'" and renamed nothing.
+        QCOMPARE(mask.dateFormat(), RenameMask::defaultMask());
+
+        const QDateTime when(QDate(2026, 8, 30), QTime(16, 36, 6));
+
+        // The preview is where the C++ substitution still earns its place.
+        QCOMPARE(mask.preview(when, "20260830_163606.JPG"),
+                 QString("2026-08-30 16-36-06 - 20260830_163606.JPG"));
+    }
+
+    void renameMaskRejectsMasksThatWouldDamageFiles() {
+        // Dropping the extension is obvious afterwards and invisible before.
+        const RenameMask noExtension("%Y-%m-%d");
+        QVERIFY(!noExtension.isValid());
+        QVERIFY(noExtension.error().contains("extension"));
+
+        // A path separator would send files somewhere else entirely.
+        QVERIFY(!RenameMask("%Y/%m.%%e").isValid());
+
+        // A typo that silently produced identical names for a whole folder is
+        // the worst outcome, so unknown tokens are refused rather than ignored.
+        const RenameMask typo("%Q-%%f.%%e");
+        QVERIFY(!typo.isValid());
+        QVERIFY(typo.error().contains("unknown"));
+
+        QVERIFY(!RenameMask("").isValid());
+        QVERIFY(!RenameMask("%Y%").isValid());
+    }
+
+    void renameMaskCoversTheDateTokens() {
+        const QDateTime when(QDate(2026, 1, 5), QTime(9, 7, 3));
+        const RenameMask mask("%Y %y %m %d %H %M %S.%%e");
+        QVERIFY2(mask.isValid(), qPrintable(mask.error()));
+        QCOMPARE(mask.preview(when, "original.jpg"),
+                 QString("2026 26 01 05 09 07 03.jpg"));
+    }
+
+    void recipeRenamesAlongsideTheDateWrite() {
+        MediaFile photo;
+        photo.kind = MediaFile::Kind::Photo;
+        photo.path = "a.jpg";
+        const QDateTime when(QDate(2026, 8, 30), QTime(16, 36, 6));
+
+        TagRecipe::Options options;
+        options.renameMask = RenameMask::defaultMask();
+        options.renameSourceTag = "CreateDate";
+        const QStringList args = TagRecipe::forFile(photo, when, options).arguments();
+
+        // -d carries the mask and -FileName< names the source tag. The date tags
+        // are written in the same command, so CreateDate already holds the new
+        // value by the time the name is built from it.
+        const int dashD = args.indexOf("-d");
+        QVERIFY(dashD >= 0);
+        QCOMPARE(args.at(dashD + 1), RenameMask::defaultMask());
+        QVERIFY(args.contains("-FileName<CreateDate"));
+
+        // One command, one rewrite: renaming as a second pass would mean reading
+        // and writing a multi-gigabyte file twice.
+        QVERIFY(args.contains("-EXIF:DateTimeOriginal=2026:08:30 16:36:06"));
+    }
+
+    void recipeAcceptsARenameWithNoDateChange() {
+        // Renaming on its own is real work. An empty command here would make the
+        // batch silently skip every file.
+        MediaFile photo;
+        photo.kind = MediaFile::Kind::Photo;
+        photo.path = "a.jpg";
+
+        TagRecipe::Options renameOnly;
+        renameOnly.renameMask = RenameMask::defaultMask();
+        // No date is being written, so the name comes from the very tag the grid
+        // displayed - otherwise the preview and the result could differ.
+        renameOnly.renameSourceTag = "ExifIFD:DateTimeOriginal";
+        const ExifToolCommand command =
+            TagRecipe::forFile(photo, QDateTime(), renameOnly);
+
+        QVERIFY(!command.isEmpty());
+        QVERIFY(command.arguments().contains("-FileName<ExifIFD:DateTimeOriginal"));
+        // No date was decided, so none may be written.
+        for (const QString& arg : command.arguments()) {
+            QVERIFY2(!arg.startsWith("-EXIF:DateTimeOriginal="),
+                     "a rename must not invent a date");
+        }
+    }
+
+    // --- AppController, end to end -------------------------------------------
+    //
+    // These drive the whole pipeline the Export button drives - scan, read,
+    // plan, recipe, write - with no UI involved. Extracting the controller layer
+    // into AppLib is what makes them possible; while it lived in the executable
+    // the destination-folder path could only be checked by hand.
+
+    void controllerWritesCopiesToADestinationFolder() {
+        const QString exe = exifToolForTests();
+        if (exe.isEmpty()) QSKIP("no exiftool available");
+
+        QTemporaryDir source;
+        QTemporaryDir destination;
+        QVERIFY(source.isValid() && destination.isValid());
+
+        QStringList names;
+        for (int i = 0; i < 3; ++i) {
+            const QString name = QString("photo%1.jpg").arg(i);
+            QVERIFY(writeBlankJpeg(QDir(source.path()).filePath(name)));
+            names << name;
+        }
+
+        AppController controller;
+        controller.setDestinationFolder(destination.path());
+        controller.openPaths({source.path()});
+        QTRY_COMPARE_WITH_TIMEOUT(controller.fileModel()->rowCount(), 3, 30000);
+        QTRY_VERIFY_WITH_TIMEOUT(!controller.loading(), 60000);
+
+        auto* dates = qobject_cast<DateChangeController*>(controller.dateChangeObject());
+        QVERIFY(dates);
+        dates->setProperty("mode", int(DateChangeController::Absolute));
+        dates->setProperty("date", QDate(2026, 8, 30));
+        dates->setProperty("time", QTime(16, 36, 6));
+        QTRY_VERIFY(controller.canExport());
+
+        QSignalSpy finished(&controller, &AppController::exportFinished);
+        controller.startExport();
+        QTRY_VERIFY_WITH_TIMEOUT(finished.count() == 1, 120000);
+        QVERIFY2(!finished.first().at(1).toBool(),
+                 qPrintable("export reported failures: " +
+                            finished.first().at(0).toString()));
+
+        // The copies exist, carry the new date, and the originals are untouched.
+        for (const QString& name : names) {
+            const QString copy = QDir(destination.path()).filePath(name);
+            QVERIFY2(QFileInfo::exists(copy), qPrintable("missing copy: " + name));
+            QVERIFY2(QFileInfo::exists(QDir(source.path()).filePath(name)),
+                     qPrintable("original was consumed: " + name));
+        }
+
+        MetadataReader reader;
+        QVERIFY(reader.start(exe));
+        const QHash<QString, MediaMetadata> written =
+            reader.read({QDir(destination.path()).filePath("photo0.jpg")});
+        reader.stop();
+        QCOMPARE(written.constBegin()->captureTime,
+                 QDateTime(QDate(2026, 8, 30), QTime(16, 36, 6)));
+
+        const QHash<QString, MediaMetadata> untouched = [&] {
+            MetadataReader second;
+            if (!second.start(exe)) return QHash<QString, MediaMetadata>();
+            auto result = second.read({QDir(source.path()).filePath("photo0.jpg")});
+            second.stop();
+            return result;
+        }();
+        // The source has no EXIF at all, so its capture time can only come from
+        // the filesystem. If a date had been written into it, the source tag
+        // would be an EXIF one instead - which is the actual thing to assert,
+        // since FileModifyDate is always present and always "valid".
+        QCOMPARE(untouched.constBegin()->captureTimeSource,
+                 QString("System:FileModifyDate"));
+    }
+
+    void controllerDeletesOriginalsOnlyWhenAsked() {
+        const QString exe = exifToolForTests();
+        if (exe.isEmpty()) QSKIP("no exiftool available");
+
+        QTemporaryDir source;
+        QTemporaryDir destination;
+        QVERIFY(source.isValid() && destination.isValid());
+        const QString original = QDir(source.path()).filePath("only.jpg");
+        QVERIFY(writeBlankJpeg(original));
+
+        AppController controller;
+        controller.setDestinationFolder(destination.path());
+        controller.setRemoveOriginal(true);
+        controller.openPaths({source.path()});
+        QTRY_COMPARE_WITH_TIMEOUT(controller.fileModel()->rowCount(), 1, 30000);
+        QTRY_VERIFY_WITH_TIMEOUT(!controller.loading(), 60000);
+
+        auto* dates = qobject_cast<DateChangeController*>(controller.dateChangeObject());
+        dates->setProperty("mode", int(DateChangeController::Absolute));
+        dates->setProperty("date", QDate(2026, 8, 30));
+        dates->setProperty("time", QTime(16, 36, 6));
+        QTRY_VERIFY(controller.canExport());
+
+        QSignalSpy finished(&controller, &AppController::exportFinished);
+        controller.startExport();
+        QTRY_VERIFY_WITH_TIMEOUT(finished.count() == 1, 120000);
+
+        QVERIFY(QFileInfo::exists(QDir(destination.path()).filePath("only.jpg")));
+        QVERIFY2(!QFileInfo::exists(original),
+                 "the original should have been removed once the copy succeeded");
+    }
+
+    void controllerInterpolatesFromNeighbouringFiles() {
+        const QString exe = exifToolForTests();
+        if (exe.isEmpty()) QSKIP("no exiftool available");
+
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+
+        // Three photos a minute apart. The outer two carry a position, the
+        // middle one does not - the case the user described.
+        struct Seed { const char* name; int minute; double lat; double lon; };
+        const Seed seeds[] = {
+            {"first.jpg", 0, -29.68, -53.80},
+            {"middle.jpg", 1, 0.0, 0.0},
+            {"last.jpg", 2, -29.70, -53.82},
+        };
+
+        ExifToolSession session;
+        QVERIFY(session.start(exe));
+        for (const Seed& seed : seeds) {
+            const QString path = QDir(dir.path()).filePath(seed.name);
+            QVERIFY(writeBlankJpeg(path));
+
+            ExifToolCommand command;
+            command.add("-overwrite_original")
+                .setTag("EXIF:DateTimeOriginal",
+                        QString("2026:08:30 19:%1:00").arg(seed.minute, 2, 10, QChar('0')))
+                .addFile(path);
+            if (seed.lat != 0.0) {
+                command.setTag("GPSLatitude", QString::number(seed.lat, 'f', 6))
+                    .setTag("GPSLatitudeRef", "S")
+                    .setTag("GPSLongitude", QString::number(qAbs(seed.lon), 'f', 6))
+                    .setTag("GPSLongitudeRef", "W");
+            }
+            const ExifToolResult seeded = session.run(command, 60000);
+            QVERIFY2(seeded.ok, qPrintable(seeded.firstError()));
+        }
+        session.stop();
+
+        AppController controller;
+        controller.openPaths({dir.path()});
+        QTRY_COMPARE_WITH_TIMEOUT(controller.fileModel()->rowCount(), 3, 30000);
+        QTRY_VERIFY_WITH_TIMEOUT(!controller.loading(), 60000);
+
+        controller.setGeoMode(AppController::GeoNeighbours);
+        QTRY_VERIFY_WITH_TIMEOUT(controller.canExport(), 10000);
+
+        QSignalSpy finished(&controller, &AppController::exportFinished);
+        controller.startExport();
+        QTRY_VERIFY_WITH_TIMEOUT(finished.count() == 1, 120000);
+        QVERIFY2(!finished.first().at(1).toBool(),
+                 qPrintable(finished.first().at(0).toString()));
+
+        // The middle file should now sit between the two anchors, and the
+        // anchors themselves must be untouched.
+        MetadataReader reader;
+        QVERIFY(reader.start(exe));
+        const QHash<QString, MediaMetadata> after = reader.read({
+            QDir(dir.path()).filePath("first.jpg"),
+            QDir(dir.path()).filePath("middle.jpg"),
+            QDir(dir.path()).filePath("last.jpg"),
+        });
+        reader.stop();
+
+        const GeoPoint middle =
+            after.value(QDir(dir.path()).filePath("middle.jpg")).position;
+        QVERIFY2(middle.isValid(), "the middle file should have been given a position");
+        QVERIFY(middle.latitude < -29.68 && middle.latitude > -29.70);
+        QVERIFY(middle.longitude < -53.80 && middle.longitude > -53.82);
+
+        const GeoPoint anchor =
+            after.value(QDir(dir.path()).filePath("first.jpg")).position;
+        QVERIFY2(qAbs(anchor.latitude - (-29.68)) < 1e-4,
+                 "a file that already had a position must not be moved");
+    }
+
+    void removeOriginalIsIgnoredWithoutADestination() {
+        // In place there is no separate original to remove, and honouring the
+        // flag would delete the file that was just written.
+        AppController controller;
+        controller.setRemoveOriginal(true);
+        QVERIFY(!controller.removeOriginal());
+
+        controller.setDestinationFolder(QDir::tempPath());
+        QVERIFY(controller.removeOriginal());
+    }
+
+    // --- TrackLog / GeoResolver / SyntheticGpxWriter -------------------------
+
+    void trackLogReadsGpxPoints() {
+        const QByteArray gpx = gpxFixture({
+            "<trkpt lat='-29.68' lon='-53.80'><ele>100</ele>"
+            "<time>2026-08-30T19:38:00Z</time></trkpt>",
+            "<trkpt lat='-29.69' lon='-53.81'><ele>120</ele>"
+            "<time>2026-08-30T19:39:00Z</time></trkpt>",
+        });
+
+        QString error;
+        const QList<GeoPoint> points = TrackLog::parseGpx(gpx, &error);
+        QVERIFY2(error.isEmpty(), qPrintable(error));
+        QCOMPARE(points.size(), 2);
+        QCOMPARE(points.first().latitude, -29.68);
+        QVERIFY(points.first().hasAltitude);
+        QCOMPARE(points.first().altitude, 100.0);
+        QCOMPARE(points.first().timestamp.toUTC(),
+                 QDateTime(QDate(2026, 8, 30), QTime(19, 38, 0), QTimeZone::UTC));
+    }
+
+    void trackLogSortsAndRejectsUnusablePoints() {
+        // Out of order, plus a point with no time and one at Null Island: a
+        // track is not a promise that every line in it is a fix.
+        const QByteArray gpx = gpxFixture({
+            "<trkpt lat='-29.69' lon='-53.81'><time>2026-08-30T19:39:00Z</time></trkpt>",
+            "<trkpt lat='-29.68' lon='-53.80'><time>2026-08-30T19:38:00Z</time></trkpt>",
+            "<trkpt lat='-29.70' lon='-53.82'></trkpt>",
+            "<trkpt lat='0' lon='0'><time>2026-08-30T19:40:00Z</time></trkpt>",
+        });
+
+        const QList<GeoPoint> points = TrackLog::parseGpx(gpx);
+        QCOMPARE(points.size(), 2);
+        QVERIFY2(points.at(0).timestamp < points.at(1).timestamp,
+                 "callers may assume the anchors are in order");
+    }
+
+    void trackLogReportsBadInput() {
+        QString error;
+        QVERIFY(TrackLog::parseGpx("<gpx><unclosed>", &error).isEmpty());
+        QVERIFY(!error.isEmpty());
+
+        QVERIFY(TrackLog::parseGpx(gpxFixture({}), &error).isEmpty());
+        QVERIFY(error.contains("no timestamped points"));
+
+        // Formats only ExifTool understands still write; they just cannot be
+        // previewed, and that has to be a distinct outcome from "broken".
+        QVERIFY(!TrackLog::canPreview("track.kml"));
+        QVERIFY(TrackLog::canPreview("track.GPX"));
+    }
+
+    void resolverInterpolatesBetweenAnchors() {
+        const QDateTime start(QDate(2026, 8, 30), QTime(19, 38, 0), QTimeZone::UTC);
+        QList<GeoPoint> anchors;
+        for (int i = 0; i < 2; ++i) {
+            GeoPoint p;
+            p.latitude = -29.68 - i * 0.02;
+            p.longitude = -53.80 - i * 0.02;
+            p.timestamp = start.addSecs(i * 60);
+            anchors << p;
+        }
+
+        const GeoResolver::Result middle =
+            GeoResolver::resolve(anchors, start.addSecs(30));
+        QVERIFY(middle.ok());
+        QVERIFY(middle.interpolated);
+        QCOMPARE(middle.position.latitude, -29.69);
+    }
+
+    void resolverExtrapolatesOnlyWithinTheWindow() {
+        const QDateTime start(QDate(2026, 8, 30), QTime(19, 38, 0), QTimeZone::UTC);
+        GeoPoint only;
+        only.latitude = -29.68;
+        only.longitude = -53.80;
+        only.timestamp = start;
+
+        // Just past the end of the track but inside the allowance: usable, and
+        // flagged as not interpolated so the UI can say it is a guess.
+        const GeoResolver::Result near =
+            GeoResolver::resolve({only}, start.addSecs(600));
+        QVERIFY(near.ok());
+        QVERIFY(!near.interpolated);
+
+        // Far past it: refused, with a reason a person can act on.
+        const GeoResolver::Result far =
+            GeoResolver::resolve({only}, start.addSecs(4 * 3600));
+        QVERIFY(!far.ok());
+        QVERIFY2(far.reason.contains("outside the track"), qPrintable(far.reason));
+    }
+
+    void resolverRefusesAGapItCannotSpan() {
+        const QDateTime start(QDate(2026, 8, 30), QTime(19, 0, 0), QTimeZone::UTC);
+        QList<GeoPoint> anchors;
+        for (int i = 0; i < 2; ++i) {
+            GeoPoint p;
+            p.latitude = -29.68 - i;
+            p.longitude = -53.80 - i;
+            // Six hours apart: the device was off, and the midpoint is fiction.
+            p.timestamp = start.addSecs(i * 6 * 3600);
+            anchors << p;
+        }
+
+        const GeoResolver::Result result =
+            GeoResolver::resolve(anchors, start.addSecs(3 * 3600));
+        QVERIFY(!result.ok());
+        QVERIFY2(result.reason.contains("gap"), qPrintable(result.reason));
+    }
+
+    void resolverNeedsADateToMatchAgainst() {
+        GeoPoint anchor;
+        anchor.latitude = -29.68;
+        anchor.longitude = -53.80;
+        anchor.timestamp = QDateTime::currentDateTimeUtc();
+
+        const GeoResolver::Result result = GeoResolver::resolve({anchor}, QDateTime());
+        QVERIFY(!result.ok());
+        QVERIFY(result.reason.contains("no date"));
+    }
+
+    void syntheticGpxRoundTripsThroughTrackLog() {
+        // The anchors go out as a GPX and come back as the same anchors. That is
+        // what lets "interpolate between neighbours" reuse ExifTool's geotag
+        // engine instead of reimplementing it.
+        const QDateTime start(QDate(2026, 8, 30), QTime(19, 38, 0), QTimeZone::UTC);
+        QList<GeoPoint> anchors;
+        for (int i = 0; i < 3; ++i) {
+            GeoPoint p;
+            p.latitude = -29.68 - i * 0.01;
+            p.longitude = -53.80 - i * 0.01;
+            p.altitude = 100 + i;
+            p.hasAltitude = true;
+            p.timestamp = start.addSecs(i * 60);
+            anchors << p;
+        }
+
+        const QByteArray gpx = SyntheticGpxWriter::build(anchors);
+        QVERIFY(!gpx.isEmpty());
+
+        QString error;
+        const QList<GeoPoint> back = TrackLog::parseGpx(gpx, &error);
+        QVERIFY2(error.isEmpty(), qPrintable(error));
+        QCOMPARE(back.size(), anchors.size());
+        for (int i = 0; i < back.size(); ++i) {
+            QCOMPARE(back.at(i).timestamp.toUTC(), anchors.at(i).timestamp.toUTC());
+            QVERIFY(qAbs(back.at(i).latitude - anchors.at(i).latitude) < 1e-8);
+            QVERIFY(qAbs(back.at(i).altitude - anchors.at(i).altitude) < 1e-3);
+        }
+    }
+
+    void syntheticGpxSkipsAnchorsItCannotUse() {
+        GeoPoint good;
+        good.latitude = -29.68;
+        good.longitude = -53.80;
+        good.timestamp = QDateTime::currentDateTimeUtc();
+
+        GeoPoint noTime = good;
+        noTime.timestamp = QDateTime();
+
+        GeoPoint noPosition;
+        noPosition.timestamp = QDateTime::currentDateTimeUtc();
+
+        QCOMPARE(SyntheticGpxWriter::usableAnchorCount({good, noTime, noPosition}), 1);
+        QVERIFY(SyntheticGpxWriter::build({noTime, noPosition}).isEmpty());
+    }
+
+    // --- GeoTagRecipe --------------------------------------------------------
+
+    void recipeWritesVideoGpsToEveryAtom() {
+        // The invariant. -geotag alone reaches ItemList and XMP; the cameras in
+        // this library write UserData. Different atoms, and the requirement is
+        // that Google Photos, Samsung Gallery and Windows Photos all read it.
+        GeoPoint here;
+        here.latitude = -29.68472;
+        here.longitude = -53.80694;
+
+        GeoTagRecipe::Options options;
+        options.trackFile = "C:/tracks/day.gpx";
+        const QStringList args =
+            GeoTagRecipe::forFile("clip.mp4", true, here, options).arguments();
+
+        for (const QString& tag : GeoTagRecipe::videoGpsTags()) {
+            const QString expected = "-" + tag + "=" + GeoTagRecipe::formatCoordinates(here);
+            QVERIFY2(args.contains(expected), qPrintable("missing atom: " + tag));
+        }
+        QVERIFY(args.contains("QuickTimeUTC=1"));
+        // Video has to be matched against the QuickTime date, read the same way
+        // it is written.
+        QVERIFY(args.contains("-Geotime<QuickTime:CreateDate"));
+    }
+
+    void videoCoordinatesCarryNoAltitude() {
+        // Measured against ExifTool 13.59: UserData:GPSCoordinates takes two
+        // values and refuses three, whatever the precision - "lat lon alt"
+        // answers "Error converting value ... (PrintConvInv)" and writes
+        // nothing. This cost a failed batch to find, so it is pinned here.
+        GeoPoint withAltitude;
+        withAltitude.latitude = -29.688;
+        withAltitude.longitude = -53.808;
+        withAltitude.altitude = 116.0;
+        withAltitude.hasAltitude = true;
+
+        const QString formatted = GeoTagRecipe::formatCoordinates(withAltitude);
+        QCOMPARE(formatted.count(QChar(' ')), 1);
+        QVERIFY2(!formatted.contains("116"),
+                 "altitude in this tag makes ExifTool reject the whole value");
+    }
+
+    void recipeLeavesPhotosToGeotag() {
+        GeoPoint here;
+        here.latitude = -29.68472;
+        here.longitude = -53.80694;
+
+        GeoTagRecipe::Options options;
+        options.trackFile = "C:/tracks/day.gpx";
+        const QStringList args =
+            GeoTagRecipe::forFile("a.jpg", false, here, options).arguments();
+
+        QVERIFY(args.contains("-geotag"));
+        QVERIFY(args.contains("-Geotime<DateTimeOriginal"));
+        // No QuickTime anything on a JPEG, and no QuickTimeUTC either - mixing
+        // it in is why batches are grouped by kind.
+        QVERIFY(!args.contains("QuickTimeUTC=1"));
+        for (const QString& tag : GeoTagRecipe::videoGpsTags()) {
+            QVERIFY(!args.contains("-" + tag + "=" + GeoTagRecipe::formatCoordinates(here)));
+        }
+    }
+
+    void recipeCarriesTheTolerancesThroughToExifTool() {
+        GeoTagRecipe::Options options;
+        options.trackFile = "C:/tracks/day.gpx";
+        options.maxInterpolationSecs = 900;
+        options.maxExtrapolationSecs = 60;
+
+        const QStringList args =
+            GeoTagRecipe::forFile("a.jpg", false, GeoPoint(), options).arguments();
+        // The preview applies these in GeoResolver; ExifTool has to apply the
+        // same numbers or the two disagree about which files get a position.
+        QVERIFY(args.contains("GeoMaxIntSecs=900"));
+        QVERIFY(args.contains("GeoMaxExtSecs=60"));
+    }
+
+    void recipeIsEmptyWithNothingToGoOn() {
+        QVERIFY(GeoTagRecipe::forFile("a.jpg", false, GeoPoint(), GeoTagRecipe::Options())
+                    .isEmpty());
+    }
+
+    void batchTimeoutScalesWithFileSize() {
+        // A small file must not inherit a multi-gigabyte allowance, and a 9.8 GB
+        // one must not inherit a small file's.
+        QCOMPARE(BatchRunner::timeoutForSize(0), 60000);
+        QVERIFY(BatchRunner::timeoutForSize(9765989938LL) > 600000);
+        QVERIFY(BatchRunner::timeoutForSize(9765989938LL) <= 3600000);
+    }
+
+    void captureTimeIsInvalidWhenNothingUsableExists() {
+        QHash<QString, QString> tags;
+        tags.insert("ExifIFD:DateTimeOriginal", "0000:00:00 00:00:00");
+
+        QString source;
+        QVERIFY(!MetadataReader::pickCaptureTime(tags, MediaFile::Kind::Photo, &source)
+                     .isValid());
+        QVERIFY(source.isEmpty());
+    }
+};
+
+int main(int argc, char* argv[]) {
+    QGuiApplication app(argc, argv);
+
+    // Redirect QSettings so the suite never touches the developer's real
+    // configuration. Must happen before the first AppSettings call.
+    QTemporaryDir settingsDir;
+    if (settingsDir.isValid()) {
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, settingsDir.path());
+    }
+
+    ExifGuiEditorTests tests;
+    return QTest::qExec(&tests, argc, argv);
+}
+
+#include "main_test.moc"
