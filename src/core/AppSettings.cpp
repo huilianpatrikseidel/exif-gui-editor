@@ -6,6 +6,7 @@ namespace {
 
 constexpr const char* kExifToolPath    = "exiftool/path";
 constexpr const char* kQuickTimeUtc    = "dates/quickTimeUtc";
+constexpr const char* kShowPlaceNames   = "geo/showPlaceNames";
 constexpr const char* kLastSourceFolder = "paths/lastSource";
 constexpr const char* kTheme           = "ui/theme";
 
@@ -35,6 +36,14 @@ bool AppSettings::quickTimeUtc() const {
 
 void AppSettings::setQuickTimeUtc(bool enabled) {
     settings().setValue(kQuickTimeUtc, enabled);
+}
+
+bool AppSettings::showPlaceNames() const {
+    return settings().value(kShowPlaceNames, true).toBool();
+}
+
+void AppSettings::setShowPlaceNames(bool enabled) {
+    settings().setValue(kShowPlaceNames, enabled);
 }
 
 QString AppSettings::lastSourceFolder() const {

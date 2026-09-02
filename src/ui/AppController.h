@@ -106,6 +106,8 @@ class APPLIB_EXPORT AppController : public QObject {
     Q_PROPERTY(int geoMaxExtrapolationSecs READ geoMaxExtrapolationSecs
                    WRITE setGeoMaxExtrapolationSecs NOTIFY outputChanged)
     Q_PROPERTY(QString geoStatus READ geoStatus NOTIFY stateChanged)
+    Q_PROPERTY(bool showPlaceNames READ showPlaceNames WRITE setShowPlaceNames
+                   NOTIFY outputChanged)
 
     Q_PROPERTY(bool exporting READ exporting NOTIFY exportChanged)
     Q_PROPERTY(int exportDone READ exportDone NOTIFY exportChanged)
@@ -152,6 +154,8 @@ public:
     int geoMaxExtrapolationSecs() const { return m_geo.maxExtrapolationSecs; }
     void setGeoMaxExtrapolationSecs(int seconds);
     QString geoStatus() const;
+    bool showPlaceNames() const;
+    void setShowPlaceNames(bool enabled);
 
     bool exporting() const;
     int exportDone() const { return m_exportDone; }

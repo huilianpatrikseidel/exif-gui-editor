@@ -23,6 +23,15 @@ public:
     bool quickTimeUtc() const;
     void setQuickTimeUtc(bool enabled);
 
+    // Reverse-geocode positions into place names for the grid (display only -
+    // nothing is ever written into a file).
+    //
+    // On by default: the lookup is offline, cached by rounded coordinate, and
+    // a grid that says "Santa Maria" is the quickest way to catch a track log
+    // matched against the wrong day.
+    bool showPlaceNames() const;
+    void setShowPlaceNames(bool enabled);
+
     QString lastSourceFolder() const;
     void setLastSourceFolder(const QString& path);
 

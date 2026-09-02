@@ -82,7 +82,7 @@ Five shared libraries plus the executable.
 |---|---|---|
 | `ExifToolLib` | `egeExifTool.dll` | The ExifTool subprocess: locator, persistent `-stay_open` session, argument building (`src/exiftool`) |
 | `CoreLib` | `egeCore.dll` | Scanning, filters, date planning, tag recipes, renaming, pre-flight, batch runner, settings (`src/core`) |
-| `GeoLib` | `egeGeo.dll` | Track logs, position resolving and interpolation, GPS recipes for photo **and** video (`src/geo`). Offline reverse geocoding is *not* built yet — see the backlog. |
+| `GeoLib` | `egeGeo.dll` | Track logs, position resolving and interpolation, GPS recipes for photo **and** video, offline reverse geocoding (`src/geo`) |
 | `ImagingLib` | `egeImaging.dll` | Thumbnails and watermark rendering (`src/imaging`) |
 | `AppLib` | `egeApp.dll` | The controller layer QML binds to: `AppController`, `FileGridModel`, `ExportController`, `ThumbnailImageProvider` (`src/ui`) |
 | `ExifGuiEditor` | `.exe` | `main.cpp` and the QML (`src/ui/qml`), and nothing else |
@@ -231,6 +231,22 @@ saw it for two phases, because a GUI-subsystem binary discards `qWarning` unless
 Anything that must live on a worker thread is constructed inside the slot that runs there,
 not as a member. And when something behaves oddly around threads, run with that variable
 set before theorising.
+
+### A reverse-geocode without a distance cap is a confident lie
+
+ExifTool's Geolocation database always answers with the *nearest* city, and never says the
+nearest city is absurd. Measured on 13.59: the middle of the South Atlantic returns a town
+1163 km away, Antarctica returns Chile at 4243 km, and the nonsense coordinate `999,999`
+returns Chile at 2934 km — all with status 0 and no warning.
+
+`PlaceLookup` therefore always passes `-api GeolocMaxDist`, and a match outside it is an
+answer ("nowhere near anywhere"), not a failure. Note the shape of that answer: ExifTool
+warns `No suitable location in Geolocation database`, the warning is **not** marked
+`[minor]`, so `ExifToolResult::ok` is false for a perfectly correct result. Gate on the
+parsed output, not on `ok`.
+
+Anything else that reverse-geocodes later — the map pin in phase 6 — goes through
+`PlaceLookup` for this reason rather than calling ExifTool directly.
 
 ### QML is compiled at run time, so the build cannot vouch for it
 

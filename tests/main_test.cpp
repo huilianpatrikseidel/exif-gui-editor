@@ -24,8 +24,10 @@
 #include "exiftool/ExifToolCommand.h"
 #include "exiftool/ExifToolLocator.h"
 #include "exiftool/ExifToolSession.h"
+#include "geo/GeoPlace.h"
 #include "geo/GeoPoint.h"
 #include "geo/GeoResolver.h"
+#include "geo/PlaceLookup.h"
 #include "geo/GeoTagRecipe.h"
 #include "geo/SyntheticGpxWriter.h"
 #include "geo/TrackLog.h"
@@ -70,6 +72,42 @@ QByteArray gpxFixture(const QStringList& points) {
     document += points.join("");
     document += "</trkseg></trk></gpx>";
     return document.toUtf8();
+}
+
+// A structurally valid MP4 - ftyp plus a moov holding an mvhd - and nothing
+// else. ExifTool needs no media data to read or write metadata, so this is
+// enough to exercise the QuickTime path without committing a binary fixture.
+bool writeMinimalMp4(const QString& path) {
+    QByteArray ftyp;
+    ftyp.append("isom", 4);
+    ftyp.append(QByteArray::fromHex("00000200"));  // minor version
+    ftyp.append("isomiso2mp41", 12);               // compatible brands
+
+    QByteArray mvhd;
+    {
+        QDataStream stream(&mvhd, QIODevice::WriteOnly);
+        stream.setByteOrder(QDataStream::BigEndian);
+        stream << quint32(0);            // version 0, no flags
+        stream << quint32(3800000000u);  // creation time
+        stream << quint32(3800000000u);  // modification time
+        stream << quint32(1000);         // timescale
+        stream << quint32(5000);         // duration
+        stream << quint32(0x00010000);   // rate 1.0
+        stream << quint16(0x0100);       // volume 1.0
+        stream << quint16(0);            // reserved
+        stream << quint32(0) << quint32(0);
+        const quint32 matrix[9] = {0x00010000, 0, 0, 0, 0x00010000,
+                                   0, 0, 0, 0x40000000};
+        for (quint32 value : matrix) stream << value;
+        for (int i = 0; i < 6; ++i) stream << quint32(0);  // pre_defined
+        stream << quint32(2);                              // next track id
+    }
+
+    QFile file(path);
+    if (!file.open(QIODevice::WriteOnly)) return false;
+    file.write(atom("ftyp", ftyp));
+    file.write(atom("moov", atom("mvhd", mvhd)));
+    return true;
 }
 
 // A JPEG with no metadata of its own. ExifTool creates the EXIF block when
@@ -1344,6 +1382,191 @@ private slots:
 
         controller.setDestinationFolder(QDir::tempPath());
         QVERIFY(controller.removeOriginal());
+    }
+
+    // --- GeoPlace / PlaceLookup ----------------------------------------------
+
+    void geoPlaceNamesTheMostSpecificThingItKnows() {
+        GeoPlace place;
+        place.country = "Brazil";
+        QCOMPARE(place.shortName(), QString("Brazil"));
+
+        place.region = "Rio Grande do Sul";
+        QCOMPARE(place.shortName(), QString("Rio Grande do Sul"));
+
+        place.city = "Santa Maria";
+        QCOMPARE(place.shortName(), QString("Santa Maria"));
+
+        // Joining them would fill the tile's one line with the part that
+        // identifies nothing, and elide away the part that does.
+        QCOMPARE(place.displayName(),
+                 QString("Santa Maria, Rio Grande do Sul, Brazil"));
+    }
+
+    void geoPlaceDisplayNameDropsRepeats() {
+        // City and region carrying the same name is common - "Tokyo, Tokyo".
+        GeoPlace place;
+        place.city = "Tokyo";
+        place.region = "Tokyo";
+        place.country = "Japan";
+        QCOMPARE(place.displayName(), QString("Tokyo, Japan"));
+    }
+
+    void geoPlaceSaysNearWhenTheMatchIsFarAway() {
+        GeoPlace close;
+        close.city = "Santa Maria";
+        close.distanceKm = 0.48;
+        QCOMPARE(close.shortName(), QString("Santa Maria"));
+
+        // Past the threshold the city names a direction, not a location, and
+        // saying so is the difference between a hint and a false claim.
+        GeoPlace far = close;
+        far.distanceKm = 42.0;
+        QCOMPARE(far.shortName(), QString("near Santa Maria"));
+    }
+
+    void placeLookupParsesThePipeFormat() {
+        const GeoPlace place = PlaceLookup::parseLine(
+            "Santa Maria|Rio Grande do Sul|Santa Maria|BR|Brazil|"
+            "America/Sao_Paulo|0.48 km");
+        QCOMPARE(place.city, QString("Santa Maria"));
+        QCOMPARE(place.countryCode, QString("BR"));
+        QCOMPARE(place.timeZone, QString("America/Sao_Paulo"));
+        QCOMPARE(place.distanceKm, 0.48);
+        QVERIFY(place.isValid());
+    }
+
+    void placeLookupTreatsDashAsAbsent() {
+        // -f makes ExifTool print a bare "-" for every tag it cannot fill, which
+        // is what distinguishes "no match" from "the command failed".
+        const GeoPlace place = PlaceLookup::parseLine("-|-|-|-|-|-|-");
+        QVERIFY(!place.isValid());
+        QVERIFY(place.city.isEmpty());
+        QCOMPARE(place.distanceKm, -1.0);
+
+        // A short line is a reply that was cut off, not an empty result.
+        QVERIFY(!PlaceLookup::parseLine("Santa Maria|Brazil").isValid());
+    }
+
+    void placeLookupCacheKeyRoundsToAboutAKilometre() {
+        GeoPoint point;
+        point.latitude = -29.68831;
+        point.longitude = -53.80832;
+        QCOMPARE(PlaceLookup::cacheKey(point), QString("-29.69,-53.81"));
+
+        // Points inside one cell share a key. Points either side of a cell
+        // boundary do not, however close together they are - rounding to a grid
+        // bounds how many lookups a batch can cost, it does not promise that
+        // neighbours collapse into one.
+        GeoPoint sameCell = point;
+        sameCell.latitude = -29.68912;
+        sameCell.longitude = -53.80901;
+        QCOMPARE(PlaceLookup::cacheKey(sameCell), PlaceLookup::cacheKey(point));
+
+        // What the cache is actually for: a town's worth of photos costs a
+        // handful of lookups instead of one per file. Sixty positions scattered
+        // over roughly three kilometres collapse to a fraction of that.
+        QSet<QString> keys;
+        for (int i = 0; i < 60; ++i) {
+            GeoPoint spread;
+            spread.latitude = -29.6883 + (i % 10) * 0.003;
+            spread.longitude = -53.8083 + (i / 10) * 0.003;
+            keys.insert(PlaceLookup::cacheKey(spread));
+        }
+        QVERIFY2(keys.size() <= 24, qPrintable(QString::number(keys.size())));
+    }
+
+    void placeLookupResolvesACoordinateWithNoFileInvolved() {
+        const QString exifTool = exifToolForTests();
+        if (exifTool.isEmpty()) QSKIP("no ExifTool available");
+
+        ExifToolSession session;
+        QString error;
+        QVERIFY2(session.start(exifTool, &error), qPrintable(error));
+
+        PlaceLookup lookup(&session);
+        GeoPoint santaMaria;
+        santaMaria.latitude = -29.6883;
+        santaMaria.longitude = -53.8083;
+
+        const GeoPlace place = lookup.resolve(santaMaria);
+        QVERIFY2(place.isValid(), "Geolocation.dat should ship with ExifTool");
+        QCOMPARE(place.city, QString("Santa Maria"));
+        QCOMPARE(place.countryCode, QString("BR"));
+        // The timezone is the only way the app can know a file's real offset
+        // rather than assuming the machine's.
+        QCOMPARE(place.timeZone, QString("America/Sao_Paulo"));
+
+        // Second call must not go near ExifTool again.
+        QCOMPARE(lookup.cacheSize(), 1);
+        QCOMPARE(lookup.resolve(santaMaria).city, QString("Santa Maria"));
+        QCOMPARE(lookup.cacheSize(), 1);
+    }
+
+    void placeLookupRefusesAMatchThatIsTooFarAway() {
+        const QString exifTool = exifToolForTests();
+        if (exifTool.isEmpty()) QSKIP("no ExifTool available");
+
+        ExifToolSession session;
+        QString error;
+        QVERIFY2(session.start(exifTool, &error), qPrintable(error));
+
+        PlaceLookup lookup(&session);
+
+        // The database answers with the nearest city however absurd the
+        // distance: measured against 13.59, the middle of the South Atlantic
+        // returns Tristan da Cunha at 1163 km. Without the cap the grid would
+        // label an ocean photo with a town on another continent.
+        GeoPoint openSea;
+        openSea.latitude = -35.0;
+        openSea.longitude = -25.0;
+        QVERIFY(!lookup.resolve(openSea).isValid());
+
+        // Raising the cap past that distance brings the same answer back, which
+        // is what proves the cap is doing the work rather than the lookup
+        // simply failing.
+        lookup.setMaxDistanceKm(2000);
+        QVERIFY(lookup.resolve(openSea).isValid());
+    }
+
+    void placeLookupNamesAVideoPosition() {
+        const QString exifTool = exifToolForTests();
+        if (exifTool.isEmpty()) QSKIP("no ExifTool available");
+
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString clip = QDir(dir.path()).filePath("clip.mp4");
+        QVERIFY(writeMinimalMp4(clip));
+
+        ExifToolSession session;
+        QString error;
+        QVERIFY2(session.start(exifTool, &error), qPrintable(error));
+
+        // Written the way the app writes it: every atom in videoGpsTags().
+        GeoPoint position;
+        position.latitude = -29.6883;
+        position.longitude = -53.8083;
+        ExifToolCommand write;
+        for (const QString& tag : GeoTagRecipe::videoGpsTags()) {
+            write.setTag(tag, GeoTagRecipe::formatCoordinates(position));
+        }
+        write.add("-overwrite_original").addFile(clip);
+        const ExifToolResult written = session.run(write);
+        QVERIFY2(written.ok, qPrintable(written.stdErr));
+
+        // The whole chain a video takes through the grid: QuickTime GPS is not
+        // in the EXIF tags a photo uses, so the reader has its own path for it,
+        // and the place name has to come out the same either way.
+        MetadataReader reader;
+        QVERIFY2(reader.start(exifTool, &error), qPrintable(error));
+        const MediaMetadata metadata = reader.read({clip}).value(clip);
+        QVERIFY2(metadata.position.isValid(), qPrintable(metadata.error));
+        QCOMPARE(qRound(metadata.position.latitude * 100), -2969);
+
+        const QHash<QString, GeoPlace> places = reader.resolvePlaces({metadata.position});
+        const GeoPlace place =
+            places.value(PlaceLookup::cacheKey(metadata.position));
+        QCOMPARE(place.city, QString("Santa Maria"));
     }
 
     // --- TrackLog / GeoResolver / SyntheticGpxWriter -------------------------

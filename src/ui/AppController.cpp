@@ -231,6 +231,20 @@ void AppController::setGeoMaxExtrapolationSecs(int seconds) {
     pushGeoChange();
 }
 
+bool AppController::showPlaceNames() const {
+    return AppSettings::instance().showPlaceNames();
+}
+
+void AppController::setShowPlaceNames(bool enabled) {
+    if (AppSettings::instance().showPlaceNames() == enabled) return;
+    AppSettings::instance().setShowPlaceNames(enabled);
+    // Turning it on fetches what was never asked for; turning it off drops
+    // what is already held. Neither re-reads a file - the positions are in the
+    // model already, and only the names come from ExifTool.
+    m_model->refreshPlaces();
+    emit outputChanged();
+}
+
 QString AppController::geoStatus() const {
     if (m_geoMode == GeoNone) return QString();
 

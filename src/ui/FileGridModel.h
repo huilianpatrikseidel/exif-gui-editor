@@ -51,6 +51,7 @@ public:
         NewFileNameRole,
         GeoTextRole,
         PendingGeoRole,
+        PlaceRole,          // reverse-geocoded name for the tile's third line
     };
     Q_ENUM(Roles)
 
@@ -77,6 +78,9 @@ public:
     QString renameMaskError() const;
 
     void setGeoChange(const GeoChange& change);
+    // Re-reads place names for everything on screen, or drops them when the
+    // setting is off. No file is touched: the positions are already held.
+    void refreshPlaces();
     // Empty when the track loaded, or when there is no track to load.
     QString trackError() const { return m_trackError; }
     int pendingGeoCount() const;
@@ -114,6 +118,11 @@ signals:
 private:
     void applyScanResults(const QList<MediaFile>& files);
     void applyMetadata(const QHash<QString, MediaMetadata>& metadata);
+    void applyPlaces(const QHash<QString, GeoPlace>& places);
+    // Asks the worker to name any position on screen it has not named yet -
+    // read from a file or worked out for one. Cheap to call repeatedly: it
+    // sends only the coordinates missing from m_places.
+    void requestPlaces();
     void applyPreflight(const QHash<QString, QString>& problems);
     void requestNextMetadataBatch();
     void recomputePlans();
@@ -121,6 +130,9 @@ private:
     void recomputeGeo();
     // A file is worth writing when its date moves or its name does.
     bool rowWillChange(int row) const;
+    // The position a row's place name describes: its own if it has one, else
+    // the one it is about to be given. Invalid when it has neither.
+    GeoPoint placeAnchorFor(int row) const;
     void setLoading(bool loading);
 
     QList<MediaFile> m_files;
@@ -134,6 +146,10 @@ private:
     GeoChange m_geoChange;
     QList<GeoPoint> m_anchors;               // from the track, or from the files
     QList<GeoResolver::Result> m_geoResults; // aligned with m_files
+    // Every place name on screen, keyed by PlaceLookup::cacheKey - one cache
+    // for positions read from files and positions the app worked out, because
+    // a file about to join its neighbours should read the same as they do.
+    QHash<QString, GeoPlace> m_places;
     QString m_trackError;
 
     QThread* m_metadataThread = nullptr;

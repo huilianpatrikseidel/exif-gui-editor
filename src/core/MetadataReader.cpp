@@ -9,6 +9,7 @@
 #include "core/AppSettings.h"
 #include "exiftool/ExifToolCommand.h"
 #include "exiftool/ExifToolSession.h"
+#include "geo/PlaceLookup.h"
 
 namespace {
 
@@ -98,6 +99,19 @@ MetadataReader::MetadataReader(QObject* parent) : QObject(parent) {}
 
 MetadataReader::~MetadataReader() {
     stop();
+    delete m_placeLookup;
+}
+
+PlaceLookup* MetadataReader::placeLookup() {
+    if (!m_placeLookup && m_session) m_placeLookup = new PlaceLookup(m_session);
+    return m_placeLookup;
+}
+
+QHash<QString, GeoPlace> MetadataReader::resolvePlaces(const QList<GeoPoint>& points) {
+    if (!isRunning() || points.isEmpty()) return {};
+    if (!AppSettings::instance().showPlaceNames()) return {};
+    PlaceLookup* lookup = placeLookup();
+    return lookup ? lookup->resolveAll(points) : QHash<QString, GeoPlace>();
 }
 
 int MetadataReader::batchSize() {

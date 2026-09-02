@@ -103,6 +103,35 @@ It paid immediately: the extraction surfaced
 `ExportController`'s destructor had never matched anything, so the ExifTool child process was
 never asked to exit. A GUI-subsystem binary had been swallowing that warning.
 
+## Place names are shown, never written
+
+The grid names the town each position falls in. Nothing is written into any file, and no
+Metadata field is populated from it.
+
+The reason is that a reverse-geocode is an inference, not an observation. The database
+answers with the nearest city in it, which is a good label for a photo and a bad value for a
+metadata field that other software will later treat as fact — and the app cannot tell the
+two cases apart from the coordinate alone. The distance cap in `PlaceLookup` keeps the label
+honest; writing it would outlive that context.
+
+It also earns its keep as a check on the app's own work: an interpolated position that lands
+in the wrong town is obvious in a way that `-29.68, -53.81` is not, which is exactly the
+mistake a mismatched track log produces.
+
+## Reverse geocoding resolves coordinates, not files
+
+`MetadataReader` does not add `-api Geolocation` to the per-file read, even though that is
+the obvious way to do it. Two reasons, both measured:
+
+- It costs about 20% on a batch (600 files: 5.1 s → 6.2 s) and resolves the same town once
+  per file.
+- It cannot answer for a position that is not in a file yet, which is precisely the
+  interpolated case the Location section exists to produce.
+
+`PlaceLookup` takes a bare coordinate instead, caches by the position rounded to ~1.1 km,
+and serves both. A folder shot in one town costs a handful of lookups rather than one per
+file, and a file about to be given a position reads the same as the neighbours it came from.
+
 ## Console test binary
 
 The sibling SamplerEditor project builds its tests as a GUI-subsystem executable and

@@ -137,9 +137,52 @@ degrees. **Two values only**: `"lat lon alt"` is rejected with
 ## Offline reverse geocoding
 
 `Geolocation.dat` (3.15 MB) ships inside the standard Windows ExifTool distribution, so
-`-geolocate=geotag` resolves city, region, country and — usefully — `GeolocationTimeZone`
-with no network access. That last one is the only way the app can know a file's real
-timezone rather than assuming the machine's.
+city, region, country and — usefully — `GeolocationTimeZone` resolve with no network access.
+That last one is the only way the app can know a file's real timezone rather than assuming
+the machine's.
+
+Four things about the invocation, each measured against 13.59 after an assumption failed:
+
+**The tags are in group `ExifTool`, not `Geolocation`.** So `-Geolocation:all` matches
+nothing and returns silently with status 0 — the first attempt looked like the feature was
+absent. Ask for the tags by name, or use `-ExifTool:all`.
+
+**`-api Geolocation` enables it, with or without `=1`.** The value is optional here; it was
+the group name above that was wrong, not the option.
+
+**A coordinate can be resolved with no file at all**, which is what lets one class serve both
+positions read from files and positions the app interpolated:
+
+```
+exiftool -api geolocation=-29.6883,-53.8083 -p "$GeolocationCity|$GeolocationCountry" -f
+```
+
+`-f` prints `-` for each tag with no value, which is what separates "no match" from "the
+command failed". Note that when the file *does* carry GPS, the file's own position wins over
+the one in the option — so the file-less form is the only one that answers the question
+actually being asked.
+
+**`-api GeolocMaxDist` is not optional.** The database always answers with the nearest city,
+however far away that is:
+
+| Coordinate | Answer | Distance |
+|---|---|---|
+| `-35.0,-25.0` (mid-Atlantic) | Edinburgh of the Seven Seas, Saint Helena | 1163 km |
+| `-82.0,40.0` (Antarctica) | Puerto Williams, Chile | 4243 km |
+| `999,999` (nonsense) | Puerto Williams, Chile | 2934 km |
+
+With `-api GeolocMaxDist=100` those become `Warning: No suitable location in Geolocation
+database` and `-` for every tag. `PlaceLookup` sets the cap and treats that warning as a
+result rather than a failure — note it is *not* marked `[minor]`, so `ExifToolResult::ok` is
+false for a perfectly correct "nowhere near anywhere" answer.
+
+`-api GeolocMinPop` filters by population instead, which reaches past the cap: at
+`GeolocMinPop=1000000` the same Santa Maria coordinate answers Porto Alegre, 252 km away.
+
+**Cost.** Adding `-api Geolocation` to a per-file metadata read costs about 20% (600 files:
+5.1 s → 6.2 s) and resolves the same town once per file. Resolving coordinates separately
+with a cache keyed on the rounded position is cheaper for any batch shot in one place, which
+is why `MetadataReader` does not ask for the tags at all.
 
 ## Formats
 

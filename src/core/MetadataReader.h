@@ -3,8 +3,10 @@
 #include <QObject>
 #include "CoreLibExport.h"
 #include "core/MediaFile.h"
+#include "geo/GeoPlace.h"
 
 class ExifToolSession;
+class PlaceLookup;
 
 struct CORELIB_EXPORT MediaMetadata {
     QDateTime captureTime;
@@ -37,6 +39,14 @@ public:
     // without re-normalising.
     QHash<QString, MediaMetadata> read(const QStringList& paths);
 
+    // Place names for positions the app worked out itself - interpolated from
+    // neighbours, or read off a track log - which by definition are not in any
+    // file for read() to have found. Keyed by PlaceLookup::cacheKey.
+    //
+    // Shares read()'s cache, so a planned position in a town already on screen
+    // costs nothing.
+    QHash<QString, GeoPlace> resolvePlaces(const QList<GeoPoint>& points);
+
     static int batchSize();
 
     // --- exposed for tests ----------------------------------------------------
@@ -55,5 +65,9 @@ public:
     static QStringList tagsToRequest();
 
 private:
+    // Built on first use, because it needs the session to already be running.
+    PlaceLookup* placeLookup();
+
     ExifToolSession* m_session = nullptr;
+    PlaceLookup* m_placeLookup = nullptr;
 };

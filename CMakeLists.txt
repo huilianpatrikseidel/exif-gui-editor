@@ -139,6 +139,8 @@ target_link_libraries(ExifToolLib PUBLIC Qt6::Core)
 # same reason.
 add_library(GeoLib SHARED
     src/geo/GeoPoint.cpp
+    src/geo/GeoPlace.cpp
+    src/geo/PlaceLookup.cpp
     src/geo/TrackLog.cpp
     src/geo/GeoResolver.cpp
     src/geo/SyntheticGpxWriter.cpp

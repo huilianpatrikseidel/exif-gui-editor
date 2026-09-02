@@ -5,10 +5,12 @@
 #include <QThread>
 #include <QUrl>
 #include <QtConcurrent>
+#include <utility>
 
 #include "core/AppSettings.h"
 #include "core/FileScanner.h"
 #include "core/PreflightCheck.h"
+#include "geo/PlaceLookup.h"
 #include "geo/TrackLog.h"
 #include "exiftool/ExifToolLocator.h"
 
@@ -50,6 +52,11 @@ public slots:
         emit batchReady(m_reader->read(paths));
     }
 
+    void resolvePlaces(const QList<GeoPoint>& points) {
+        if (!m_reader) return;
+        emit placesReady(m_reader->resolvePlaces(points));
+    }
+
     void inspectBatch(const QList<MediaFile>& files) {
         QHash<QString, QString> problems;
         for (const MediaFile& file : files) {
@@ -64,6 +71,7 @@ signals:
     void ready();
     void failed(const QString& message);
     void batchReady(const QHash<QString, MediaMetadata>& metadata);
+    void placesReady(const QHash<QString, GeoPlace>& places);
     void preflightReady(const QHash<QString, QString>& problems);
 
 private:
@@ -141,6 +149,8 @@ FileGridModel::FileGridModel(QObject* parent) : QAbstractListModel(parent) {
     qRegisterMetaType<QHash<QString, MediaMetadata>>("QHash<QString,MediaMetadata>");
     qRegisterMetaType<QHash<QString, QString>>("QHash<QString,QString>");
     qRegisterMetaType<QList<MediaFile>>("QList<MediaFile>");
+    qRegisterMetaType<QList<GeoPoint>>("QList<GeoPoint>");
+    qRegisterMetaType<QHash<QString, GeoPlace>>("QHash<QString,GeoPlace>");
 
     m_metadataThread = new QThread(this);
     m_metadataWorker = new MetadataWorker;
@@ -161,6 +171,8 @@ FileGridModel::FileGridModel(QObject* parent) : QAbstractListModel(parent) {
                 applyMetadata(metadata);
                 requestNextMetadataBatch();
             });
+    connect(m_metadataWorker, &MetadataWorker::placesReady, this,
+            [this](const QHash<QString, GeoPlace>& places) { applyPlaces(places); });
     connect(m_metadataWorker, &MetadataWorker::preflightReady, this,
             [this](const QHash<QString, QString>& problems) {
                 applyPreflight(problems);
@@ -196,6 +208,7 @@ QHash<int, QByteArray> FileGridModel::roleNames() const {
         {NewFileNameRole, "newFileName"},
         {GeoTextRole, "geoText"},
         {PendingGeoRole, "pendingGeo"},
+        {PlaceRole, "place"},
     };
 }
 
@@ -229,8 +242,22 @@ QVariant FileGridModel::data(const QModelIndex& index, int role) const {
         case PendingGeoRole:
             return index.row() < m_geoResults.size() &&
                    m_geoResults.at(index.row()).ok();
+        case PlaceRole: {
+            // The file's own place when it has one, otherwise the place of the
+            // position it is about to be given. One cache serves both, so a
+            // file about to join its neighbours reads the same as they do.
+            const GeoPoint point = placeAnchorFor(index.row());
+            if (!point.isValid()) return QString();
+            return m_places.value(PlaceLookup::cacheKey(point)).shortName();
+        }
         case GeoTextRole: {
-            if (file.position.isValid()) return file.position.toDisplayString();
+            if (file.position.isValid()) {
+                const QString coordinates = file.position.toDisplayString();
+                const QString name =
+                    m_places.value(PlaceLookup::cacheKey(file.position)).displayName();
+                return name.isEmpty() ? coordinates
+                                      : tr("%1 — %2").arg(name, coordinates);
+            }
             if (index.row() >= m_geoResults.size()) return QString();
             const GeoResolver::Result& geo = m_geoResults.at(index.row());
             if (geo.ok()) {
@@ -276,6 +303,7 @@ void FileGridModel::clear() {
     m_plans.clear();
     m_geoResults.clear();
     m_anchors.clear();
+    m_places.clear();
     m_rowByPath.clear();
     m_writtenThisSession.clear();
     m_nextMetadataRow = 0;
@@ -485,6 +513,64 @@ void FileGridModel::recomputeGeo() {
         }
         m_geoResults.append(GeoResolver::resolve(m_anchors, file.captureTime, options));
     }
+
+    requestPlaces();
+}
+
+GeoPoint FileGridModel::placeAnchorFor(int row) const {
+    if (row < 0 || row >= m_files.size()) return {};
+    const GeoPoint& own = m_files.at(row).position;
+    if (own.isValid()) return own;
+    if (row >= m_geoResults.size()) return {};
+    const GeoResolver::Result& geo = m_geoResults.at(row);
+    return geo.ok() ? geo.position : GeoPoint();
+}
+
+void FileGridModel::requestPlaces() {
+    if (!m_metadataWorker || !AppSettings::instance().showPlaceNames()) return;
+
+    // Only coordinates nothing has named yet. The worker's own cache would
+    // answer the rest for free, but not crossing the thread at all is cheaper
+    // still - and this runs on every keystroke in the tolerance spin boxes.
+    QList<GeoPoint> wanted;
+    QSet<QString> seen;
+    const auto want = [&](const GeoPoint& point) {
+        if (!point.isValid()) return;
+        const QString key = PlaceLookup::cacheKey(point);
+        if (m_places.contains(key) || seen.contains(key)) return;
+        seen.insert(key);
+        wanted.append(point);
+    };
+
+    for (const MediaFile& file : std::as_const(m_files)) want(file.position);
+    for (const GeoResolver::Result& geo : std::as_const(m_geoResults)) {
+        if (geo.ok()) want(geo.position);
+    }
+    if (wanted.isEmpty()) return;
+
+    // The functor overload, not the string-based one: resolvePlaces is a slot
+    // here, but a name typo in the string form fails silently at run time - the
+    // way BatchRunner::stop() once did. See CLAUDE.md.
+    QMetaObject::invokeMethod(m_metadataWorker, [worker = m_metadataWorker, wanted]() {
+        worker->resolvePlaces(wanted);
+    });
+}
+
+void FileGridModel::refreshPlaces() {
+    if (!AppSettings::instance().showPlaceNames()) {
+        if (m_places.isEmpty()) return;
+        m_places.clear();
+    }
+    requestPlaces();
+    if (m_files.isEmpty()) return;
+    emit dataChanged(index(0), index(m_files.size() - 1), {PlaceRole, GeoTextRole});
+}
+
+void FileGridModel::applyPlaces(const QHash<QString, GeoPlace>& places) {
+    if (places.isEmpty()) return;
+    m_places.insert(places);
+    if (m_files.isEmpty()) return;
+    emit dataChanged(index(0), index(m_files.size() - 1), {PlaceRole, GeoTextRole});
 }
 
 void FileGridModel::recomputePlans() {
@@ -510,7 +596,8 @@ void FileGridModel::recomputePlans() {
     if (!m_files.isEmpty()) {
         emit dataChanged(index(0), index(m_files.size() - 1),
                          {SecondaryTextRole, WillChangeRole, TooltipRole,
-                          NewFileNameRole, GeoTextRole, PendingGeoRole});
+                          NewFileNameRole, GeoTextRole, PendingGeoRole,
+                          PlaceRole});
     }
     emit summaryChanged();
 }

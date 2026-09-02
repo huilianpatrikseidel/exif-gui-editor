@@ -62,6 +62,24 @@ does nothing. Filter by control type — `ListItem` for a `CollapsibleSection` h
 the desktop's children for the confirmation dialog finds nothing; search the main window's
 descendants.
 
+**A control scrolled out of the options panel still appears in the tree, with a plausible
+rectangle.** UIA reports where a clipped QML item *would* be, and Qt Quick does not offer
+`ScrollItemPattern`, so `ScrollIntoView()` is not available and a click on that rectangle
+lands on whatever is actually drawn there. Nothing errors; the test simply reads as "the
+setting had no effect", which is indistinguishable from a real bug — it cost a round of
+debugging a feature that was working. Scroll the panel the way a person would, then re-find
+the element, and assert on `TogglePattern.ToggleState` before and after so a click that did
+not land cannot be mistaken for one that did:
+
+```powershell
+[W]::Wheel($panelX, $panelY, -3)     # MOUSEEVENTF_WHEEL, negative scrolls down
+$el = FindByName $root $name $type   # rectangles are stale after scrolling
+$state = $el.GetCurrentPropertyValue([System.Windows.Automation.TogglePattern]::ToggleStateProperty)
+```
+
+Checking the rectangle against the *window* is not enough — it is the panel's viewport that
+clips, and a control below it can still be inside the window.
+
 ### Naming
 
 **Qt Quick does not name controls for accessibility the way widgets do.** A widget spin box
@@ -125,6 +143,14 @@ $env:QT_FORCE_STDERR_LOGGING = "1"
 silent even when QML is failing to load. It hid a real cross-thread bug for two phases and a
 dead `QMetaObject::invokeMethod` for one more. Set it before theorising about any odd
 behaviour.
+
+### PowerShell returns everything, not just what you returned
+
+A helper that ends with `return $found` still emits anything else the function wrote to the
+output stream, so an uncaptured `ClickElement $h` inside it turns the result into an array —
+and the caller gets a `Boolean` where it expected an element (`[System.Boolean] does not
+contain a method named 'TryGetCurrentPattern'`). Wrap calls whose value you do not want in
+`[void](...)`.
 
 ### Process lifetime
 

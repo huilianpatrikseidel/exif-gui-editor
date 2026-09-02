@@ -12,7 +12,7 @@ GridView {
 
     model: app.fileModel
     cellWidth: 184
-    cellHeight: 172
+    cellHeight: 188
     clip: true
     focus: true
     boundsBehavior: Flickable.StopAtBounds

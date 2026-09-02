@@ -105,6 +105,26 @@ ColumnLayout {
         }
     }
 
+    // Reverse geocoding, kept apart from the three write modes above by the
+    // separator: it changes nothing on disk. Note the explicit '+' - adjacent
+    // string literals concatenate in C++, not in JavaScript, and QML is parsed
+    // at run time, so getting this wrong builds cleanly and never opens.
+    MenuSeparator {
+        Layout.fillWidth: true
+        Layout.topMargin: 4
+    }
+
+    CheckBox {
+        text: qsTr("Show place names in the grid")
+        checked: app.showPlaceNames
+        onToggled: app.showPlaceNames = checked
+        ToolTip.visible: hovered
+        ToolTip.delay: 600
+        ToolTip.text: qsTr("Looks up the town each position falls in, using the " +
+                           "database bundled with ExifTool. Nothing is written " +
+                           "into the files, and nothing is sent over the network.")
+    }
+
     Label {
         Layout.fillWidth: true
         Layout.leftMargin: 20

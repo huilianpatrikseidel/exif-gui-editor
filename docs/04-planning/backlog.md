@@ -11,7 +11,7 @@ runnable, not a layer.
 | 3 | **done** | Date section, `FilenameDateParser`, `DatePlanner`, `TagRecipe`, `BatchRunner`, `ExportController`. Live preview in the grid and a real write through the Export button, driven end to end by UI automation over 107 real files. |
 | 3.5 | **done** | Migrated the UI from QWidgets to Qt Quick with the FluentWinUI3 style. Libraries untouched; 46 tests green throughout. Export verified end to end through the QML UI on 107 real files. |
 | 4 | **done** | `PreflightCheck` (structural MP4 inspection + free-space check), BLOCKED badges, per-file progress from the temporary's size, destination folder, remove-original, `RenameMask` and the Rename section. |
-| 5 | **done** | `GeoLib`: `TrackLog`, `GeoResolver`, `SyntheticGpxWriter`, `GeoTagRecipe`, Location section. Track logs and interpolation from neighbours, with the video position written to `UserData`, `Keys` and `ItemList`. Verified on a real MP4. **Reverse geocoding display is not built** — see below. |
+| 5 | **done** | `GeoLib`: `TrackLog`, `GeoResolver`, `SyntheticGpxWriter`, `GeoTagRecipe`, Location section. Track logs and interpolation from neighbours, with the video position written to `UserData`, `Keys` and `ItemList`. Verified on a real MP4. Place names resolved offline by `PlaceLookup` and shown in the grid, for read and interpolated positions alike. |
 | 6 | open | `MapPanel` and the manual pin. Qt Location in QML — the runtime is already in `Deploy` since the migration. Interpolation moved into phase 5 and is done. |
 | 7 | open | Metadata, Privacy and Filter sections |
 | 8 | open | JPEG watermark (`WatermarkRenderer`) — the only feature ExifTool cannot provide |
@@ -27,11 +27,14 @@ runnable, not a layer.
 
 ## Left over from phase 5
 
-**Reverse geocoding is not wired up.** `Geolocation.dat` ships in the bundle and
-`-api Geolocation` resolves city, region, country and IANA timezone offline, but nothing
-requests it yet. The decision was display-only - no place names written into files - so this
-is `MetadataReader` asking for the tags and the grid showing them. Small, and worth doing
-before the map, since the map wants place names too.
+**Reverse geocoding is done.** `PlaceLookup` resolves coordinates to place names offline
+through `Geolocation.dat`, and the grid shows the name under each tile - for positions read
+from files and for positions the app interpolated alike. Display only: nothing is written.
+`GeolocationTimeZone` comes back with it, unused so far but the only way the app can know a
+file's real offset rather than assuming the machine's.
+
+**The map still wants a place name for the pin** (phase 6). `PlaceLookup::resolve()` takes a
+bare coordinate and needs no file, so the pin can call it directly.
 
 **The three-app check passed.** A geotagged MP4 carries `UserData`, `ItemList` and `Keys`,
 and Google Photos, Samsung Gallery and Windows Photos all recognise the result - confirmed by

@@ -17,6 +17,7 @@ Item {
     required property string filePath
     required property bool pendingGeo
     required property string geoText
+    required property string place
 
     property bool selected: false
     signal clicked()
@@ -130,6 +131,7 @@ Item {
     }
 
     Label {
+        id: secondaryLabel
         anchors { left: nameLabel.left; right: nameLabel.right; top: nameLabel.bottom }
         text: tile.secondaryText
         elide: Text.ElideRight
@@ -139,5 +141,17 @@ Item {
              : tile.willChange ? palette.highlight
              : palette.text
         opacity: tile.errorText.length > 0 || tile.willChange ? 1.0 : 0.65
+    }
+
+    // Where the file was, in words. Reverse-geocoded offline and never written
+    // into the file - it is here to make a wrong track log or a mismatched day
+    // obvious at a glance, which coordinates alone do not.
+    Label {
+        anchors { left: nameLabel.left; right: nameLabel.right; top: secondaryLabel.bottom }
+        visible: tile.place.length > 0
+        text: tile.place
+        elide: Text.ElideRight
+        font.pixelSize: 10
+        opacity: 0.55
     }
 }
