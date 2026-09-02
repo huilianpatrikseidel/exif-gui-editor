@@ -188,4 +188,4 @@ quarantined `ExifGuiEditorTests.exe` outright as a false positive. Do not chase 
 failure before repeating it, and see technical-debt for why code signing is a phase 9
 requirement rather than a nicety.
 
-*Last verified: 2026-09-01*
+*Last verified: 2026-09-02*

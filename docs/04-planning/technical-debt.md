@@ -92,4 +92,4 @@ the OS terminate children with the parent regardless of how the parent died. Wor
 before this ships, since a user force-quitting an app that is rewriting a 9 GB file is not
 an exotic scenario.
 
-*Last verified: 2026-09-01*
+*Last verified: 2026-09-02*

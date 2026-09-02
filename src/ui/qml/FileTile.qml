@@ -22,16 +22,17 @@ Item {
     property bool selected: false
     signal clicked()
 
-    // Kept parallel to FileGridModel::BadgeKind. Matching on the badge text
-    // would break the moment the UI is translated.
-    readonly property color badgeColor: badgeKind === 3 ? "#d9534f"   // ErrorBadge
-                                      : badgeKind === 4 ? "#b0562a"   // BlockedBadge
-                                      : badgeKind === 2 ? "#c28b2a"   // ReadOnlyBadge
-                                      : palette.highlight
+    // Kept parallel to FileGridModel::BadgeKind, and drawn from the WinUI system
+    // fill colours so they stay legible when the scheme changes - a fixed red
+    // chosen for a dark window is unreadable on a light one.
+    readonly property color badgeColor: badgeKind === 3 ? theme.critical    // Error
+                                      : badgeKind === 4 ? theme.caution     // Blocked
+                                      : badgeKind === 2 ? theme.caution     // Read-only
+                                      : theme.attention
 
     Rectangle {
         anchors.fill: parent
-        radius: 6
+        radius: theme.surfaceRadius
         color: tile.selected ? Qt.rgba(palette.highlight.r, palette.highlight.g,
                                        palette.highlight.b, 0.24)
              : hover.hovered ? Qt.rgba(palette.highlight.r, palette.highlight.g,
@@ -62,13 +63,13 @@ Item {
         // cannot render at all, so a tile is never simply blank.
         Rectangle {
             anchors.fill: parent
-            radius: 4
+            radius: theme.controlRadius
             color: Qt.rgba(palette.base.r, palette.base.g, palette.base.b, 0.55)
             visible: thumbnail.status !== Image.Ready
 
             Label {
                 anchors.centerIn: parent
-                opacity: 0.6
+                opacity: theme.textSecondaryOpacity
                 text: {
                     const dot = tile.filePath.lastIndexOf(".")
                     return dot < 0 ? "" : tile.filePath.substring(dot + 1).toUpperCase()
@@ -92,13 +93,13 @@ Item {
         Rectangle {
             visible: tile.pendingGeo
             anchors { left: parent.left; bottom: parent.bottom; margins: 4 }
-            width: 20; height: 20; radius: 10
-            color: palette.highlight
+            width: 20; height: 20; radius: width / 2
+            color: theme.attention
             Label {
                 anchors.centerIn: parent
                 text: "◉"
-                color: "white"
-                font.pixelSize: 11
+                color: theme.textOnAccent
+                font.pixelSize: theme.captionSize
             }
         }
 
@@ -107,15 +108,15 @@ Item {
             anchors { right: parent.right; top: parent.top; margins: 4 }
             width: badgeLabel.implicitWidth + 10
             height: badgeLabel.implicitHeight + 4
-            radius: 3
+            radius: theme.controlRadius
             color: tile.badgeColor
 
             Label {
                 id: badgeLabel
                 anchors.centerIn: parent
                 text: tile.badge
-                color: "white"
-                font.pixelSize: 10
+                color: theme.textOnAccent
+                font.pixelSize: theme.captionSize
                 font.bold: true
             }
         }
@@ -127,7 +128,7 @@ Item {
         anchors.leftMargin: 8; anchors.rightMargin: 8; anchors.topMargin: 4
         text: tile.fileName
         elide: Text.ElideMiddle
-        font.pixelSize: 12
+        font.pixelSize: theme.bodySize
     }
 
     Label {
@@ -135,12 +136,13 @@ Item {
         anchors { left: nameLabel.left; right: nameLabel.right; top: nameLabel.bottom }
         text: tile.secondaryText
         elide: Text.ElideRight
-        font.pixelSize: 11
+        font.pixelSize: theme.captionSize
         // A pending change is worth pointing at; an error more so.
-        color: tile.errorText.length > 0 ? "#d9534f"
+        color: tile.errorText.length > 0 ? theme.critical
              : tile.willChange ? palette.highlight
              : palette.text
-        opacity: tile.errorText.length > 0 || tile.willChange ? 1.0 : 0.65
+        opacity: tile.errorText.length > 0 || tile.willChange
+                 ? 1.0 : theme.textSecondaryOpacity
     }
 
     // Where the file was, in words. Reverse-geocoded offline and never written
@@ -151,7 +153,7 @@ Item {
         visible: tile.place.length > 0
         text: tile.place
         elide: Text.ElideRight
-        font.pixelSize: 10
-        opacity: 0.55
+        font.pixelSize: theme.captionSize
+        opacity: theme.textTertiaryOpacity
     }
 }

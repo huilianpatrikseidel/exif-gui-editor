@@ -21,7 +21,7 @@ Item {
             ctx.reset()
             ctx.setLineDash([8, 6])
             ctx.lineWidth = active ? 3 : 2
-            ctx.strokeStyle = active ? palette.highlight : palette.mid
+            ctx.strokeStyle = active ? palette.highlight : theme.cardStroke
             if (active) {
                 ctx.fillStyle = Qt.rgba(palette.highlight.r, palette.highlight.g,
                                         palette.highlight.b, 0.12)
@@ -44,28 +44,28 @@ Item {
 
     ColumnLayout {
         anchors.centerIn: parent
-        spacing: 8
+        spacing: theme.spacingS
 
         Label {
             Layout.alignment: Qt.AlignHCenter
             text: qsTr("Drop photos or videos here")
-            font.pixelSize: 22
+            font.pixelSize: theme.titleSize
             font.weight: Font.DemiBold
         }
 
         Label {
             Layout.alignment: Qt.AlignHCenter
             horizontalAlignment: Text.AlignHCenter
-            opacity: 0.7
-            font.pixelSize: 13
+            opacity: theme.textSecondaryOpacity
+            font.pixelSize: theme.bodySize
             text: qsTr("Folders are scanned; sub-folders are included.\n" +
                        "JPEG, HEIC, raw, MP4 and MOV are read and written.")
         }
 
         RowLayout {
             Layout.alignment: Qt.AlignHCenter
-            Layout.topMargin: 16
-            spacing: 8
+            Layout.topMargin: theme.spacingL
+            spacing: theme.spacingS
 
             Button {
                 text: qsTr("Open folder…")

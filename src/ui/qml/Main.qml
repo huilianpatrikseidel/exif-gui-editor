@@ -79,16 +79,16 @@ ApplicationWindow {
 
             Label {
                 text: app.statusText
-                opacity: 0.7
-                font.pixelSize: 12
+                opacity: theme.textSecondaryOpacity
+                font.pixelSize: theme.captionSize
             }
             Item { Layout.fillWidth: true }
             Label {
                 text: app.exifToolStatus
                 ToolTip.visible: exifToolHover.hovered
                 ToolTip.text: app.exifToolTooltip
-                opacity: 0.7
-                font.pixelSize: 12
+                opacity: theme.textSecondaryOpacity
+                font.pixelSize: theme.captionSize
                 HoverHandler { id: exifToolHover }
             }
         }
@@ -146,8 +146,8 @@ ApplicationWindow {
                 Label {
                     text: qsTr("This file: %1%").arg(
                               Math.round(app.exportFileFraction * 100))
-                    font.pixelSize: 12
-                    opacity: 0.7
+                    font.pixelSize: theme.captionSize
+                    opacity: theme.textSecondaryOpacity
                 }
                 ProgressBar {
                     Layout.fillWidth: true

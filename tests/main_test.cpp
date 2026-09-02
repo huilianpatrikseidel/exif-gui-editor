@@ -1,4 +1,5 @@
 #include <QGuiApplication>
+#include <QStyleHints>
 #include <QSettings>
 #include <QTemporaryDir>
 #include <QtTest>
@@ -11,6 +12,7 @@
 #include "core/AppSettings.h"
 #include "ui/AppController.h"
 #include "ui/FileGridModel.h"
+#include "ui/UiTheme.h"
 #include "core/BatchRunner.h"
 #include "core/PreflightCheck.h"
 #include "core/RenameMask.h"
@@ -1570,6 +1572,84 @@ private slots:
         const GeoPlace place =
             places.value(PlaceLookup::cacheKey(metadata.position));
         QCOMPARE(place.city, QString("Santa Maria"));
+    }
+
+    // --- design tokens -------------------------------------------------------
+
+    void themeColoursFollowTheScheme() {
+        // The reason the literals had to go. "#d9534f" was a red chosen against
+        // a dark window; on a light one it is close to unreadable. The WinUI
+        // system fill colours are two different colours per role, not one at two
+        // lightnesses, so they cannot be derived from each other.
+        //
+        // Tested through the static form, not by switching the scheme: the
+        // offscreen platform ctest runs on ignores setColorScheme() outright, so
+        // anything reached only through QStyleHints cannot be checked here.
+        QVERIFY(UiTheme::criticalFor(true) != UiTheme::criticalFor(false));
+        QVERIFY(UiTheme::cautionFor(true) != UiTheme::cautionFor(false));
+        QVERIFY(UiTheme::successFor(true) != UiTheme::successFor(false));
+        QVERIFY(UiTheme::attentionFor(true) != UiTheme::attentionFor(false));
+
+        // Light text on a light fill is the failure this replaces, so the
+        // on-accent colour has to invert with the scheme.
+        QCOMPARE(UiTheme::textOnAccentFor(false), QColor(255, 255, 255));
+        QCOMPARE(UiTheme::textOnAccentFor(true), QColor(0, 0, 0));
+
+        // Secondary text is more opaque on dark than on light - the published
+        // alphas, not a single value used for both.
+        QVERIFY(UiTheme::textSecondaryOpacityFor(true) >
+                UiTheme::textSecondaryOpacityFor(false));
+        QVERIFY(UiTheme::textTertiaryOpacityFor(true) <
+                UiTheme::textSecondaryOpacityFor(true));
+
+        // The divider must never be opaque, or it draws a hard line across a
+        // panel instead of a hairline.
+        QVERIFY(UiTheme::dividerFor(true).alpha() < 255);
+        QVERIFY(UiTheme::dividerFor(false).alpha() < 255);
+    }
+
+    void themeReadsTheSchemeWhenThePlatformHasOne() {
+        UiTheme theme;
+        QStyleHints* hints = QGuiApplication::styleHints();
+        const Qt::ColorScheme original = hints->colorScheme();
+
+        hints->setColorScheme(Qt::ColorScheme::Dark);
+        if (hints->colorScheme() != Qt::ColorScheme::Dark) {
+            QSKIP("this platform ignores setColorScheme (offscreen does)");
+        }
+
+        // Only reachable on a real platform: that the instance follows the hint,
+        // and that the signal every QML binding hangs off actually fires.
+        QVERIFY(theme.isDark());
+        QCOMPARE(theme.critical(), UiTheme::criticalFor(true));
+
+        QSignalSpy spy(&theme, &UiTheme::schemeChanged);
+        hints->setColorScheme(Qt::ColorScheme::Light);
+        QTRY_VERIFY_WITH_TIMEOUT(spy.count() >= 1, 5000);
+        QVERIFY(!theme.isDark());
+
+        hints->setColorScheme(original);
+    }
+
+    void themeSizesAreOnTheFluentRamp() {
+        // 12 / 14 / 18 / 20 / 28 are the published Caption, Body, Body Large,
+        // Subtitle and Title sizes. The old UI used 10, 11, 13 and 22 - none of
+        // which are on the ramp.
+        UiTheme theme;
+        QCOMPARE(theme.captionSize(), 12);
+        QCOMPARE(theme.bodySize(), 14);
+        QCOMPARE(theme.subtitleSize(), 20);
+        QCOMPARE(theme.titleSize(), 28);
+
+        // 4 for a control, 8 for a surface, and nothing in between.
+        QCOMPARE(theme.controlRadius(), 4);
+        QCOMPARE(theme.surfaceRadius(), 8);
+
+        // Spacing stays on the 4 px grid.
+        for (int step : {theme.spacingXs(), theme.spacingS(), theme.spacingM(),
+                         theme.spacingL(), theme.spacingXl()}) {
+            QCOMPARE(step % 4, 0);
+        }
     }
 
     // --- Metadata, Privacy, Filters ------------------------------------------

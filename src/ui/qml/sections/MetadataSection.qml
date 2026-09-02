@@ -10,12 +10,7 @@ import QtQuick.Layouts
 // the note at the bottom says so.
 ColumnLayout {
     id: root
-    spacing: 8
-
-    // Fluent's type ramp: Caption is 12, Body is 14. Named rather than repeated
-    // so the section cannot drift off the ramp field by field.
-    readonly property int captionSize: 12
-    readonly property int bodySize: 14
+    spacing: theme.spacingS
 
     component Field: ColumnLayout {
         id: field
@@ -26,17 +21,17 @@ ColumnLayout {
         signal edited(string value)
 
         Layout.fillWidth: true
-        spacing: 2
+        spacing: theme.spacingXs / 2
 
         Label {
             id: caption
-            font.pixelSize: root.captionSize
-            opacity: 0.75
+            font.pixelSize: theme.captionSize
+            opacity: theme.textSecondaryOpacity
         }
         TextField {
             id: input
             Layout.fillWidth: true
-            font.pixelSize: root.bodySize
+            font.pixelSize: theme.bodySize
             // Accessible.name from the label: Qt Quick gives a bare TextField no
             // name of its own, which leaves it anonymous to a screen reader and
             // indistinguishable to anything driving the UI.
@@ -48,8 +43,8 @@ ColumnLayout {
             Layout.fillWidth: true
             visible: text.length > 0
             wrapMode: Text.WordWrap
-            font.pixelSize: root.captionSize
-            opacity: 0.55
+            font.pixelSize: theme.captionSize
+            opacity: theme.textTertiaryOpacity
         }
     }
 
@@ -92,10 +87,10 @@ ColumnLayout {
 
     Label {
         Layout.fillWidth: true
-        Layout.topMargin: 4
+        Layout.topMargin: theme.spacingXs
         wrapMode: Text.WordWrap
-        font.pixelSize: root.captionSize
-        opacity: 0.55
+        font.pixelSize: theme.captionSize
+        opacity: theme.textTertiaryOpacity
         text: qsTr("An empty box leaves that field as it is. To remove what a file " +
                    "already carries, use Privacy.")
     }

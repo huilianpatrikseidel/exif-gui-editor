@@ -10,9 +10,7 @@ import QtQuick.Layouts
 // says what to remove.
 ColumnLayout {
     id: root
-    spacing: 6
-
-    readonly property int captionSize: 12
+    spacing: theme.spacingS
 
     CheckBox {
         text: qsTr("Remove all metadata")
@@ -22,9 +20,9 @@ ColumnLayout {
 
     ColumnLayout {
         visible: app.stripAll
-        Layout.leftMargin: 20
+        Layout.leftMargin: theme.spacingXl
         Layout.fillWidth: true
-        spacing: 4
+        spacing: theme.spacingXs
 
         CheckBox {
             text: qsTr("Keep the capture date")
@@ -33,10 +31,10 @@ ColumnLayout {
         }
         Label {
             Layout.fillWidth: true
-            Layout.leftMargin: 20
+            Layout.leftMargin: theme.spacingXl
             wrapMode: Text.WordWrap
-            font.pixelSize: root.captionSize
-            opacity: 0.55
+            font.pixelSize: theme.captionSize
+            opacity: theme.textTertiaryOpacity
             text: qsTr("Writes the date back after the strip, so the file still " +
                        "knows when it was taken.")
         }
@@ -49,11 +47,11 @@ ColumnLayout {
     }
     Label {
         Layout.fillWidth: true
-        Layout.leftMargin: 20
+        Layout.leftMargin: theme.spacingXl
         visible: app.stripCameraIdentity
         wrapMode: Text.WordWrap
-        font.pixelSize: root.captionSize
-        opacity: 0.55
+        font.pixelSize: theme.captionSize
+        opacity: theme.textTertiaryOpacity
         text: qsTr("Make, model, lens, software and the serial numbers that tie a " +
                    "set of photos to one physical camera.")
     }
@@ -65,11 +63,11 @@ ColumnLayout {
     }
     Label {
         Layout.fillWidth: true
-        Layout.leftMargin: 20
+        Layout.leftMargin: theme.spacingXl
         visible: app.stripGps
         wrapMode: Text.WordWrap
-        font.pixelSize: root.captionSize
-        opacity: 0.55
+        font.pixelSize: theme.captionSize
+        opacity: theme.textTertiaryOpacity
         text: qsTr("Every place a position hides, including the XMP copy and all " +
                    "three QuickTime atoms in a video.")
     }
@@ -77,12 +75,12 @@ ColumnLayout {
     // Only ever shown for a real consequence, so it stays worth reading.
     Label {
         Layout.fillWidth: true
-        Layout.topMargin: 4
+        Layout.topMargin: theme.spacingXs
         visible: app.privacyWarning.length > 0
         wrapMode: Text.WordWrap
-        font.pixelSize: root.captionSize
+        font.pixelSize: theme.captionSize
         text: app.privacyWarning
         color: palette.text
-        opacity: 0.85
+        opacity: theme.textSecondaryOpacity
     }
 }

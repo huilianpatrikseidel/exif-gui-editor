@@ -8,7 +8,7 @@ import QtQuick.Layouts
 // understood in the abstract - the answer is on screen while it is typed.
 ColumnLayout {
     id: root
-    spacing: 6
+    spacing: theme.spacingS
 
     CheckBox {
         id: enabled
@@ -19,7 +19,7 @@ ColumnLayout {
     TextField {
         id: maskField
         Layout.fillWidth: true
-        Layout.leftMargin: 20
+        Layout.leftMargin: theme.spacingXl
         visible: enabled.checked
         text: app.defaultRenameMask
         // Live rather than on editing-finished: the point of the preview is to
@@ -29,21 +29,21 @@ ColumnLayout {
 
     Label {
         Layout.fillWidth: true
-        Layout.leftMargin: 20
+        Layout.leftMargin: theme.spacingXl
         visible: enabled.checked && app.renameMaskError.length > 0
         text: app.renameMaskError
         wrapMode: Text.WordWrap
-        color: "#d9534f"
-        font.pixelSize: 12
+        color: theme.critical
+        font.pixelSize: theme.captionSize
     }
 
     Label {
         Layout.fillWidth: true
-        Layout.leftMargin: 20
+        Layout.leftMargin: theme.spacingXl
         visible: enabled.checked
         text: app.renameTokens.join("   ")
         wrapMode: Text.WordWrap
-        opacity: 0.65
-        font.pixelSize: 12
+        opacity: theme.textSecondaryOpacity
+        font.pixelSize: theme.captionSize
     }
 }

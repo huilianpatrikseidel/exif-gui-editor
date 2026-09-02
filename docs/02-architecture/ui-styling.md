@@ -34,7 +34,8 @@ column, the collapsible section and the date section.
 |---|---|
 | `src/ui/AppController.{h,cpp}` | The only new C++ layer. Turns model state into bindable properties and QML calls into the operations the widget shell performed. Also holds `DateChangeController`. |
 | `src/ui/ThumbnailImageProvider.{h,cpp}` | Serves `image://thumbnails/<path>`. Replaces the hand-written `QThreadPool`. |
-| `src/ui/qml/` | `Main`, `EmptyDropView`, `FileGrid`, `FileTile`, `OptionsColumn`, `CollapsibleSection`, `sections/DateSection`, `sections/OffsetBox`. |
+| `src/ui/UiTheme.{h,cpp}` | The WinUI 3 design tokens, as the context property `theme`. See below. |
+| `src/ui/qml/` | `Main`, `EmptyDropView`, `FileGrid`, `FileTile`, `MapPanel`, `OptionsColumn`, `CollapsibleSection`, and `sections/` — `Output`, `Date`, `Location`, `Rename`, `Metadata`, `Privacy`, `Filters`, `OffsetBox`. |
 
 `AppController` is exposed as a single context property named `app`, so no QML type
 registration is needed anywhere. `fileModel` is typed `QAbstractListModel*` and
@@ -74,10 +75,71 @@ trims a module the import scan pulls in but this app has no use for.
 `Deploy` is about 153 MB: 40 MB of that is the vendored ExifTool, 20 MB is
 `opengl32sw.dll`, and 13 MB is the QML runtime plus the style's image assets.
 
+## Design tokens
+
+`UiTheme` (`src/ui/UiTheme.{h,cpp}`) is exposed to QML as the context property `theme`,
+beside `app`. It carries the published WinUI 3 values, because the FluentWinUI3 style draws
+the *controls* and nothing else — every tile, badge, separator and map overlay in this app is
+painted by hand, and those were using invented numbers.
+
+| Token | Value |
+|---|---|
+| `captionSize` / `bodySize` / `bodyLargeSize` / `subtitleSize` / `titleSize` | 12 / 14 / 18 / 20 / 28 |
+| `controlRadius` / `surfaceRadius` | 4 / 8 |
+| `spacingXs` … `spacingXl` | 4, 8, 12, 16, 20 |
+| `critical` / `caution` / `success` / `attention` | the system fill colours, per scheme |
+| `textOnAccent` | white on light, black on dark |
+| `divider` / `cardStroke` | DividerStrokeColorDefault / CardStrokeColorDefault |
+| `textSecondaryOpacity` / `textTertiaryOpacity` | 0.77 / 0.53 dark, 0.61 / 0.45 light |
+
+A C++ object rather than a QML singleton: a singleton inside a `.qrc` needs a `qmldir` and an
+import path, and the light/dark half of this is worth a test.
+
+**Nothing in QML may name a colour, a font size or a radius directly.** Before this pass
+there were eight hex literals, six font sizes (10, 11, 12, 13, 14, 22 — four of them off the
+ramp) and five radii (3, 4, 6, 8, 10).
+
 ## Colours in painted code
 
-Anything drawn by hand derives from `palette.text` or `palette.highlight` with an opacity,
-never from `palette.mid`. Mid resolves to a near-background grey under the dark scheme; it
-made the drop-zone subtitle and then the grid's date line invisible, twice.
+Anything drawn by hand comes from `theme` or from `palette.text` / `palette.highlight` with
+one of the theme's opacities — never from `palette.mid`. Mid resolves to a near-background
+grey under the dark scheme; it made the drop-zone subtitle and then the grid's date line
+invisible, twice. Two uses had crept back in by phase 7 despite this note, which is why
+`divider` and `cardStroke` now exist as tokens: a rule is easier to keep when there is
+something correct to reach for instead.
 
-*Last verified: 2026-09-01*
+## The title bar, and the Mica that was not
+
+Qt paints the title bar from the **system** scheme, not from the one the app chose. An app
+set to dark on a light Windows therefore had a light title bar above a dark window.
+`DwmSetWindowAttribute(hwnd, 20, ...)` — `DWMWA_USE_IMMERSIVE_DARK_MODE` — fixes it, and Qt
+wraps neither that nor anything else in DWM.
+
+**The attribute alone does nothing on a window that is already showing.** The non-client area
+is repainted only when the frame is invalidated, so it needs a nudge:
+
+```cpp
+SetWindowPos(handle, nullptr, 0, 0, 0, 0,
+             SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
+```
+
+Measured with the app dark and Windows light: without the nudge the title bar stayed at
+`#FCFCFB`, with it `#202020`.
+
+**Mica was tried and removed.** `DWMWA_SYSTEMBACKDROP_TYPE` needs a transparent window for
+the backdrop to show, and Qt Quick paints no background of its own — so the result was a
+window with no background at all and light text on white. Mica assumes an app that draws its
+content on explicit layered surfaces; this one is flat panels. Reinstating it is a layout
+change, not a styling one.
+
+**`PrintWindow` cannot verify any of this.** It does not render the DWM-drawn non-client
+area, so a screenshot shows dark where the title bar simply was not drawn — which is exactly
+how "the title bar is already dark" got believed for three phases. Use a real screen capture
+and sample a pixel:
+
+```powershell
+$g.CopyFromScreen($r.L, $r.T, 0, 0, (New-Object System.Drawing.Size($w, 32)))
+$px = $bmp.GetPixel([int]($w / 2), 10)
+```
+
+*Last verified: 2026-09-02*

@@ -35,11 +35,11 @@ ColumnLayout {
 
     Label {
         visible: neighbours.checked
-        Layout.leftMargin: 20
+        Layout.leftMargin: theme.spacingXl
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
-        opacity: 0.65
-        font.pixelSize: 12
+        opacity: theme.textSecondaryOpacity
+        font.pixelSize: theme.captionSize
         // Explicit '+': adjacent string literals concatenate in C++, not in
         // JavaScript. Without it this is a QML syntax error, and QML is parsed at
         // run time - the build succeeds and the window simply never appears.
@@ -57,7 +57,7 @@ ColumnLayout {
 
     RowLayout {
         visible: track.checked
-        Layout.leftMargin: 20
+        Layout.leftMargin: theme.spacingXl
         Layout.fillWidth: true
 
         TextField {
@@ -89,15 +89,15 @@ ColumnLayout {
 
     ColumnLayout {
         visible: pin.checked
-        Layout.leftMargin: 20
+        Layout.leftMargin: theme.spacingXl
         Layout.fillWidth: true
         spacing: 4
 
         Label {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
-            opacity: 0.65
-            font.pixelSize: 12
+            opacity: theme.textSecondaryOpacity
+            font.pixelSize: theme.captionSize
             text: qsTr("Click the map to drop a pin. Every file without a position " +
                        "of its own is placed there; files that already have one " +
                        "are left alone, as with the other sources.")
@@ -107,7 +107,7 @@ ColumnLayout {
             Layout.fillWidth: true
             visible: app.hasPin
             wrapMode: Text.WordWrap
-            font.pixelSize: 12
+            font.pixelSize: theme.captionSize
             text: app.pinPlaceName.length > 0
                   ? qsTr("%1  (%2, %3)").arg(app.pinPlaceName)
                         .arg(app.pinLatitude.toFixed(5)).arg(app.pinLongitude.toFixed(5))
@@ -120,14 +120,14 @@ ColumnLayout {
     // there is no window to be inside or outside of.
     GridLayout {
         visible: track.checked || neighbours.checked
-        Layout.leftMargin: 20
+        Layout.leftMargin: theme.spacingXl
         columns: 2
-        columnSpacing: 8
-        rowSpacing: 4
+        columnSpacing: theme.spacingS
+        rowSpacing: theme.spacingXs
 
         Label {
             text: qsTr("Between two fixes, at most")
-            font.pixelSize: 12
+            font.pixelSize: theme.captionSize
         }
         SpinBox {
             from: 0; to: 86400; stepSize: 60
@@ -139,7 +139,7 @@ ColumnLayout {
 
         Label {
             text: qsTr("Beyond the ends, at most")
-            font.pixelSize: 12
+            font.pixelSize: theme.captionSize
         }
         SpinBox {
             from: 0; to: 86400; stepSize: 60
@@ -178,12 +178,12 @@ ColumnLayout {
 
     Label {
         Layout.fillWidth: true
-        Layout.leftMargin: 20
+        Layout.leftMargin: theme.spacingXl
         visible: app.geoStatus.length > 0
         text: app.geoStatus
         wrapMode: Text.WordWrap
-        font.pixelSize: 12
-        opacity: 0.8
+        font.pixelSize: theme.captionSize
+        opacity: theme.textSecondaryOpacity
     }
 
     FileDialog {

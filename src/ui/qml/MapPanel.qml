@@ -76,11 +76,13 @@ Item {
                 anchorPoint.y: marker.height / 2
                 sourceItem: Rectangle {
                     id: marker
-                    width: 16; height: 16; radius: 8
+                    width: 16; height: 16; radius: width / 2
                     // Blue for a position the file already had, the highlight
                     // colour for one this batch is about to write.
-                    color: modelData.pending ? palette.highlight : "#2d7dd2"
-                    border.color: "white"
+                    // Attention for a position the file already has, the accent
+                    // for one this batch is about to write.
+                    color: modelData.pending ? palette.highlight : theme.attention
+                    border.color: theme.textOnAccent
                     border.width: 2
 
                     ToolTip.visible: markerHover.hovered
@@ -103,16 +105,16 @@ Item {
                 id: pin
                 width: 22; height: 30
                 Rectangle {
-                    width: 20; height: 20; radius: 10
+                    width: 20; height: 20; radius: width / 2
                     anchors.horizontalCenter: parent.horizontalCenter
-                    color: "#d9534f"
-                    border.color: "white"
+                    color: theme.critical
+                    border.color: theme.textOnAccent
                     border.width: 3
                 }
                 Rectangle {
                     width: 3; height: 12
                     anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom }
-                    color: "#d9534f"
+                    color: theme.critical
                 }
             }
         }
@@ -143,35 +145,41 @@ Item {
     // --- overlay ------------------------------------------------------------
 
     Label {
-        anchors { top: parent.top; left: parent.left; margins: 8 }
+        anchors { top: parent.top; left: parent.left; margins: theme.spacingS }
         visible: app.hasPin
-        padding: 6
-        font.pixelSize: 12
+        padding: theme.spacingS
+        font.pixelSize: theme.captionSize
         text: app.pinPlaceName.length > 0
               ? qsTr("Pin: %1").arg(app.pinPlaceName)
               : qsTr("Pin: %1, %2").arg(app.pinLatitude.toFixed(5))
                                    .arg(app.pinLongitude.toFixed(5))
+        // An overlay is a surface, so it takes the surface radius rather than
+        // the control one.
         background: Rectangle {
             color: palette.window
             opacity: 0.85
-            radius: 4
+            radius: theme.surfaceRadius
+            border.color: theme.cardStroke
+            border.width: 1
         }
     }
 
     // Given a background of its own: a flat button over map tiles is a few
     // grey words on a road, unreadable at any zoom.
     Rectangle {
-        anchors { top: parent.top; right: parent.right; margins: 8 }
-        width: buttons.width + 12
-        height: buttons.height + 12
-        radius: 6
+        anchors { top: parent.top; right: parent.right; margins: theme.spacingS }
+        width: buttons.width + theme.spacingM
+        height: buttons.height + theme.spacingM
+        radius: theme.surfaceRadius
         color: palette.window
         opacity: 0.92
+        border.color: theme.cardStroke
+        border.width: 1
 
         Row {
             id: buttons
             anchors.centerIn: parent
-            spacing: 6
+            spacing: theme.spacingS
 
             Button {
                 text: qsTr("Fit to files")

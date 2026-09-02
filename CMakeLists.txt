@@ -189,6 +189,7 @@ add_library(AppLib SHARED
     src/ui/AppController.cpp
     src/ui/FileGridModel.cpp
     src/ui/FileFilterProxy.cpp
+    src/ui/UiTheme.cpp
     src/ui/ExportController.cpp
     src/ui/ThumbnailImageProvider.cpp
     ${RC_AppLib}
@@ -216,6 +217,10 @@ add_executable(ExifGuiEditor ${APP_GUI_TYPE}
     ${RC_APP_ICON}
 )
 add_dependencies(ExifGuiEditor UpdateBuildNumber)
+if(WIN32)
+    # DwmSetWindowAttribute, for the title bar. Qt does not wrap it.
+    target_link_libraries(ExifGuiEditor PRIVATE dwmapi)
+endif()
 target_include_directories(ExifGuiEditor PRIVATE src)
 target_link_libraries(ExifGuiEditor PRIVATE
     Qt6::Core Qt6::Gui Qt6::Network Qt6::Concurrent

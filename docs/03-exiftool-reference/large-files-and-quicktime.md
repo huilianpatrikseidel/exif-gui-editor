@@ -224,4 +224,4 @@ Read/write for JPEG, TIFF, HEIC, most raw formats, MP4, MOV, M4V, 3GP.
 **Read-only** for MKV/WebM, AVI and WMV — the grid must show this as a badge rather than
 letting a batch discover it midway.
 
-*Last verified: 2026-09-01*
+*Last verified: 2026-09-02*

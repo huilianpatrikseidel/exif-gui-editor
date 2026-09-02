@@ -38,10 +38,10 @@ ColumnLayout {
     // overflow the options column, which then forces the whole panel wider.
     GridLayout {
         visible: shiftMode.checked
-        Layout.leftMargin: 20
+        Layout.leftMargin: theme.spacingXl
         columns: 2
         columnSpacing: 6
-        rowSpacing: 4
+        rowSpacing: theme.spacingXs
 
         OffsetBox { label: qsTr("Days");    suffix: qsTr(" d")
                    onValueEdited: (v) => app.dateChange.days = v }
@@ -62,7 +62,7 @@ ColumnLayout {
 
     GridLayout {
         visible: absoluteMode.checked
-        Layout.leftMargin: 20
+        Layout.leftMargin: theme.spacingXl
         columns: 2
         columnSpacing: 6
 
@@ -108,11 +108,11 @@ ColumnLayout {
 
     Label {
         visible: filenameMode.checked
-        Layout.leftMargin: 20
+        Layout.leftMargin: theme.spacingXl
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
-        opacity: 0.65
-        font.pixelSize: 12
+        opacity: theme.textSecondaryOpacity
+        font.pixelSize: theme.captionSize
         text: qsTr("Recognises: %1").arg(app.dateChange.knownFilenamePatterns.join(", "))
     }
 

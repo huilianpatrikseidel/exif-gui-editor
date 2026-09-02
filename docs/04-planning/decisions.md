@@ -193,4 +193,4 @@ The sibling SamplerEditor project builds its tests as a GUI-subsystem executable
 documents that a failing case therefore cannot be identified from CI logs. Building a
 console binary costs nothing and avoids inheriting that.
 
-*Last verified: 2026-09-01*
+*Last verified: 2026-09-02*

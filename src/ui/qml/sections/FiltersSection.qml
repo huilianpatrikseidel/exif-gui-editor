@@ -8,10 +8,7 @@ import QtQuick.Layouts
 // the same decision - so what is on screen is always what Export will touch.
 ColumnLayout {
     id: root
-    spacing: 8
-
-    readonly property int captionSize: 12
-    readonly property int bodySize: 14
+    spacing: theme.spacingS
 
     // Mirrors FileFilter::Kinds.
     readonly property int kindsEverything: 0
@@ -20,16 +17,16 @@ ColumnLayout {
 
     RowLayout {
         Layout.fillWidth: true
-        spacing: 8
+        spacing: theme.spacingS
 
         Label {
             text: qsTr("Show")
-            font.pixelSize: root.captionSize
-            opacity: 0.75
+            font.pixelSize: theme.captionSize
+            opacity: theme.textSecondaryOpacity
         }
         ComboBox {
             Layout.fillWidth: true
-            font.pixelSize: root.bodySize
+            font.pixelSize: theme.bodySize
             Accessible.name: qsTr("Show")
             model: [qsTr("Photos and videos"), qsTr("Photos only"), qsTr("Videos only")]
             currentIndex: app.filterKinds
@@ -39,17 +36,17 @@ ColumnLayout {
 
     RowLayout {
         Layout.fillWidth: true
-        spacing: 8
+        spacing: theme.spacingS
 
         Label {
             text: qsTr("Camera")
-            font.pixelSize: root.captionSize
-            opacity: 0.75
+            font.pixelSize: theme.captionSize
+            opacity: theme.textSecondaryOpacity
         }
         ComboBox {
             id: cameraBox
             Layout.fillWidth: true
-            font.pixelSize: root.bodySize
+            font.pixelSize: theme.bodySize
             Accessible.name: qsTr("Camera")
             // Built from what is loaded, so it names the cameras this batch
             // actually contains rather than a fixed list.
@@ -65,16 +62,16 @@ ColumnLayout {
 
     RowLayout {
         Layout.fillWidth: true
-        spacing: 8
+        spacing: theme.spacingS
 
         Label {
             text: qsTr("Name contains")
-            font.pixelSize: root.captionSize
-            opacity: 0.75
+            font.pixelSize: theme.captionSize
+            opacity: theme.textSecondaryOpacity
         }
         TextField {
             Layout.fillWidth: true
-            font.pixelSize: root.bodySize
+            font.pixelSize: theme.bodySize
             Accessible.name: qsTr("Name contains")
             text: app.filterName
             onEditingFinished: app.filterName = text
@@ -86,18 +83,18 @@ ColumnLayout {
     GridLayout {
         Layout.fillWidth: true
         columns: 2
-        columnSpacing: 8
-        rowSpacing: 4
+        columnSpacing: theme.spacingS
+        rowSpacing: theme.spacingXs
 
         Label {
             text: qsTr("Taken from")
-            font.pixelSize: root.captionSize
-            opacity: 0.75
+            font.pixelSize: theme.captionSize
+            opacity: theme.textSecondaryOpacity
         }
         TextField {
             id: fromField
             Layout.fillWidth: true
-            font.pixelSize: root.bodySize
+            font.pixelSize: theme.bodySize
             Accessible.name: qsTr("Taken from")
             placeholderText: qsTr("yyyy-mm-dd")
             text: app.filterFrom.toString() === "Invalid Date"
@@ -108,12 +105,12 @@ ColumnLayout {
 
         Label {
             text: qsTr("Taken to")
-            font.pixelSize: root.captionSize
-            opacity: 0.75
+            font.pixelSize: theme.captionSize
+            opacity: theme.textSecondaryOpacity
         }
         TextField {
             Layout.fillWidth: true
-            font.pixelSize: root.bodySize
+            font.pixelSize: theme.bodySize
             Accessible.name: qsTr("Taken to")
             placeholderText: qsTr("yyyy-mm-dd")
             text: app.filterTo.toString() === "Invalid Date"
@@ -128,26 +125,26 @@ ColumnLayout {
         visible: app.filterFrom.toString() !== "Invalid Date" ||
                  app.filterTo.toString() !== "Invalid Date"
         wrapMode: Text.WordWrap
-        font.pixelSize: root.captionSize
-        opacity: 0.55
+        font.pixelSize: theme.captionSize
+        opacity: theme.textTertiaryOpacity
         text: qsTr("A file with no date cannot match a date range, so it is left out.")
     }
 
     RowLayout {
         Layout.fillWidth: true
-        Layout.topMargin: 4
+        Layout.topMargin: theme.spacingXs
 
         Label {
             Layout.fillWidth: true
             visible: app.filterStatus.length > 0
             text: app.filterStatus
             wrapMode: Text.WordWrap
-            font.pixelSize: root.captionSize
-            opacity: 0.75
+            font.pixelSize: theme.captionSize
+            opacity: theme.textSecondaryOpacity
         }
         Button {
             text: qsTr("Clear")
-            font.pixelSize: root.bodySize
+            font.pixelSize: theme.bodySize
             onClicked: app.clearFilters()
         }
     }

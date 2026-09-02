@@ -18,28 +18,30 @@ ColumnLayout {
     property bool ready: true
     default property alias content: contentHolder.data
 
-    spacing: 2
+    spacing: theme.spacingXs / 2
     Layout.fillWidth: true
 
     ItemDelegate {
         id: header
         Layout.fillWidth: true
         enabled: section.ready
-        padding: 4
+        padding: theme.spacingXs
         onClicked: section.expanded = !section.expanded
 
         contentItem: RowLayout {
-            spacing: 6
+            spacing: theme.spacingS
             Label {
                 text: "›"                      // chevron
                 rotation: section.expanded ? 90 : 0
                 Behavior on rotation { NumberAnimation { duration: 120 } }
-                font.pixelSize: 14
-                opacity: 0.8
+                font.pixelSize: theme.bodySize
+                opacity: theme.textSecondaryOpacity
             }
             Label {
                 text: header.text
                 Layout.fillWidth: true
+                // Body Strong: the same size as Body, distinguished by weight.
+                font.pixelSize: theme.bodySize
                 font.weight: Font.DemiBold
             }
         }
@@ -47,21 +49,21 @@ ColumnLayout {
 
     Label {
         Layout.fillWidth: true
-        Layout.leftMargin: 8
+        Layout.leftMargin: theme.spacingS
         text: section.subtitle
         visible: text.length > 0
         wrapMode: Text.WordWrap
-        opacity: 0.65
-        font.pixelSize: 12
+        opacity: theme.textSecondaryOpacity
+        font.pixelSize: theme.captionSize
     }
 
     ColumnLayout {
         id: contentHolder
         Layout.fillWidth: true
-        Layout.leftMargin: 8
-        Layout.topMargin: 4
+        Layout.leftMargin: theme.spacingS
+        Layout.topMargin: theme.spacingXs
         visible: section.expanded && section.ready
     }
 
-    Item { Layout.preferredHeight: 6 }
+    Item { Layout.preferredHeight: theme.spacingS }
 }

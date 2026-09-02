@@ -62,4 +62,4 @@ The configure step self-checks the toolchain and aborts early with an actionable
 it cannot link a sanitized binary. MinGW GCC on Windows ships no libasan, so this is for
 MSVC/Clang or Linux.
 
-*Last verified: 2026-09-01*
+*Last verified: 2026-09-02*

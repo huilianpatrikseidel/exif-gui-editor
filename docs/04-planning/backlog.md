@@ -17,6 +17,22 @@ runnable, not a layer.
 | 8 | open | JPEG watermark (`WatermarkRenderer`) — the only feature ExifTool cannot provide |
 | 9 | open | Inno Setup installer, **code signing** (see technical-debt: heuristics flag the unsigned binary), app icon, pt-BR/en translations, final docs |
 
+## The Fluent pass (between phases 7 and 8)
+
+The controls were already Fluent; everything painted by hand was not. `UiTheme` now carries
+the published WinUI 3 tokens and no QML file names a colour, a size or a radius directly —
+see [../02-architecture/ui-styling.md](../02-architecture/ui-styling.md).
+
+Fixed on the way: **the light theme never applied**. `main.cpp` set `Qt::ColorScheme::Dark`
+for "dark" and did nothing for "light", so choosing light on a dark Windows changed nothing.
+And **the title bar followed the system, not the app** — fixed through DWM, which also needs
+a frame-change nudge to take effect on a window that is already showing.
+
+**Mica was tried and dropped.** It needs a transparent window, and Qt Quick paints no
+background of its own, so the app came out with no background at all. Reinstating it means
+giving the app layered surfaces to draw on — a layout change, not a styling one, and worth
+its own slice if it is ever wanted.
+
 ## Carried out of phase 7
 
 **Correcting a wrong position is now possible**, as the phase 6 note anticipated: strip the
@@ -89,4 +105,4 @@ by `sessionTreatsRejectedTagsAsFailure`. What remains for phase 3 is `TagRecipe`
 - **CI is Linux-only and does not run the GUI.** Windows and macOS jobs are absent rather
   than known-red; adding them is worth doing once the app has something to smoke-test.
 
-*Last verified: 2026-09-01*
+*Last verified: 2026-09-02*

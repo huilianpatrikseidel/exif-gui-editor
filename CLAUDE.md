@@ -371,4 +371,4 @@ with `LNK2019`. Forward declarations must match the definition.
 
 ---
 
-*Last verified: 2026-09-01*
+*Last verified: 2026-09-02*

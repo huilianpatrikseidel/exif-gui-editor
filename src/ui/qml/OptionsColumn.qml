@@ -16,7 +16,7 @@ Item {
 
         ColumnLayout {
             width: scroll.availableWidth
-            spacing: 4
+            spacing: theme.spacingXs
 
             // The five tabs of the original tool, plus the two capabilities it
             // lacks. Order follows how a batch is actually assembled: decide the
@@ -69,29 +69,31 @@ Item {
                 ready: false
             }
 
-            Item { Layout.preferredHeight: 12 }
+            Item { Layout.preferredHeight: theme.spacingM }
         }
     }
 
     ColumnLayout {
         id: footer
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom
-                  margins: 12 }
-        spacing: 8
+                  margins: theme.spacingM }
+        spacing: theme.spacingS
 
         Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: 1
-            color: palette.mid
-            opacity: 0.4
+            // DividerStrokeColorDefault, not palette.mid: Mid resolves to a
+            // near-background grey under the dark scheme, which is how this
+            // project has lost hand-painted elements twice.
+            color: theme.divider
         }
 
         Label {
             Layout.fillWidth: true
             text: app.summaryText
             wrapMode: Text.WordWrap
-            font.pixelSize: 12
-            opacity: 0.85
+            font.pixelSize: theme.captionSize
+            opacity: theme.textSecondaryOpacity
         }
 
         Button {
