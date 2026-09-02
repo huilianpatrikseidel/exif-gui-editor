@@ -184,6 +184,40 @@ false for a perfectly correct "nowhere near anywhere" answer.
 with a cache keyed on the rounded position is cheaper for any batch shot in one place, which
 is why `MetadataReader` does not ask for the tags at all.
 
+## Descriptive tags, per kind
+
+Measured by writing each tag to a real file of that kind and reading it back. A name that
+does not exist is a warning with **no `[minor]` prefix**, so it fails the whole file.
+
+| Field | Photo | Video |
+|---|---|---|
+| Copyright | `EXIF:Copyright`, `XMP-dc:Rights`, `IPTC:CopyrightNotice` | `UserData:`, `Keys:`, `ItemList:Copyright`, `XMP-dc:Rights` |
+| Creator | `EXIF:Artist`, `XMP-dc:Creator`, `IPTC:By-line` | `UserData:`, `Keys:`, `ItemList:Artist`, `XMP-dc:Creator` |
+| Caption | `EXIF:ImageDescription`, `XMP-dc:Description`, `IPTC:Caption-Abstract` | `UserData:`, `Keys:`, `ItemList:Description`, `XMP-dc:Description` |
+| Keywords | `IPTC:Keywords`, `XMP-dc:Subject` | **`Keys:Keywords` only**, plus `XMP-dc:Subject` |
+
+`UserData:Keywords` and `ItemList:Keywords` do not exist. Neither do `ItemList:Make`,
+`ItemList:Model`, `UserData:Software`, `UserData:GPSLatitude`, `EXIF:BodySerialNumber` or
+`EXIF:CameraOwnerName` — all six were written from memory during phase 7 and caught by the
+test that writes them for real.
+
+**List tags**: several assignments of the same tag *within one command* accumulate, while
+the command as a whole replaces what the file held. So a set of keywords is written as one
+`-XMP-dc:Subject=` per keyword, and no explicit clear is needed.
+
+## Order of operations
+
+ExifTool applies assignments in the order given:
+
+```
+-Copyright=kept -all=     ->  nothing survives
+-all= -Copyright=kept     ->  the copyright is there
+```
+
+Deletions therefore come first in every command this app builds. `-all=` on a video removes
+the Keys, UserData, ItemList and XMP metadata but **not** `QuickTime:CreateDate`: mvhd is
+structure, not metadata.
+
 ## Formats
 
 Read/write for JPEG, TIFF, HEIC, most raw formats, MP4, MOV, M4V, 3GP.

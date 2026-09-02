@@ -80,6 +80,26 @@ $state = $el.GetCurrentPropertyValue([System.Windows.Automation.TogglePattern]::
 Checking the rectangle against the *window* is not enough — it is the panel's viewport that
 clips, and a control below it can still be inside the window.
 
+**But that guard then rejects the footer.** Export is pinned below the scrolling panel, so a
+"is it inside the panel viewport" check refuses it and no amount of scrolling helps. Pinned
+controls need their own click path that checks only that the rectangle exists. Two clicking
+helpers, not one.
+
+### Wait for the window handle; never sleep a fixed time
+
+`MainWindowHandle` stays `0` while the binary is being scanned after a build, and a fixed
+`Start-Sleep` then reports a handle of zero — which reads exactly like "the UI is broken".
+Poll instead:
+
+```powershell
+for ($i = 0; $i -lt 45; $i++) {
+    Start-Sleep -Seconds 2
+    $p.Refresh()
+    if ($p.HasExited) { "died: $($p.ExitCode)"; exit 1 }
+    if ($p.MainWindowHandle -ne 0) { break }
+}
+```
+
 ### Naming
 
 **Qt Quick does not name controls for accessibility the way widgets do.** A widget spin box

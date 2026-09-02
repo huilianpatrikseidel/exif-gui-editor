@@ -165,6 +165,28 @@ times a session is within it. A wide release with many users would not be, and s
 carry a Thunderforest key or run its own cache - noted in the backlog rather than solved
 here.
 
+## An empty Metadata box leaves the field alone
+
+One text box cannot mean both "set this to nothing" and "do not touch this", and of the two
+the destructive reading is the one that costs a user their copyright line. So blank means
+leave alone, and removing is the Privacy section's job — which is also where the warning
+about what a strip costs belongs.
+
+The price is that clearing a *single* field is not expressible: Privacy works by category,
+not by field. Recorded in the backlog rather than solved, because nothing has asked for it.
+
+## The filter hides rows through a proxy, and skips them from the same decision
+
+`FileGridModel` keeps four arrays aligned with its file list — plans, geo results, new
+names, places — every one indexed by row. Teaching it to hide rows would mean remapping
+indices in each of those places, and one mistake would show one file's data under another's
+name.
+
+`FileFilterProxy` leaves all of that untouched. It carries no logic of its own: it reads
+`FilteredOutRole`, which the model answers from the same `FileFilter` that `buildBatch`
+consults. That is the point — a file hidden from the grid and a file skipped by the batch
+are the same decision, so they cannot drift apart and write something the user cannot see.
+
 ## Console test binary
 
 The sibling SamplerEditor project builds its tests as a GUI-subsystem executable and

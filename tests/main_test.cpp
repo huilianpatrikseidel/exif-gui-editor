@@ -16,6 +16,9 @@
 #include "core/RenameMask.h"
 #include "core/DateChange.h"
 #include "core/DatePlanner.h"
+#include "core/FileFilter.h"
+#include "core/MetadataChange.h"
+#include "core/PrivacyChange.h"
 #include "core/FileScanner.h"
 #include "core/FilenameDateParser.h"
 #include "core/TagRecipe.h"
@@ -1567,6 +1570,299 @@ private slots:
         const GeoPlace place =
             places.value(PlaceLookup::cacheKey(metadata.position));
         QCOMPARE(place.city, QString("Santa Maria"));
+    }
+
+    // --- Metadata, Privacy, Filters ------------------------------------------
+
+    void deletionsAreEmittedBeforeEveryWrite() {
+        // The rule the whole Privacy section rests on. ExifTool applies
+        // assignments in the order it receives them: measured on 13.59,
+        // "-Copyright=kept -all=" leaves nothing behind while
+        // "-all= -Copyright=kept" keeps it. Emitting them the wrong way round
+        // would silently discard everything Metadata had just been told to
+        // write, and the command would still exit 0.
+        MediaFile photo;
+        photo.path = "a.jpg";
+        photo.kind = MediaFile::Kind::Photo;
+
+        TagRecipe::Options options;
+        options.privacy.stripAll = true;
+        options.metadata.copyright = "(c) 2026 Me";
+
+        const QStringList args = TagRecipe::forFile(photo, QDateTime(), options).arguments();
+        const int wipe = args.indexOf("-all=");
+        const int write = args.indexOf("-EXIF:Copyright=(c) 2026 Me");
+        QVERIFY2(wipe >= 0, "the strip was not emitted at all");
+        QVERIFY2(write >= 0, "the copyright was not emitted at all");
+        QVERIFY2(wipe < write, "a write emitted before -all= is thrown away by it");
+    }
+
+    void strippingEverythingKeepsTheDateWhenAsked() {
+        MediaFile photo;
+        photo.path = "a.jpg";
+        photo.kind = MediaFile::Kind::Photo;
+        photo.captureTime = QDateTime(QDate(2024, 7, 14), QTime(9, 0, 0));
+
+        TagRecipe::Options options;
+        options.privacy.stripAll = true;
+        options.privacy.keepDates = true;
+
+        const QStringList args = TagRecipe::forFile(photo, QDateTime(), options).arguments();
+        const int wipe = args.indexOf("-all=");
+        const int date = args.indexOf("-EXIF:DateTimeOriginal=2024:07:14 09:00:00");
+        QVERIFY(wipe >= 0);
+        QVERIFY2(date > wipe, "the date has to be rewritten after the strip, not before");
+
+        // And off means off: nothing puts the date back.
+        options.privacy.keepDates = false;
+        const QStringList bare = TagRecipe::forFile(photo, QDateTime(), options).arguments();
+        QVERIFY(!bare.contains("-EXIF:DateTimeOriginal=2024:07:14 09:00:00"));
+    }
+
+    void videoKeywordsGoOnlyWhereTheTagExists() {
+        // "Sorry, ItemList:Keywords doesn't exist or isn't writable" is a
+        // warning with no [minor] prefix, so under this project's success rule
+        // it fails the whole file. Measured: Keywords lives in Keys, not in
+        // UserData or ItemList.
+        const QStringList video = TagRecipe::keywordTags(true);
+        QVERIFY(video.contains("Keys:Keywords"));
+        QVERIFY2(!video.contains("ItemList:Keywords"), "this tag does not exist");
+        QVERIFY2(!video.contains("UserData:Keywords"), "this tag does not exist");
+
+        // The fields that do exist everywhere still get all the groups.
+        QVERIFY(TagRecipe::copyrightTags(true).contains("UserData:Copyright"));
+        QVERIFY(TagRecipe::copyrightTags(true).contains("ItemList:Copyright"));
+    }
+
+    void everyMetadataTagThisAppWritesIsActuallyWritable() {
+        // The set above is only right until ExifTool changes. Rather than trust
+        // the comments, write every tag to a real file of each kind and let a
+        // severe warning fail the test - which is exactly what would happen to
+        // a user's batch.
+        const QString exifTool = exifToolForTests();
+        if (exifTool.isEmpty()) QSKIP("no ExifTool available");
+
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        ExifToolSession session;
+        QString error;
+        QVERIFY2(session.start(exifTool, &error), qPrintable(error));
+
+        for (const bool isVideo : {false, true}) {
+            const QString path =
+                QDir(dir.path()).filePath(isVideo ? "clip.mp4" : "photo.jpg");
+            if (isVideo) {
+                QVERIFY(writeMinimalMp4(path));
+            } else {
+                QVERIFY(writeBlankJpeg(path));
+            }
+
+            ExifToolCommand command;
+            const QStringList sets = TagRecipe::copyrightTags(isVideo) +
+                                     TagRecipe::creatorTags(isVideo) +
+                                     TagRecipe::creditTags(isVideo) +
+                                     TagRecipe::captionTags(isVideo) +
+                                     TagRecipe::keywordTags(isVideo);
+            for (const QString& tag : sets) command.setTag(tag, "x");
+            command.add("-overwrite_original").addFile(path);
+
+            const ExifToolResult result = session.run(command);
+            QVERIFY2(result.ok, qPrintable(QString("%1: %2")
+                                               .arg(isVideo ? "video" : "photo")
+                                               .arg(result.stdErr)));
+
+            // A removal list is exactly as dangerous as a write list: naming a
+            // tag that does not exist is the same severe warning and fails the
+            // same whole file. This caught `UserData:GPSLatitude`, which looks
+            // as though it should exist and does not.
+            ExifToolCommand deletions;
+            for (const QString& tag : TagRecipe::cameraIdentityTags(isVideo)) {
+                deletions.setTag(tag, QString());
+            }
+            deletions.add(TagRecipe::gpsRemovalArguments(isVideo));
+            deletions.add("-overwrite_original").addFile(path);
+
+            const ExifToolResult removed = session.run(deletions);
+            QVERIFY2(removed.ok, qPrintable(QString("%1 deletions: %2")
+                                                .arg(isVideo ? "video" : "photo")
+                                                .arg(removed.stdErr)));
+        }
+    }
+
+    void strippingLocationClearsEveryPlaceItHides() {
+        // -gps:all= leaves XMP-exif behind on a photo, and on a video it
+        // updates nothing at all. Both measured; both would leave a position in
+        // a file the user asked to have scrubbed.
+        const QString exifTool = exifToolForTests();
+        if (exifTool.isEmpty()) QSKIP("no ExifTool available");
+
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        ExifToolSession session;
+        QString error;
+        QVERIFY2(session.start(exifTool, &error), qPrintable(error));
+
+        // Photo: EXIF GPS plus the XMP copy.
+        const QString photo = QDir(dir.path()).filePath("gps.jpg");
+        QVERIFY(writeBlankJpeg(photo));
+        ExifToolCommand seedPhoto;
+        seedPhoto.setTag("GPSLatitude", "-29.6883")
+            .setTag("GPSLongitude", "-53.8083")
+            .setTag("GPSLatitudeRef", "S")
+            .setTag("GPSLongitudeRef", "W")
+            .setTag("XMP:GPSLatitude", "-29.6883")
+            .setTag("XMP:GPSLongitude", "-53.8083")
+            .add("-overwrite_original")
+            .addFile(photo);
+        QVERIFY(session.run(seedPhoto).ok);
+
+        MediaFile photoFile;
+        photoFile.path = photo;
+        photoFile.kind = MediaFile::Kind::Photo;
+        TagRecipe::Options strip;
+        strip.privacy.stripGps = true;
+        QVERIFY(session.run(TagRecipe::forFile(photoFile, QDateTime(), strip)).ok);
+
+        ExifToolCommand readPhoto;
+        readPhoto.json().add("-G1").add("-a").tag("GPS*").addFile(photo);
+        const QJsonObject left = session.run(readPhoto).json.first().toObject();
+        for (const QString& key : left.keys()) {
+            // Composite tags are derived on the fly, not stored.
+            QVERIFY2(!key.startsWith("XMP") && !key.startsWith("GPS"),
+                     qPrintable("survived the strip: " + key));
+        }
+
+        // Video: all three atoms.
+        const QString clip = QDir(dir.path()).filePath("gps.mp4");
+        QVERIFY(writeMinimalMp4(clip));
+        ExifToolCommand seedVideo;
+        for (const QString& tag : GeoTagRecipe::videoGpsTags(true)) {
+            seedVideo.setTag(tag, "-29.688300 -53.808300");
+        }
+        seedVideo.add("-overwrite_original").addFile(clip);
+        QVERIFY(session.run(seedVideo).ok);
+
+        MediaFile videoFile;
+        videoFile.path = clip;
+        videoFile.kind = MediaFile::Kind::Video;
+        QVERIFY(session.run(TagRecipe::forFile(videoFile, QDateTime(), strip)).ok);
+
+        ExifToolCommand readVideo;
+        readVideo.json().add("-G1").add("-a").tag("GPSCoordinates").addFile(clip);
+        const QJsonObject rest = session.run(readVideo).json.first().toObject();
+        for (const QString& key : rest.keys()) {
+            QVERIFY2(!key.contains("GPSCoordinates"),
+                     qPrintable("survived the strip: " + key));
+        }
+    }
+
+    void filterDecidesTheGridAndTheBatchTogether() {
+        MediaFile photo;
+        photo.path = "a.jpg";
+        photo.kind = MediaFile::Kind::Photo;
+        photo.cameraMake = "Canon";
+        photo.cameraModel = "Canon EOS 7D";
+        photo.captureTime = QDateTime(QDate(2024, 7, 14), QTime(9, 0, 0));
+
+        MediaFile video;
+        video.path = "b.mp4";
+        video.kind = MediaFile::Kind::Video;
+        video.cameraMake = "samsung";
+        video.cameraModel = "SM-S918B";
+        video.captureTime = QDateTime(QDate(2025, 1, 2), QTime(10, 0, 0));
+
+        // A make already repeated inside the model must not be doubled.
+        QCOMPARE(FileFilter::cameraOf(photo), QString("Canon EOS 7D"));
+        QCOMPARE(FileFilter::cameraOf(video), QString("samsung SM-S918B"));
+
+        FileFilter kinds;
+        kinds.kinds = FileFilter::Kinds::VideosOnly;
+        QVERIFY(!kinds.accepts(photo));
+        QVERIFY(kinds.accepts(video));
+
+        FileFilter camera;
+        camera.camera = "Canon EOS 7D";
+        QVERIFY(camera.accepts(photo));
+        QVERIFY(!camera.accepts(video));
+
+        FileFilter range;
+        range.from = QDate(2024, 1, 1);
+        range.to = QDate(2024, 12, 31);
+        QVERIFY(range.accepts(photo));
+        QVERIFY(!range.accepts(video));
+
+        // A file with no date cannot satisfy a range - including it would put
+        // files of unknown date into a batch restricted to avoid them.
+        MediaFile undated = photo;
+        undated.captureTime = QDateTime();
+        QVERIFY(!range.accepts(undated));
+        QVERIFY(FileFilter().accepts(undated));   // no filter accepts everything
+    }
+
+    void filteredFilesAreHiddenAndNotWritten() {
+        const QString exifTool = exifToolForTests();
+        if (exifTool.isEmpty()) QSKIP("no ExifTool available");
+
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QDir folder(dir.path());
+        QVERIFY(writeBlankJpeg(folder.filePath("keep.jpg")));
+        QVERIFY(writeBlankJpeg(folder.filePath("drop.jpg")));
+
+        AppController controller;
+        controller.openPaths({dir.path()});
+        QTRY_COMPARE_WITH_TIMEOUT(controller.fileModel()->rowCount(), 2, 30000);
+        QTRY_VERIFY_WITH_TIMEOUT(!controller.loading(), 60000);
+
+        controller.setCopyright("(c) Me");   // something for every file to do
+        auto* model = qobject_cast<FileGridModel*>(controller.fileModel());
+        QVERIFY(model);
+        QCOMPARE(model->buildBatch(TagRecipe::Options()).size(), 2);
+
+        controller.setFilterName("keep");
+        // Hidden from the grid...
+        QCOMPARE(controller.visibleFiles()->rowCount(), 1);
+        // ...and out of the batch, from the same decision.
+        const QList<BatchRunner::Item> batch = model->buildBatch(TagRecipe::Options());
+        QCOMPARE(batch.size(), 1);
+        QVERIFY(batch.first().path.endsWith("keep.jpg"));
+
+        controller.clearFilters();
+        QCOMPARE(controller.visibleFiles()->rowCount(), 2);
+        QCOMPARE(model->buildBatch(TagRecipe::Options()).size(), 2);
+    }
+
+    void keywordsAreParsedAndWrittenAsASet() {
+        AppController controller;
+        controller.setKeywords("  beach , family,, 2026 ");
+        // Blanks dropped and everything trimmed, so a trailing comma while
+        // typing cannot create an empty keyword.
+        QCOMPARE(controller.keywords(), QString("beach, family, 2026"));
+
+        MediaFile photo;
+        photo.path = "a.jpg";
+        photo.kind = MediaFile::Kind::Photo;
+        TagRecipe::Options options;
+        options.metadata.keywords = {"beach", "family"};
+
+        const QStringList args = TagRecipe::forFile(photo, QDateTime(), options).arguments();
+        // One assignment per keyword per tag: several in one command build the
+        // list up, and the command as a whole replaces what the file had.
+        QVERIFY(args.contains("-XMP-dc:Subject=beach"));
+        QVERIFY(args.contains("-XMP-dc:Subject=family"));
+        QVERIFY(args.contains("-IPTC:Keywords=beach"));
+    }
+
+    void anEmptyMetadataBoxChangesNothing() {
+        MediaFile photo;
+        photo.path = "a.jpg";
+        photo.kind = MediaFile::Kind::Photo;
+
+        TagRecipe::Options options;
+        options.metadata.copyright = "";   // the user left it alone
+
+        // Not "clear the copyright", and not a command at all.
+        QVERIFY(TagRecipe::forFile(photo, QDateTime(), options).isEmpty());
     }
 
     // --- the map pin ---------------------------------------------------------

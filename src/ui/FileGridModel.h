@@ -6,7 +6,10 @@
 
 #include "core/BatchRunner.h"
 #include "core/DateChange.h"
+#include "core/FileFilter.h"
 #include "core/GeoChange.h"
+#include "core/MetadataChange.h"
+#include "core/PrivacyChange.h"
 #include "core/DatePlanner.h"
 #include "core/MediaFile.h"
 #include "core/MetadataReader.h"
@@ -53,6 +56,7 @@ public:
         GeoTextRole,
         PendingGeoRole,
         PlaceRole,          // reverse-geocoded name for the tile's third line
+        FilteredOutRole,    // excluded by the Filters section
     };
     Q_ENUM(Roles)
 
@@ -77,6 +81,23 @@ public:
     // Empty disables renaming. An invalid mask is kept so the UI can show why.
     void setRenameMask(const QString& mask);
     QString renameMaskError() const;
+
+    void setMetadataChange(const MetadataChange& change);
+    MetadataChange metadataChange() const { return m_metadata; }
+
+    void setPrivacyChange(const PrivacyChange& change);
+    PrivacyChange privacyChange() const { return m_privacy; }
+
+    // Narrows what the grid shows and what buildBatch produces. Both consult
+    // this one object, so a file hidden by a filter can never be written.
+    void setFilter(const FileFilter& filter);
+    FileFilter filter() const { return m_filter; }
+    int filteredOutCount() const;
+
+    // Every distinct camera in the batch, sorted, for the filter's dropdown.
+    // Built from what is loaded rather than from a fixed list, so it names the
+    // cameras this user actually has.
+    QStringList camerasPresent() const;
 
     void setGeoChange(const GeoChange& change);
     // Re-reads place names for everything on screen, or drops them when the
@@ -160,6 +181,10 @@ private:
     QString m_renameMaskText;
     RenameMask m_renameMask{QString()};
     QStringList m_newNames;  // aligned with m_files; empty entry means no rename
+
+    MetadataChange m_metadata;
+    PrivacyChange m_privacy;
+    FileFilter m_filter;
 
     GeoChange m_geoChange;
     QList<GeoPoint> m_anchors;               // from the track, or from the files

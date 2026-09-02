@@ -51,17 +51,17 @@ Item {
             CollapsibleSection {
                 title: qsTr("Metadata")
                 subtitle: qsTr("Copyright, credit, keywords and caption.")
-                ready: false
+                MetadataSection { Layout.fillWidth: true }
             }
             CollapsibleSection {
                 title: qsTr("Privacy")
                 subtitle: qsTr("Strip EXIF, camera identification or GPS.")
-                ready: false
+                PrivacySection { Layout.fillWidth: true }
             }
             CollapsibleSection {
                 title: qsTr("Filters")
                 subtitle: qsTr("Narrow the batch by camera or by date.")
-                ready: false
+                FiltersSection { Layout.fillWidth: true }
             }
             CollapsibleSection {
                 title: qsTr("Watermark")

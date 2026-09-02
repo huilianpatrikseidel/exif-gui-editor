@@ -162,6 +162,7 @@ add_library(CoreLib SHARED
     src/core/FilenameDateParser.cpp
     src/core/DatePlanner.cpp
     src/core/PreflightCheck.cpp
+    src/core/FileFilter.cpp
     src/core/RenameMask.cpp
     src/core/TagRecipe.cpp
     src/core/BatchRunner.cpp
@@ -187,6 +188,7 @@ endif()
 add_library(AppLib SHARED
     src/ui/AppController.cpp
     src/ui/FileGridModel.cpp
+    src/ui/FileFilterProxy.cpp
     src/ui/ExportController.cpp
     src/ui/ThumbnailImageProvider.cpp
     ${RC_AppLib}

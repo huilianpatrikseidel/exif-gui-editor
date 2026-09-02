@@ -10,7 +10,9 @@ import QtQuick.Controls
 GridView {
     id: grid
 
-    model: app.fileModel
+    // The proxy, not the model: filtered rows are hidden, and the batch skips
+    // exactly the same ones.
+    model: app.visibleFiles
     cellWidth: 184
     cellHeight: 188
     clip: true

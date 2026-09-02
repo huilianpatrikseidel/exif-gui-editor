@@ -191,7 +191,9 @@ path when `-geotag` fills it - not through a value assignment. `GeoTagRecipe::fo
 therefore emits latitude and longitude only, and `videoCoordinatesCarryNoAltitude` pins it.
 Nothing is lost: a track carrying elevation still gets it written by `-geotag`.
 
-**Removing** GPS has to clear all four, not just `-gps:all=`.
+**Removing** GPS is not `-gps:all=`. On a photo that leaves the XMP copy behind, which still
+carries a full position; on a **video it does nothing at all** - measured, 0 files updated
+with all three atoms intact. `TagRecipe::gpsRemovalArguments` names the groups per kind.
 
 ### QuickTime dates are UTC; XMP and UserData are local
 
@@ -259,6 +261,50 @@ parsed output, not on `ok`.
 
 Anything else that reverse-geocodes later — the map pin in phase 6 — goes through
 `PlaceLookup` for this reason rather than calling ExifTool directly.
+
+### A tag that does not exist fails the whole file, so every tag list is measured
+
+`Warning: Sorry, ItemList:Keywords doesn't exist or isn't writable` carries **no `[minor]`
+prefix**, so `ExifToolResult::ok` is false and the file is reported as failed - for one
+wrong name in a list of twenty. Phase 7 wrote five such names from memory, and each was
+caught only by writing it to a real file:
+
+| Invented | Reality |
+|---|---|
+| `EXIF:BodySerialNumber` | it is `EXIF:SerialNumber` |
+| `EXIF:CameraOwnerName` | not in this group |
+| `ItemList:Make`, `ItemList:Model` | ItemList has neither |
+| `UserData:Software` | UserData has none |
+| `UserData:GPSLatitude` | UserData carries only `GPSCoordinates` |
+
+**A removal list is exactly as dangerous as a write list** - `-UserData:GPSLatitude=` fails
+the file just as `-UserData:GPSLatitude=x` would. `everyMetadataTagThisAppWritesIsActuallyWritable`
+writes *and* deletes every tag in every list against a real file of each kind, which is the
+only check that can catch this. Never add a name to those lists from memory.
+
+Video is where they differ most: `Keywords` exists in `Keys` and `QuickTime` but not in
+`UserData` or `ItemList`, while `Copyright`, `Artist` and `Description` exist in all of them.
+
+### Deletions are emitted before writes, and the order is load-bearing
+
+ExifTool applies assignments in the order it receives them. Measured on 13.59:
+
+```
+-Copyright=kept -all=     ->  nothing survives
+-all= -Copyright=kept     ->  the copyright is there
+```
+
+So `TagRecipe` emits every `Privacy` deletion first and every `Metadata` write after. Get it
+backwards and a batch that strips *and* re-labels silently produces empty files, exiting 0
+the whole way. `deletionsAreEmittedBeforeEveryWrite` pins the ordering rather than the
+output, because the output looks fine until a user opens a file.
+
+The same ordering is what makes "strip everything but keep the date" work: the file's own
+capture time is rewritten after the `-all=`.
+
+**`-all=` does not remove a video's dates.** `mvhd`/`tkhd`/`mdhd` are structure, not
+metadata, so `QuickTime:CreateDate` survives it (measured). The Privacy section says so
+rather than implying the strip is total.
 
 ### QML is compiled at run time, so the build cannot vouch for it
 

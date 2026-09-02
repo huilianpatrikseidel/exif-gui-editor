@@ -13,9 +13,25 @@ runnable, not a layer.
 | 4 | **done** | `PreflightCheck` (structural MP4 inspection + free-space check), BLOCKED badges, per-file progress from the temporary's size, destination folder, remove-original, `RenameMask` and the Rename section. |
 | 5 | **done** | `GeoLib`: `TrackLog`, `GeoResolver`, `SyntheticGpxWriter`, `GeoTagRecipe`, Location section. Track logs and interpolation from neighbours, with the video position written to `UserData`, `Keys` and `ItemList`. Verified on a real MP4. Place names resolved offline by `PlaceLookup` and shown in the grid, for read and interpolated positions alike. |
 | 6 | **done** | `MapPanel` (Qt Location, OSM tiles) behind a `Loader`, clustered markers for the batch, and the pin as a fourth Location source. Found and fixed a real gap on the way: without a track, `-geotag` never runs, so video was getting two of the three GPS atoms. |
-| 7 | open | Metadata, Privacy and Filter sections |
+| 7 | **done** | Metadata (copyright, creator, credit, caption, keywords), Privacy (strip all / camera identity / location, with an option to keep the date) and Filters (kind, camera, name, date range) — the filter hides rows through a proxy and skips them in the batch from the same decision. Five tag names written from memory turned out not to exist; each would have failed the whole file. |
 | 8 | open | JPEG watermark (`WatermarkRenderer`) — the only feature ExifTool cannot provide |
 | 9 | open | Inno Setup installer, **code signing** (see technical-debt: heuristics flag the unsigned binary), app icon, pt-BR/en translations, final docs |
+
+## Carried out of phase 7
+
+**Correcting a wrong position is now possible**, as the phase 6 note anticipated: strip the
+location in Privacy and place a new one from the map or a track in the same batch. The
+deletions run before the writes, so the two do not fight. It is two checkboxes rather than
+one action, which is honest about what is happening but worth revisiting if it turns out to
+be a common need.
+
+**Metadata clears nothing.** An empty box means "leave alone", because one control cannot
+mean both that and "wipe this field". Clearing a *single* field - the copyright but not the
+caption - is therefore not expressible; Privacy is all-or-nothing per category. No one has
+asked for it yet.
+
+**Filters do not persist.** They are a property of the batch in front of you, not a setting,
+and are cleared by loading a new folder.
 
 ## Carried out of phase 6
 

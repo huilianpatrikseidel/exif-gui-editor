@@ -9,8 +9,13 @@
 #include <QVariantList>
 
 #include "core/DateChange.h"
+#include "core/FileFilter.h"
 #include "core/GeoChange.h"
+#include "core/MetadataChange.h"
+#include "core/PrivacyChange.h"
 #include "ui/AppLibExport.h"
+
+class FileFilterProxy;
 
 class ExportController;
 class FileGridModel;
@@ -73,6 +78,8 @@ private:
 class APPLIB_EXPORT AppController : public QObject {
     Q_OBJECT
     Q_PROPERTY(QAbstractListModel* fileModel READ fileModel CONSTANT)
+    // What the grid actually shows: the same model with filtered rows hidden.
+    Q_PROPERTY(QAbstractItemModel* visibleFiles READ visibleFiles CONSTANT)
     Q_PROPERTY(QObject* dateChange READ dateChangeObject CONSTANT)
 
     Q_PROPERTY(bool hasFiles READ hasFiles NOTIFY stateChanged)
@@ -113,6 +120,32 @@ class APPLIB_EXPORT AppController : public QObject {
     Q_PROPERTY(QString pinPlaceName READ pinPlaceName NOTIFY stateChanged)
     Q_PROPERTY(QVariantList mapMarkers READ mapMarkers NOTIFY stateChanged)
     Q_PROPERTY(bool mapVisible READ mapVisible WRITE setMapVisible NOTIFY outputChanged)
+
+    // --- Metadata ------------------------------------------------------------
+    Q_PROPERTY(QString copyright READ copyright WRITE setCopyright NOTIFY outputChanged)
+    Q_PROPERTY(QString creator READ creator WRITE setCreator NOTIFY outputChanged)
+    Q_PROPERTY(QString credit READ credit WRITE setCredit NOTIFY outputChanged)
+    Q_PROPERTY(QString caption READ caption WRITE setCaption NOTIFY outputChanged)
+    Q_PROPERTY(QString keywords READ keywords WRITE setKeywords NOTIFY outputChanged)
+
+    // --- Privacy -------------------------------------------------------------
+    Q_PROPERTY(bool stripAll READ stripAll WRITE setStripAll NOTIFY outputChanged)
+    Q_PROPERTY(bool stripCameraIdentity READ stripCameraIdentity
+                   WRITE setStripCameraIdentity NOTIFY outputChanged)
+    Q_PROPERTY(bool stripGps READ stripGps WRITE setStripGps NOTIFY outputChanged)
+    Q_PROPERTY(bool keepDatesWhenStripping READ keepDatesWhenStripping
+                   WRITE setKeepDatesWhenStripping NOTIFY outputChanged)
+    Q_PROPERTY(QString privacyWarning READ privacyWarning NOTIFY outputChanged)
+
+    // --- Filters -------------------------------------------------------------
+    Q_PROPERTY(int filterKinds READ filterKinds WRITE setFilterKinds NOTIFY outputChanged)
+    Q_PROPERTY(QString filterCamera READ filterCamera WRITE setFilterCamera
+                   NOTIFY outputChanged)
+    Q_PROPERTY(QString filterName READ filterName WRITE setFilterName NOTIFY outputChanged)
+    Q_PROPERTY(QDate filterFrom READ filterFrom WRITE setFilterFrom NOTIFY outputChanged)
+    Q_PROPERTY(QDate filterTo READ filterTo WRITE setFilterTo NOTIFY outputChanged)
+    Q_PROPERTY(QStringList camerasPresent READ camerasPresent NOTIFY stateChanged)
+    Q_PROPERTY(QString filterStatus READ filterStatus NOTIFY stateChanged)
     Q_PROPERTY(bool showPlaceNames READ showPlaceNames WRITE setShowPlaceNames
                    NOTIFY outputChanged)
 
@@ -187,6 +220,44 @@ public:
     bool mapVisible() const { return m_mapVisible; }
     void setMapVisible(bool visible);
 
+    QAbstractItemModel* visibleFiles() const;
+
+    QString copyright() const { return m_metadata.copyright; }
+    void setCopyright(const QString& text);
+    QString creator() const { return m_metadata.creator; }
+    void setCreator(const QString& text);
+    QString credit() const { return m_metadata.credit; }
+    void setCredit(const QString& text);
+    QString caption() const { return m_metadata.caption; }
+    void setCaption(const QString& text);
+    // Comma-separated in the UI, a list underneath.
+    QString keywords() const;
+    void setKeywords(const QString& text);
+
+    bool stripAll() const { return m_privacy.stripAll; }
+    void setStripAll(bool enabled);
+    bool stripCameraIdentity() const { return m_privacy.stripCameraIdentity; }
+    void setStripCameraIdentity(bool enabled);
+    bool stripGps() const { return m_privacy.stripGps; }
+    void setStripGps(bool enabled);
+    bool keepDatesWhenStripping() const { return m_privacy.keepDates; }
+    void setKeepDatesWhenStripping(bool enabled);
+    QString privacyWarning() const;
+
+    int filterKinds() const { return int(m_filter.kinds); }
+    void setFilterKinds(int kinds);
+    QString filterCamera() const { return m_filter.camera; }
+    void setFilterCamera(const QString& camera);
+    QString filterName() const { return m_filter.nameContains; }
+    void setFilterName(const QString& text);
+    QDate filterFrom() const { return m_filter.from; }
+    void setFilterFrom(const QDate& date);
+    QDate filterTo() const { return m_filter.to; }
+    void setFilterTo(const QDate& date);
+    QStringList camerasPresent() const;
+    QString filterStatus() const;
+    Q_INVOKABLE void clearFilters();
+
     bool exporting() const;
     int exportDone() const { return m_exportDone; }
     int exportTotal() const { return m_exportTotal; }
@@ -230,8 +301,16 @@ private:
     QString m_destinationFolder;
     QString m_renameMask;
     GeoChange m_geo;
+    void pushMetadataChange();
+    void pushPrivacyChange();
+    void pushFilter();
+
     int m_geoMode = GeoNone;
     bool m_mapVisible = false;
+    MetadataChange m_metadata;
+    PrivacyChange m_privacy;
+    FileFilter m_filter;
+    FileFilterProxy* m_visible = nullptr;
     bool m_removeOriginal = false;
     QString m_exifToolStatus;
     QString m_exifToolTooltip;

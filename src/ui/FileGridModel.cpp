@@ -209,6 +209,7 @@ QHash<int, QByteArray> FileGridModel::roleNames() const {
         {GeoTextRole, "geoText"},
         {PendingGeoRole, "pendingGeo"},
         {PlaceRole, "place"},
+        {FilteredOutRole, "filteredOut"},
     };
 }
 
@@ -242,6 +243,7 @@ QVariant FileGridModel::data(const QModelIndex& index, int role) const {
         case PendingGeoRole:
             return index.row() < m_geoResults.size() &&
                    m_geoResults.at(index.row()).ok();
+        case FilteredOutRole:    return !m_filter.accepts(file);
         case PlaceRole: {
             // The file's own place when it has one, otherwise the place of the
             // position it is about to be given. One cache serves both, so a
@@ -431,10 +433,59 @@ QString FileGridModel::renameMaskError() const {
 }
 
 bool FileGridModel::rowWillChange(int row) const {
+    const MediaFile& file = m_files.at(row);
+    // A filtered-out file is not part of the batch at all, so nothing about it
+    // "will change" - the grid and buildBatch both start here.
+    if (!m_filter.accepts(file)) return false;
+    if (!file.isWritable() || !file.preflightProblem.isEmpty()) return false;
+
     if (m_plans.at(row).willChange) return true;
     if (row < m_geoResults.size() && m_geoResults.at(row).ok()) return true;
+    // Descriptive fields and strips apply to every writable file in the batch;
+    // unlike a date shift there is no per-file reason for them not to.
+    if (!m_metadata.isNoop() || !m_privacy.isNoop()) return true;
     const QString& newName = m_newNames.at(row);
-    return !newName.isEmpty() && newName != m_files.at(row).fileName();
+    return !newName.isEmpty() && newName != file.fileName();
+}
+
+int FileGridModel::filteredOutCount() const {
+    if (m_filter.isNoop()) return 0;
+    int count = 0;
+    for (const MediaFile& file : m_files) {
+        if (!m_filter.accepts(file)) ++count;
+    }
+    return count;
+}
+
+QStringList FileGridModel::camerasPresent() const {
+    QSet<QString> seen;
+    for (const MediaFile& file : m_files) {
+        const QString camera = FileFilter::cameraOf(file);
+        if (!camera.isEmpty()) seen.insert(camera);
+    }
+    QStringList cameras(seen.constBegin(), seen.constEnd());
+    cameras.sort(Qt::CaseInsensitive);
+    return cameras;
+}
+
+void FileGridModel::setMetadataChange(const MetadataChange& change) {
+    m_metadata = change;
+    recomputePlans();
+}
+
+void FileGridModel::setPrivacyChange(const PrivacyChange& change) {
+    m_privacy = change;
+    recomputePlans();
+}
+
+void FileGridModel::setFilter(const FileFilter& filter) {
+    m_filter = filter;
+    // The filter changes which rows are in the batch, so every derived number
+    // and every tile has to be recomputed, not just the hidden ones.
+    recomputePlans();
+    if (!m_files.isEmpty()) {
+        emit dataChanged(index(0), index(m_files.size() - 1));
+    }
 }
 
 int FileGridModel::pendingGeoCount() const {
@@ -706,6 +757,8 @@ QList<BatchRunner::Item> FileGridModel::buildBatch(
     const bool renaming = !m_renameMaskText.isEmpty() && m_renameMask.isValid();
 
     for (int row = 0; row < m_files.size(); ++row) {
+        // rowWillChange already refuses anything the filter excludes, so the
+        // batch cannot contain a file the grid is not showing as changing.
         if (!rowWillChange(row)) continue;
 
         const MediaFile& file = m_files.at(row);
@@ -713,6 +766,8 @@ QList<BatchRunner::Item> FileGridModel::buildBatch(
 
         // Per-file options: the rename expression carries this file's own date.
         TagRecipe::Options perFile = options;
+        perFile.metadata = m_metadata;
+        perFile.privacy = m_privacy;
         if (row < m_geoResults.size() && m_geoResults.at(row).ok()) {
             perFile.geoPosition = m_geoResults.at(row).position;
         }

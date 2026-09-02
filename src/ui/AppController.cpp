@@ -6,6 +6,7 @@
 #include <QLocale>
 
 #include "core/AppSettings.h"
+#include "ui/FileFilterProxy.h"
 #include "core/FilenameDateParser.h"
 #include "core/PreflightCheck.h"
 #include "core/RenameMask.h"
@@ -66,6 +67,8 @@ DateChange DateChangeController::value() const {
 
 AppController::AppController(QObject* parent) : QObject(parent) {
     m_model = new FileGridModel(this);
+    m_visible = new FileFilterProxy(this);
+    m_visible->setSourceModel(m_model);
     m_dateChange = new DateChangeController(this);
     m_export = new ExportController(this);
 
@@ -123,6 +126,7 @@ AppController::AppController(QObject* parent) : QObject(parent) {
 }
 
 QAbstractListModel* AppController::fileModel() const { return m_model; }
+QAbstractItemModel* AppController::visibleFiles() const { return m_visible; }
 QObject* AppController::dateChangeObject() const { return m_dateChange; }
 
 bool AppController::hasFiles() const { return m_model->fileCount() > 0; }
@@ -354,6 +358,159 @@ QString AppController::exportConfirmation() const {
                   message;
     }
     return message;
+}
+
+
+// --- Metadata ----------------------------------------------------------------
+
+void AppController::setCopyright(const QString& text) {
+    if (m_metadata.copyright == text) return;
+    m_metadata.copyright = text;
+    pushMetadataChange();
+}
+
+void AppController::setCreator(const QString& text) {
+    if (m_metadata.creator == text) return;
+    m_metadata.creator = text;
+    pushMetadataChange();
+}
+
+void AppController::setCredit(const QString& text) {
+    if (m_metadata.credit == text) return;
+    m_metadata.credit = text;
+    pushMetadataChange();
+}
+
+void AppController::setCaption(const QString& text) {
+    if (m_metadata.caption == text) return;
+    m_metadata.caption = text;
+    pushMetadataChange();
+}
+
+QString AppController::keywords() const {
+    return m_metadata.keywords.join(", ");
+}
+
+void AppController::setKeywords(const QString& text) {
+    // Split on commas, trimmed, blanks dropped - so "a, b," and "a,b" mean the
+    // same thing and a trailing comma while typing does not create an empty
+    // keyword.
+    QStringList parsed;
+    for (const QString& part : text.split(',', Qt::SkipEmptyParts)) {
+        const QString trimmed = part.trimmed();
+        if (!trimmed.isEmpty()) parsed << trimmed;
+    }
+    if (m_metadata.keywords == parsed) return;
+    m_metadata.keywords = parsed;
+    pushMetadataChange();
+}
+
+void AppController::pushMetadataChange() {
+    m_model->setMetadataChange(m_metadata);
+    emit outputChanged();
+    emit stateChanged();
+}
+
+// --- Privacy -----------------------------------------------------------------
+
+void AppController::setStripAll(bool enabled) {
+    if (m_privacy.stripAll == enabled) return;
+    m_privacy.stripAll = enabled;
+    pushPrivacyChange();
+}
+
+void AppController::setStripCameraIdentity(bool enabled) {
+    if (m_privacy.stripCameraIdentity == enabled) return;
+    m_privacy.stripCameraIdentity = enabled;
+    pushPrivacyChange();
+}
+
+void AppController::setStripGps(bool enabled) {
+    if (m_privacy.stripGps == enabled) return;
+    m_privacy.stripGps = enabled;
+    pushPrivacyChange();
+}
+
+void AppController::setKeepDatesWhenStripping(bool enabled) {
+    if (m_privacy.keepDates == enabled) return;
+    m_privacy.keepDates = enabled;
+    pushPrivacyChange();
+}
+
+QString AppController::privacyWarning() const {
+    if (!m_privacy.stripAll) return QString();
+    if (!m_privacy.keepDates) {
+        return tr("Every date will be removed as well. Photos will no longer know "
+                  "when they were taken.");
+    }
+    // Honest about the limit rather than implying the strip is total: mvhd is
+    // structure, not metadata, and survives -all= (measured).
+    return tr("A video keeps its QuickTime creation date either way - it is part "
+              "of the file's structure, not metadata.");
+}
+
+void AppController::pushPrivacyChange() {
+    m_model->setPrivacyChange(m_privacy);
+    emit outputChanged();
+    emit stateChanged();
+}
+
+// --- Filters -----------------------------------------------------------------
+
+void AppController::setFilterKinds(int kinds) {
+    const auto value = static_cast<FileFilter::Kinds>(kinds);
+    if (m_filter.kinds == value) return;
+    m_filter.kinds = value;
+    pushFilter();
+}
+
+void AppController::setFilterCamera(const QString& camera) {
+    if (m_filter.camera == camera) return;
+    m_filter.camera = camera;
+    pushFilter();
+}
+
+void AppController::setFilterName(const QString& text) {
+    if (m_filter.nameContains == text) return;
+    m_filter.nameContains = text;
+    pushFilter();
+}
+
+void AppController::setFilterFrom(const QDate& date) {
+    if (m_filter.from == date) return;
+    m_filter.from = date;
+    pushFilter();
+}
+
+void AppController::setFilterTo(const QDate& date) {
+    if (m_filter.to == date) return;
+    m_filter.to = date;
+    pushFilter();
+}
+
+void AppController::clearFilters() {
+    if (m_filter.isNoop()) return;
+    m_filter = FileFilter();
+    pushFilter();
+}
+
+QStringList AppController::camerasPresent() const {
+    return m_model->camerasPresent();
+}
+
+QString AppController::filterStatus() const {
+    if (m_filter.isNoop()) return QString();
+    const int hidden = m_model->filteredOutCount();
+    if (hidden == 0) return tr("Every file matches.");
+    const int shown = m_model->fileCount() - hidden;
+    if (shown == 0) return tr("No file matches. Nothing will be written.");
+    return tr("%n file(s) hidden.", "", hidden);
+}
+
+void AppController::pushFilter() {
+    m_model->setFilter(m_filter);
+    emit outputChanged();
+    emit stateChanged();
 }
 
 void AppController::startExport() {

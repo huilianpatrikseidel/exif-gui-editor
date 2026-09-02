@@ -3,6 +3,8 @@
 #include <QStringList>
 #include "CoreLibExport.h"
 #include "core/MediaFile.h"
+#include "core/MetadataChange.h"
+#include "core/PrivacyChange.h"
 #include "geo/GeoPoint.h"
 #include "geo/GeoTagRecipe.h"
 #include "exiftool/ExifToolCommand.h"
@@ -59,6 +61,12 @@ public:
         GeoPoint geoPosition;
         int geoMaxInterpolationSecs = 1800;
         int geoMaxExtrapolationSecs = 1800;
+
+        // Descriptive fields, and what to strip. Both ride in the same command
+        // as everything above, and their order relative to each other is not a
+        // detail - see PrivacyChange.
+        MetadataChange metadata;
+        PrivacyChange privacy;
     };
 
     // The command that writes `when` into `file`. An invalid `when` yields an
@@ -70,6 +78,24 @@ public:
     // built command.
     static QStringList photoDateTags();
     static QStringList videoDateTags();
+
+    // What each descriptive field is written to, per kind. Split by kind
+    // because the QuickTime groups are not the EXIF/IPTC ones, and because a
+    // tag that does not exist is a *severe* warning - "Sorry, ItemList:Keywords
+    // doesn't exist or isn't writable", with no [minor] prefix - which fails
+    // the whole file under this project's success rule. Measured, not guessed.
+    static QStringList copyrightTags(bool isVideo);
+    static QStringList creatorTags(bool isVideo);
+    static QStringList creditTags(bool isVideo);
+    static QStringList captionTags(bool isVideo);
+    static QStringList keywordTags(bool isVideo);
+
+    // Everything that names the device rather than the picture.
+    static QStringList cameraIdentityTags(bool isVideo);
+
+    // Every place a position hides. `-gps:all=` is not enough on a photo and
+    // does nothing at all on a video - both measured.
+    static QStringList gpsRemovalArguments(bool isVideo);
 
     // ExifTool's date format, in local time and without an offset suffix.
     static QString formatDateTime(const QDateTime& when);
