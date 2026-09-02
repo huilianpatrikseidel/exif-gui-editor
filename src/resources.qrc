@@ -7,6 +7,7 @@
         <file alias="qml/EmptyDropView.qml">ui/qml/EmptyDropView.qml</file>
         <file alias="qml/FileGrid.qml">ui/qml/FileGrid.qml</file>
         <file alias="qml/FileTile.qml">ui/qml/FileTile.qml</file>
+        <file alias="qml/MapPanel.qml">ui/qml/MapPanel.qml</file>
         <file alias="qml/OptionsColumn.qml">ui/qml/OptionsColumn.qml</file>
         <file alias="qml/CollapsibleSection.qml">ui/qml/CollapsibleSection.qml</file>
         <file alias="qml/sections/DateSection.qml">ui/qml/sections/DateSection.qml</file>

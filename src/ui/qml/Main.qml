@@ -34,9 +34,33 @@ ApplicationWindow {
         SplitView {
             orientation: Qt.Horizontal
 
-            FileGrid {
+            // Grid above, map below. The map is a pane rather than a dialog so
+            // a pin can be dropped while the grid shows what it will change.
+            SplitView {
                 SplitView.fillWidth: true
                 SplitView.minimumWidth: 400
+                orientation: Qt.Vertical
+
+                FileGrid {
+                    SplitView.fillHeight: true
+                    SplitView.minimumHeight: 200
+                }
+
+                // Loaded on demand: the QtLocation import pulls in the whole
+                // mapping stack, and a user who never opens the map should not
+                // pay for it - nor see the window fail to start if the module
+                // is missing from an installation.
+                Loader {
+                    SplitView.preferredHeight: 320
+                    SplitView.minimumHeight: 160
+                    visible: app.mapVisible
+                    active: app.mapVisible
+                    source: "MapPanel.qml"
+
+                    onStatusChanged: {
+                        if (status === Loader.Error) app.reportMapUnavailable()
+                    }
+                }
             }
 
             OptionsColumn {

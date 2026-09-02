@@ -62,13 +62,16 @@ find_package(Qt6 REQUIRED COMPONENTS
     Qml Quick QuickControls2 Widgets
 )
 
-# The map panel (phase 6) adds Qt Location on top of the Qt Quick stack the UI
-# already uses. Probed here so a missing module surfaces at configure time.
+# The map panel adds Qt Location on top of the Qt Quick stack the UI already
+# uses. Optional on purpose: MapPanel.qml is behind a Loader, so a build without
+# the module still produces a working app that reports the map as unavailable
+# rather than failing to start.
 find_package(Qt6 QUIET COMPONENTS Positioning Location)
 if(Qt6Location_FOUND)
-    message(STATUS "Qt Location available - map panel can be built in phase 6")
+    message(STATUS "Qt Location available - the map panel will be deployed")
 else()
-    message(STATUS "Qt Location NOT available - map panel will be unavailable")
+    message(WARNING "Qt Location NOT available - the app will build, but the map "
+                    "panel will report itself unavailable at run time")
 endif()
 
 # --- Platform build bits -----------------------------------------------------

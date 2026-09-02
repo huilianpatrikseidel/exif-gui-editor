@@ -2,6 +2,7 @@
 #include <QAbstractListModel>
 #include <QHash>
 #include <QSet>
+#include <QVariantList>
 
 #include "core/BatchRunner.h"
 #include "core/DateChange.h"
@@ -81,6 +82,23 @@ public:
     // Re-reads place names for everything on screen, or drops them when the
     // setting is off. No file is touched: the positions are already held.
     void refreshPlaces();
+
+    // Markers for the map: one per distinct position rather than one per file.
+    //
+    // A folder shot in one town is thousands of files within a few hundred
+    // metres; a MapItemView delegate for each would build thousands of items to
+    // draw one dot. Positions are grouped on the same rounded key the place
+    // cache uses (~1.1 km) and carry how many files fall in each, so the map
+    // stays a fixed cost no matter how large the batch.
+    //
+    // Includes positions the files already carry and positions they are about
+    // to be given, which is what makes the map a preview rather than a report.
+    QVariantList positionMarkers(int limit = 500) const;
+
+    // The name already resolved for a position, or empty while the lookup is
+    // still in flight. Never blocks: the grid and the map both redraw when
+    // placesReady arrives.
+    QString placeNameFor(const GeoPoint& point) const;
     // Empty when the track loaded, or when there is no track to load.
     QString trackError() const { return m_trackError; }
     int pendingGeoCount() const;

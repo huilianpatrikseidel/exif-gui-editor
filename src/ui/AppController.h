@@ -6,6 +6,7 @@
 #include <QTime>
 #include <QTimer>
 #include <QUrl>
+#include <QVariantList>
 
 #include "core/DateChange.h"
 #include "core/GeoChange.h"
@@ -106,6 +107,12 @@ class APPLIB_EXPORT AppController : public QObject {
     Q_PROPERTY(int geoMaxExtrapolationSecs READ geoMaxExtrapolationSecs
                    WRITE setGeoMaxExtrapolationSecs NOTIFY outputChanged)
     Q_PROPERTY(QString geoStatus READ geoStatus NOTIFY stateChanged)
+    Q_PROPERTY(double pinLatitude READ pinLatitude NOTIFY outputChanged)
+    Q_PROPERTY(double pinLongitude READ pinLongitude NOTIFY outputChanged)
+    Q_PROPERTY(bool hasPin READ hasPin NOTIFY outputChanged)
+    Q_PROPERTY(QString pinPlaceName READ pinPlaceName NOTIFY stateChanged)
+    Q_PROPERTY(QVariantList mapMarkers READ mapMarkers NOTIFY stateChanged)
+    Q_PROPERTY(bool mapVisible READ mapVisible WRITE setMapVisible NOTIFY outputChanged)
     Q_PROPERTY(bool showPlaceNames READ showPlaceNames WRITE setShowPlaceNames
                    NOTIFY outputChanged)
 
@@ -142,7 +149,7 @@ public:
     QString defaultRenameMask() const;
     QStringList renameTokens() const;
 
-    enum GeoMode { GeoNone = 0, GeoTrackLog = 1, GeoNeighbours = 2 };
+    enum GeoMode { GeoNone = 0, GeoTrackLog = 1, GeoNeighbours = 2, GeoManual = 3 };
     Q_ENUM(GeoMode)
 
     int geoMode() const { return m_geoMode; }
@@ -156,6 +163,29 @@ public:
     QString geoStatus() const;
     bool showPlaceNames() const;
     void setShowPlaceNames(bool enabled);
+
+    double pinLatitude() const { return m_geo.manualPosition.latitude; }
+    double pinLongitude() const { return m_geo.manualPosition.longitude; }
+    bool hasPin() const { return m_geo.manualPosition.isValid(); }
+    QString pinPlaceName() const;
+    QVariantList mapMarkers() const;
+
+    // Drops the pin. Switches the mode too: dropping a pin and then wondering
+    // why nothing changed is not a state worth allowing.
+    Q_INVOKABLE void setPin(double latitude, double longitude);
+    Q_INVOKABLE void clearPin();
+
+    // Called by the QML Loader when MapPanel fails to load, which on a normal
+    // build means the QtLocation module did not ship. The map is the only part
+    // of the app that needs it, so this is a message rather than a fatal error.
+    Q_INVOKABLE void reportMapUnavailable();
+
+    // Where the map should open. The first marker, the pin, or nothing - QML
+    // decides what to do with an empty list.
+    Q_INVOKABLE QVariantList mapStartCenter() const;
+
+    bool mapVisible() const { return m_mapVisible; }
+    void setMapVisible(bool visible);
 
     bool exporting() const;
     int exportDone() const { return m_exportDone; }
@@ -201,6 +231,7 @@ private:
     QString m_renameMask;
     GeoChange m_geo;
     int m_geoMode = GeoNone;
+    bool m_mapVisible = false;
     bool m_removeOriginal = false;
     QString m_exifToolStatus;
     QString m_exifToolTooltip;

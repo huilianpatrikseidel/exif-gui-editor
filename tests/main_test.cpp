@@ -1569,6 +1569,147 @@ private slots:
         QCOMPARE(place.city, QString("Santa Maria"));
     }
 
+    // --- the map pin ---------------------------------------------------------
+
+    void pinPlacesEveryFileThatHasNoPositionOfItsOwn() {
+        const QString exifTool = exifToolForTests();
+        if (exifTool.isEmpty()) QSKIP("no ExifTool available");
+
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QDir folder(dir.path());
+        const QStringList names = {"a.jpg", "b.jpg", "c.jpg"};
+        for (const QString& name : names) QVERIFY(writeBlankJpeg(folder.filePath(name)));
+
+        // One of the three already knows where it was.
+        ExifToolSession session;
+        QString error;
+        QVERIFY2(session.start(exifTool, &error), qPrintable(error));
+        ExifToolCommand seed;
+        seed.setTag("GPSLatitude", "-30.0346")
+            .setTag("GPSLongitude", "-51.2177")
+            .setTag("GPSLatitudeRef", "S")
+            .setTag("GPSLongitudeRef", "W")
+            .add("-overwrite_original")
+            .addFile(folder.filePath("b.jpg"));
+        QVERIFY2(session.run(seed).ok, "could not seed the anchor file");
+
+        AppController controller;
+        controller.openPaths({dir.path()});
+        QTRY_COMPARE_WITH_TIMEOUT(controller.fileModel()->rowCount(), 3, 30000);
+        QTRY_VERIFY_WITH_TIMEOUT(!controller.loading(), 60000);
+
+        controller.setPin(-29.6883, -53.8083);
+        QVERIFY(controller.hasPin());
+        // Dropping a pin selects the mode too; otherwise it would sit there
+        // looking set while changing nothing.
+        QCOMPARE(controller.geoMode(), int(AppController::GeoManual));
+
+        auto* model = qobject_cast<FileGridModel*>(controller.fileModel());
+        QVERIFY(model);
+        // Two placed, and the one that already had a position left alone.
+        QCOMPARE(model->pendingGeoCount(), 2);
+    }
+
+    void pinNeedsNoTimestampsAtAll() {
+        const QString exifTool = exifToolForTests();
+        if (exifTool.isEmpty()) QSKIP("no ExifTool available");
+
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QDir folder(dir.path());
+        const QStringList names = {"a.jpg", "b.jpg"};
+        for (const QString& name : names) QVERIFY(writeBlankJpeg(folder.filePath(name)));
+
+        AppController controller;
+        controller.openPaths({dir.path()});
+        QTRY_COMPARE_WITH_TIMEOUT(controller.fileModel()->rowCount(), 2, 30000);
+        QTRY_VERIFY_WITH_TIMEOUT(!controller.loading(), 60000);
+
+        // Interpolation needs anchors and times. A pin is a place, so neither
+        // applies, and files whose only date is the filesystem's still get it.
+        controller.setPin(-29.6883, -53.8083);
+        auto* model = qobject_cast<FileGridModel*>(controller.fileModel());
+        QVERIFY(model);
+        QCOMPARE(model->pendingGeoCount(), 2);
+
+        // And the batch actually carries the coordinates.
+        const QList<BatchRunner::Item> batch = model->buildBatch(TagRecipe::Options());
+        QCOMPARE(batch.size(), 2);
+        QVERIFY(batch.first().command.arguments().contains("-GPSLatitude=-29.688300000"));
+    }
+
+    void clearingThePinStopsTheChange() {
+        const QString exifTool = exifToolForTests();
+        if (exifTool.isEmpty()) QSKIP("no ExifTool available");
+
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QVERIFY(writeBlankJpeg(QDir(dir.path()).filePath("a.jpg")));
+
+        AppController controller;
+        controller.openPaths({dir.path()});
+        QTRY_COMPARE_WITH_TIMEOUT(controller.fileModel()->rowCount(), 1, 30000);
+        QTRY_VERIFY_WITH_TIMEOUT(!controller.loading(), 60000);
+
+        controller.setPin(-29.6883, -53.8083);
+        auto* model = qobject_cast<FileGridModel*>(controller.fileModel());
+        QVERIFY(model);
+        QCOMPARE(model->pendingGeoCount(), 1);
+
+        controller.clearPin();
+        QVERIFY(!controller.hasPin());
+        QCOMPARE(model->pendingGeoCount(), 0);
+        QVERIFY(model->buildBatch(TagRecipe::Options()).isEmpty());
+    }
+
+    void mapMarkersGroupFilesByPositionRatherThanListingThem() {
+        const QString exifTool = exifToolForTests();
+        if (exifTool.isEmpty()) QSKIP("no ExifTool available");
+
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QDir folder(dir.path());
+        const QStringList names = {"a.jpg", "b.jpg", "c.jpg", "d.jpg"};
+        for (const QString& name : names) QVERIFY(writeBlankJpeg(folder.filePath(name)));
+
+        ExifToolSession session;
+        QString error;
+        QVERIFY2(session.start(exifTool, &error), qPrintable(error));
+        // Three within a few metres of each other, one in another city.
+        for (int index = 0; index < names.size(); ++index) {
+            const double latitude = (index == 3) ? -30.0346 : -29.6883 + index * 0.0001;
+            const double longitude = (index == 3) ? -51.2177 : -53.8083;
+            ExifToolCommand write;
+            write.setTag("GPSLatitude", QString::number(latitude, 'f', 6))
+                .setTag("GPSLongitude", QString::number(longitude, 'f', 6))
+                .setTag("GPSLatitudeRef", "S")
+                .setTag("GPSLongitudeRef", "W")
+                .add("-overwrite_original")
+                .addFile(folder.filePath(names.at(index)));
+            QVERIFY(session.run(write).ok);
+        }
+
+        AppController controller;
+        controller.openPaths({dir.path()});
+        QTRY_COMPARE_WITH_TIMEOUT(controller.fileModel()->rowCount(), 4, 30000);
+        QTRY_VERIFY_WITH_TIMEOUT(!controller.loading(), 60000);
+
+        auto* model = qobject_cast<FileGridModel*>(controller.fileModel());
+        QVERIFY(model);
+        const QVariantList markers = model->positionMarkers();
+        // Two places, not four files: one MapItemView delegate per file would
+        // build thousands of items to draw a handful of dots.
+        QCOMPARE(markers.size(), 2);
+
+        int total = 0;
+        for (const QVariant& entry : markers) total += entry.toMap().value("files").toInt();
+        QCOMPARE(total, 4);
+
+        // And the cap holds, or a large library would still build too many.
+        QCOMPARE(model->positionMarkers(1).size(), 1);
+    }
+
     // --- TrackLog / GeoResolver / SyntheticGpxWriter -------------------------
 
     void trackLogReadsGpxPoints() {
@@ -1757,6 +1898,83 @@ private slots:
         // Video has to be matched against the QuickTime date, read the same way
         // it is written.
         QVERIFY(args.contains("-Geotime<QuickTime:CreateDate"));
+    }
+
+    void recipeWritesItemListItselfWhenNoTrackRuns() {
+        // The gap this phase found. -geotag is what normally writes ItemList,
+        // but interpolating from neighbours and dropping a pin both produce a
+        // position with no track at all - so nothing ran, and the file came out
+        // carrying two of the three atoms. Measured writable by assignment.
+        GeoPoint here;
+        here.latitude = -29.68472;
+        here.longitude = -53.80694;
+        const QString value = GeoTagRecipe::formatCoordinates(here);
+
+        GeoTagRecipe::Options noTrack;   // trackFile deliberately empty
+        const QStringList args =
+            GeoTagRecipe::forFile("clip.mp4", true, here, noTrack).arguments();
+
+        QVERIFY(!args.contains("-geotag"));
+        const QStringList expected = {"UserData:GPSCoordinates",
+                                      "Keys:GPSCoordinates",
+                                      "ItemList:GPSCoordinates"};
+        for (const QString& tag : expected) {
+            QVERIFY2(args.contains("-" + tag + "=" + value), qPrintable("missing " + tag));
+        }
+
+        // With a track it stays out, so -geotag's own value survives: that one
+        // carries altitude and a plain assignment cannot.
+        GeoTagRecipe::Options withTrack;
+        withTrack.trackFile = "C:/tracks/day.gpx";
+        const QStringList tracked =
+            GeoTagRecipe::forFile("clip.mp4", true, here, withTrack).arguments();
+        QVERIFY(!tracked.contains("-ItemList:GPSCoordinates=" + value));
+    }
+
+    void pinnedVideoEndsUpWithAllThreeAtomsOnDisk() {
+        // The argument-level test above proves what is asked for; this proves
+        // what arrives. The requirement is that Google Photos, Samsung Gallery
+        // and Windows Photos all read a pinned video, and each reads a
+        // different atom.
+        const QString exifTool = exifToolForTests();
+        if (exifTool.isEmpty()) QSKIP("no ExifTool available");
+
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString clip = QDir(dir.path()).filePath("clip.mp4");
+        QVERIFY(writeMinimalMp4(clip));
+
+        GeoPoint pinned;
+        pinned.latitude = -29.6883;
+        pinned.longitude = -53.8083;
+
+        MediaFile file;
+        file.path = clip;
+        file.kind = MediaFile::Kind::Video;
+
+        TagRecipe::Options options;
+        options.geoPosition = pinned;   // no track: this is the pin's shape
+        const ExifToolCommand command = TagRecipe::forFile(file, QDateTime(), options);
+        QVERIFY(!command.isEmpty());
+
+        ExifToolSession session;
+        QString error;
+        QVERIFY2(session.start(exifTool, &error), qPrintable(error));
+        const ExifToolResult written = session.run(command);
+        QVERIFY2(written.ok, qPrintable(written.stdErr));
+
+        ExifToolCommand read;
+        read.json().add("-G1").add("-a").tag("GPSCoordinates").addFile(clip);
+        const ExifToolResult back = session.run(read);
+        QCOMPARE(back.json.size(), 1);
+        const QJsonObject tags = back.json.first().toObject();
+
+        const QStringList atoms = {"UserData:GPSCoordinates",
+                                   "Keys:GPSCoordinates",
+                                   "ItemList:GPSCoordinates"};
+        for (const QString& atom : atoms) {
+            QVERIFY2(tags.contains(atom), qPrintable("missing on disk: " + atom));
+        }
     }
 
     void videoCoordinatesCarryNoAltitude() {

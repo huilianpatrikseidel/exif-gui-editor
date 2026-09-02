@@ -47,7 +47,14 @@ public:
     // cameras in the target library write UserData (moov/udta/©xyz). Different
     // places. Since the requirement is that Google Photos, Samsung Gallery and
     // Windows Photos all read the result, every one is written.
-    static QStringList videoGpsTags();
+    //
+    // `includeItemList` is for the paths where **no -geotag runs at all** - a
+    // position interpolated from neighbours, or dropped on the map - because
+    // then nothing else writes ItemList and the file would carry two atoms of
+    // the three. With a track it stays off, so -geotag's own value survives:
+    // that one carries altitude, and a plain assignment cannot (see
+    // formatCoordinates).
+    static QStringList videoGpsTags(bool includeItemList = false);
 
     // ExifTool's ISO-6709 conversion takes "lat lon" or "lat lon alt" in decimal
     // degrees; it does the formatting, we never build the string by hand.

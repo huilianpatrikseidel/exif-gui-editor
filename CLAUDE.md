@@ -85,7 +85,7 @@ Five shared libraries plus the executable.
 | `GeoLib` | `egeGeo.dll` | Track logs, position resolving and interpolation, GPS recipes for photo **and** video, offline reverse geocoding (`src/geo`) |
 | `ImagingLib` | `egeImaging.dll` | Thumbnails and watermark rendering (`src/imaging`) |
 | `AppLib` | `egeApp.dll` | The controller layer QML binds to: `AppController`, `FileGridModel`, `ExportController`, `ThumbnailImageProvider` (`src/ui`) |
-| `ExifGuiEditor` | `.exe` | `main.cpp` and the QML (`src/ui/qml`), and nothing else |
+| `ExifGuiEditor` | `.exe` | `main.cpp` and the QML (`src/ui/qml`), and nothing else. `MapPanel.qml` is the one piece behind a `Loader`: it imports QtLocation, which is optional at build *and* run time |
 
 `AppLib` exists so the controller layer can be **tested**. While it lived in the executable,
 nothing above `CoreLib` could be linked by the test binary, and whole paths - writing to a
@@ -171,6 +171,18 @@ Writing all three was confirmed against the real applications: a geotagged MP4 s
 location in Google Photos, Samsung Gallery and Windows Photos. That is the reason the set
 exists - none of the three could be predicted from the ExifTool source, and trimming it to
 whichever atom looks redundant would silently break one of them.
+
+**"`-geotag` writes ItemList" only holds when a `-geotag` actually runs.** Phase 6 found
+that it often does not. A track produces one; a position interpolated from neighbours or
+dropped on the map does not - those reach `GeoTagRecipe` as a bare position with no track
+file, so nothing wrote ItemList and the video came out with two atoms of the three. The
+phase 5 three-app check passed because it exercised the track path.
+
+`videoGpsTags(includeItemList)` therefore takes ItemList explicitly when there is no track;
+`ItemList:GPSCoordinates` is writable by assignment, measured. With a track it stays off, so
+`-geotag`'s own value survives - that one carries altitude and an assignment cannot.
+`pinnedVideoEndsUpWithAllThreeAtomsOnDisk` checks the file rather than the arguments,
+because the argument list was right in the failing case too.
 
 **Two values, never three.** `UserData:GPSCoordinates` accepts `"lat lon"` and rejects
 `"lat lon alt"` with `Error converting value ... (PrintConvInv)`, writing nothing, at any

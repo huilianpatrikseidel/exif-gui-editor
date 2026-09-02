@@ -15,6 +15,7 @@ ColumnLayout {
     readonly property int modeNone: 0
     readonly property int modeTrack: 1
     readonly property int modeNeighbours: 2
+    readonly property int modeManual: 3
 
     ButtonGroup { id: sources }
 
@@ -72,7 +73,51 @@ ColumnLayout {
         }
     }
 
-    // Tolerances, shown for both sources because both use them.
+    RadioButton {
+        id: pin
+        text: qsTr("Pin a position on the map")
+        ButtonGroup.group: sources
+        checked: app.geoMode === root.modeManual
+        onCheckedChanged: {
+            if (checked) {
+                app.geoMode = root.modeManual
+                // Choosing this and then hunting for the map would be silly.
+                app.mapVisible = true
+            }
+        }
+    }
+
+    ColumnLayout {
+        visible: pin.checked
+        Layout.leftMargin: 20
+        Layout.fillWidth: true
+        spacing: 4
+
+        Label {
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            opacity: 0.65
+            font.pixelSize: 12
+            text: qsTr("Click the map to drop a pin. Every file without a position " +
+                       "of its own is placed there; files that already have one " +
+                       "are left alone, as with the other sources.")
+        }
+
+        Label {
+            Layout.fillWidth: true
+            visible: app.hasPin
+            wrapMode: Text.WordWrap
+            font.pixelSize: 12
+            text: app.pinPlaceName.length > 0
+                  ? qsTr("%1  (%2, %3)").arg(app.pinPlaceName)
+                        .arg(app.pinLatitude.toFixed(5)).arg(app.pinLongitude.toFixed(5))
+                  : qsTr("%1, %2").arg(app.pinLatitude.toFixed(5))
+                                  .arg(app.pinLongitude.toFixed(5))
+        }
+    }
+
+    // Tolerances. Not shown for the pin: a fixed position has no timestamp, so
+    // there is no window to be inside or outside of.
     GridLayout {
         visible: track.checked || neighbours.checked
         Layout.leftMargin: 20
@@ -112,6 +157,12 @@ ColumnLayout {
     MenuSeparator {
         Layout.fillWidth: true
         Layout.topMargin: 4
+    }
+
+    CheckBox {
+        text: qsTr("Show the map")
+        checked: app.mapVisible
+        onToggled: app.mapVisible = checked
     }
 
     CheckBox {

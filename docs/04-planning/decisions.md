@@ -132,6 +132,39 @@ the obvious way to do it. Two reasons, both measured:
 and serves both. A folder shot in one town costs a handful of lookups rather than one per
 file, and a file about to be given a position reads the same as the neighbours it came from.
 
+## The map is a pane, behind a Loader, and optional
+
+`MapPanel.qml` sits under the grid in a vertical splitter rather than in a dialog or in the
+options column. A pin is chosen by looking at where the files already are, so the map has to
+be visible at the same time as the grid it is about to change; and the options column is
+320-460 px, which is a thumbnail, not a map.
+
+It is the only part of the app that imports QtLocation, and the only part that needs a
+network. Both make it a liability if it is loaded unconditionally: a missing module would
+stop the window from opening at all - the failure mode phase 5 shipped once already, since
+QML is compiled at run time. Behind a `Loader` the module is touched only when the map is
+opened, and `Loader.Error` becomes a message that names what is missing while the rest of
+the app carries on.
+
+`find_package(Qt6 ... Location)` is `QUIET` for the same reason: the build must succeed
+without it.
+
+## OSM tiles are requested from OpenStreetMap directly
+
+Qt's OSM plugin does not point at OpenStreetMap. It asks `maps-redirect.qt.io` which
+providers to use, and for Street Map the answer is Thunderforest - whose tiles arrive
+watermarked **"API Key Required"** across the whole map. Disabling the providers repository
+does not help: the plugin's built-in fallback is Thunderforest too.
+
+`osm.mapping.custom.host = https://tile.openstreetmap.org/` is the only route to plain OSM
+tiles, and it means selecting the "Custom URL Map" type at startup rather than index 0.
+
+The obligation that comes with it: OSM's tile policy asks for an identifying `User-Agent`,
+which `osm.useragent` sets, and discourages bulk use. A desktop tool panning a map a few
+times a session is within it. A wide release with many users would not be, and should either
+carry a Thunderforest key or run its own cache - noted in the backlog rather than solved
+here.
+
 ## Console test binary
 
 The sibling SamplerEditor project builds its tests as a GUI-subsystem executable and

@@ -2,14 +2,18 @@
 
 #include <QDir>
 
-QStringList GeoTagRecipe::videoGpsTags() {
-    return {
+QStringList GeoTagRecipe::videoGpsTags(bool includeItemList) {
+    QStringList tags = {
         // moov/udta/©xyz - what the Samsung camera in the target library writes,
         // so the safest bet for whatever reads these files afterwards.
         "UserData:GPSCoordinates",
         // com.apple.quicktime.location.ISO6709 - the Apple variant.
         "Keys:GPSCoordinates",
     };
+    // moov/udta/meta/ilst/©xyz. Normally -geotag's job; measured writable by a
+    // direct assignment too, which is what the trackless paths need.
+    if (includeItemList) tags << "ItemList:GPSCoordinates";
+    return tags;
 }
 
 QString GeoTagRecipe::formatCoordinates(const GeoPoint& point) {
@@ -76,9 +80,14 @@ bool GeoTagRecipe::appendTo(ExifToolCommand& command, bool isVideo,
     // The explicit half. -geotag reaches ItemList and XMP on its own but not
     // UserData or Keys, so those are written from the position already computed
     // for the preview - which also guarantees the two agree.
+    //
+    // With no track there is no -geotag run, so ItemList joins them or the file
+    // ends up with two of the three atoms. That is the interpolate-from-
+    // neighbours case and the map-pin case; both reach here with a position and
+    // no track.
     if (isVideo && hasPosition) {
         const QString coordinates = formatCoordinates(resolved);
-        for (const QString& tag : videoGpsTags()) {
+        for (const QString& tag : videoGpsTags(!hasTrack)) {
             command.setTag(tag, coordinates);
         }
     }

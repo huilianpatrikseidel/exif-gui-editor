@@ -499,22 +499,88 @@ void FileGridModel::recomputeGeo() {
     options.maxInterpolationSecs = m_geoChange.maxInterpolationSecs;
     options.maxExtrapolationSecs = m_geoChange.maxExtrapolationSecs;
 
-    const bool active = !m_geoChange.isNoop() && !m_anchors.isEmpty();
+    // A pin needs no anchors and no capture time - it is one position for every
+    // file, so GeoResolver has nothing to resolve. Built here rather than given
+    // to the resolver, which only ever answers "where was this at this time".
+    const bool manual = m_geoChange.mode == GeoChange::Mode::Manual;
+    GeoResolver::Result pinned;
+    if (manual) {
+        pinned.position = m_geoChange.manualPosition;
+        pinned.interpolated = true;  // exact, not extrapolated past a track end
+    }
+
+    const bool active =
+        !m_geoChange.isNoop() && (manual ? true : !m_anchors.isEmpty());
     for (const MediaFile& file : m_files) {
         if (!active || !file.isWritable() || !file.preflightProblem.isEmpty()) {
             m_geoResults.append(GeoResolver::Result());
             continue;
         }
         // A file that already has a position is left alone: the point is to
-        // fill gaps, not to overwrite what the camera recorded.
+        // fill gaps, not to overwrite what the camera recorded. The pin follows
+        // the same rule, so dropping one cannot silently move a photo the
+        // camera had already placed.
         if (file.position.isValid()) {
             m_geoResults.append(GeoResolver::Result());
+            continue;
+        }
+        if (manual) {
+            m_geoResults.append(pinned);
             continue;
         }
         m_geoResults.append(GeoResolver::resolve(m_anchors, file.captureTime, options));
     }
 
     requestPlaces();
+}
+
+QString FileGridModel::placeNameFor(const GeoPoint& point) const {
+    if (!point.isValid()) return {};
+    return m_places.value(PlaceLookup::cacheKey(point)).displayName();
+}
+
+QVariantList FileGridModel::positionMarkers(int limit) const {
+    struct Cluster {
+        double latitude = 0.0;
+        double longitude = 0.0;
+        int files = 0;
+        bool pending = false;   // at least one file here is about to be written
+    };
+    QHash<QString, Cluster> byKey;
+    QStringList order;
+
+    for (int row = 0; row < m_files.size(); ++row) {
+        const GeoPoint point = placeAnchorFor(row);
+        if (!point.isValid()) continue;
+        const QString key = PlaceLookup::cacheKey(point);
+        auto it = byKey.find(key);
+        if (it == byKey.end()) {
+            if (order.size() >= limit) continue;
+            Cluster fresh;
+            // The first position in a cluster names it, rather than the rounded
+            // key: a marker should sit on a real file, not on a grid corner.
+            fresh.latitude = point.latitude;
+            fresh.longitude = point.longitude;
+            it = byKey.insert(key, fresh);
+            order.append(key);
+        }
+        it->files += 1;
+        if (!m_files.at(row).position.isValid()) it->pending = true;
+    }
+
+    QVariantList markers;
+    markers.reserve(order.size());
+    for (const QString& key : order) {
+        const Cluster& cluster = byKey.value(key);
+        QVariantMap marker;
+        marker.insert("latitude", cluster.latitude);
+        marker.insert("longitude", cluster.longitude);
+        marker.insert("files", cluster.files);
+        marker.insert("pending", cluster.pending);
+        marker.insert("place", m_places.value(key).shortName());
+        markers.append(marker);
+    }
+    return markers;
 }
 
 GeoPoint FileGridModel::placeAnchorFor(int row) const {
@@ -546,6 +612,9 @@ void FileGridModel::requestPlaces() {
     for (const GeoResolver::Result& geo : std::as_const(m_geoResults)) {
         if (geo.ok()) want(geo.position);
     }
+    // The pin, even when it will be given to no file at all - the map names it
+    // so the user can tell they dropped it where they meant to.
+    want(m_geoChange.manualPosition);
     if (wanted.isEmpty()) return;
 
     // The functor overload, not the string-based one: resolvePlaces is a slot
@@ -569,6 +638,9 @@ void FileGridModel::refreshPlaces() {
 void FileGridModel::applyPlaces(const QHash<QString, GeoPlace>& places) {
     if (places.isEmpty()) return;
     m_places.insert(places);
+    // Not only the grid: the map's pin label and its marker tooltips read the
+    // same cache, and they are driven by summaryChanged rather than by rows.
+    emit summaryChanged();
     if (m_files.isEmpty()) return;
     emit dataChanged(index(0), index(m_files.size() - 1), {PlaceRole, GeoTextRole});
 }

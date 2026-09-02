@@ -198,6 +198,7 @@ void AppController::pushGeoChange() {
     switch (m_geoMode) {
         case GeoTrackLog:   m_geo.mode = GeoChange::Mode::TrackLog; break;
         case GeoNeighbours: m_geo.mode = GeoChange::Mode::Neighbours; break;
+        case GeoManual:     m_geo.mode = GeoChange::Mode::Manual; break;
         default:            m_geo.mode = GeoChange::Mode::None; break;
     }
     m_model->setGeoChange(m_geo);
@@ -251,11 +252,70 @@ QString AppController::geoStatus() const {
     const QString problem = m_model->trackError();
     if (!problem.isEmpty()) return problem;
 
+    if (m_geoMode == GeoManual && !hasPin()) {
+        return tr("Click the map to choose a position.");
+    }
+
     const int pending = m_model->pendingGeoCount();
     if (pending == 0) {
-        return tr("No file is close enough in time to be given a position.");
+        // Distance in time is the reason for a track; for a pin there is no
+        // such thing, so saying so would be nonsense.
+        return m_geoMode == GeoManual
+                   ? tr("Every file here already carries a position.")
+                   : tr("No file is close enough in time to be given a position.");
     }
     return tr("%n file(s) will get a position.", "", pending);
+}
+
+QString AppController::pinPlaceName() const {
+    if (!hasPin()) return QString();
+    return m_model->placeNameFor(m_geo.manualPosition);
+}
+
+QVariantList AppController::mapMarkers() const {
+    return m_model->positionMarkers();
+}
+
+QVariantList AppController::mapStartCenter() const {
+    if (hasPin()) return {m_geo.manualPosition.latitude, m_geo.manualPosition.longitude};
+    const QVariantList markers = m_model->positionMarkers(1);
+    if (markers.isEmpty()) return {};
+    const QVariantMap first = markers.first().toMap();
+    return {first.value("latitude"), first.value("longitude")};
+}
+
+void AppController::setPin(double latitude, double longitude) {
+    GeoPoint point;
+    point.latitude = latitude;
+    point.longitude = longitude;
+    if (!point.isValid()) return;
+
+    m_geo.manualPosition = point;
+    // Dropping a pin while another source is selected would change nothing and
+    // look broken, so the click selects the mode as well.
+    m_geoMode = GeoManual;
+    pushGeoChange();
+}
+
+void AppController::clearPin() {
+    if (!hasPin()) return;
+    m_geo.manualPosition = GeoPoint();
+    pushGeoChange();
+}
+
+void AppController::reportMapUnavailable() {
+    m_mapVisible = false;
+    emit outputChanged();
+    emit problem(tr("Map unavailable"),
+                 tr("The map needs Qt Location, which is not present in this "
+                    "installation. Everything else, including the track log and "
+                    "interpolation, works without it."));
+}
+
+void AppController::setMapVisible(bool visible) {
+    if (m_mapVisible == visible) return;
+    m_mapVisible = visible;
+    emit outputChanged();
 }
 
 void AppController::openUrls(const QList<QUrl>& urls) {

@@ -12,10 +12,27 @@ runnable, not a layer.
 | 3.5 | **done** | Migrated the UI from QWidgets to Qt Quick with the FluentWinUI3 style. Libraries untouched; 46 tests green throughout. Export verified end to end through the QML UI on 107 real files. |
 | 4 | **done** | `PreflightCheck` (structural MP4 inspection + free-space check), BLOCKED badges, per-file progress from the temporary's size, destination folder, remove-original, `RenameMask` and the Rename section. |
 | 5 | **done** | `GeoLib`: `TrackLog`, `GeoResolver`, `SyntheticGpxWriter`, `GeoTagRecipe`, Location section. Track logs and interpolation from neighbours, with the video position written to `UserData`, `Keys` and `ItemList`. Verified on a real MP4. Place names resolved offline by `PlaceLookup` and shown in the grid, for read and interpolated positions alike. |
-| 6 | open | `MapPanel` and the manual pin. Qt Location in QML — the runtime is already in `Deploy` since the migration. Interpolation moved into phase 5 and is done. |
+| 6 | **done** | `MapPanel` (Qt Location, OSM tiles) behind a `Loader`, clustered markers for the batch, and the pin as a fourth Location source. Found and fixed a real gap on the way: without a track, `-geotag` never runs, so video was getting two of the three GPS atoms. |
 | 7 | open | Metadata, Privacy and Filter sections |
 | 8 | open | JPEG watermark (`WatermarkRenderer`) — the only feature ExifTool cannot provide |
 | 9 | open | Inno Setup installer, **code signing** (see technical-debt: heuristics flag the unsigned binary), app icon, pt-BR/en translations, final docs |
+
+## Carried out of phase 6
+
+**The map needs the network; nothing else does.** Tiles come from
+`tile.openstreetmap.org`. With no connection the tiles stay blank while the markers, the
+pin and the place names keep working, because all three are computed locally. There is
+deliberately no "offline" banner: a failed tile fetch does not set `Map.error`, so any such
+banner would be guessing.
+
+**OSM's tile policy** asks for an identifying `User-Agent` (set) and discourages bulk use.
+Fine for a desktop tool at this scale; a wider release should revisit it — see
+[decisions.md](decisions.md).
+
+**The pin fills gaps only**, like the other two sources: a file that already carries a
+position is never moved. Deliberate, but it means correcting a *wrong* position is not
+possible yet. That belongs with the Privacy section's GPS-stripping in phase 7, where
+"remove, then re-place" becomes a two-step the user can actually express.
 
 ## Known gaps carried out of phase 0
 
@@ -32,9 +49,6 @@ through `Geolocation.dat`, and the grid shows the name under each tile - for pos
 from files and for positions the app interpolated alike. Display only: nothing is written.
 `GeolocationTimeZone` comes back with it, unused so far but the only way the app can know a
 file's real offset rather than assuming the machine's.
-
-**The map still wants a place name for the pin** (phase 6). `PlaceLookup::resolve()` takes a
-bare coordinate and needs no file, so the pin can call it directly.
 
 **The three-app check passed.** A geotagged MP4 carries `UserData`, `ItemList` and `Keys`,
 and Google Photos, Samsung Gallery and Windows Photos all recognise the result - confirmed by
