@@ -82,7 +82,7 @@ Five shared libraries plus the executable.
 |---|---|---|
 | `ExifToolLib` | `egeExifTool.dll` | The ExifTool subprocess: locator, persistent `-stay_open` session, argument building (`src/exiftool`) |
 | `CoreLib` | `egeCore.dll` | Scanning, filters, date planning, tag recipes, renaming, pre-flight, batch runner, settings (`src/core`) |
-| `GeoLib` | `egeGeo.dll` | Track logs, interpolation, GPS recipes for photo **and** video, offline reverse geocoding (`src/geo`) |
+| `GeoLib` | `egeGeo.dll` | Track logs, position resolving and interpolation, GPS recipes for photo **and** video (`src/geo`). Offline reverse geocoding is *not* built yet — see the backlog. |
 | `ImagingLib` | `egeImaging.dll` | Thumbnails and watermark rendering (`src/imaging`) |
 | `AppLib` | `egeApp.dll` | The controller layer QML binds to: `AppController`, `FileGridModel`, `ExportController`, `ThumbnailImageProvider` (`src/ui`) |
 | `ExifGuiEditor` | `.exe` | `main.cpp` and the QML (`src/ui/qml`), and nothing else |
@@ -232,12 +232,29 @@ Anything that must live on a worker thread is constructed inside the slot that r
 not as a member. And when something behaves oddly around threads, run with that variable
 set before theorising.
 
+### QML is compiled at run time, so the build cannot vouch for it
+
+`qsTr("one " "two")` is a C++ idiom — adjacent string literals concatenate there. In
+JavaScript they do not, and this shipped in the first commit as a syntax error inside
+`LocationSection.qml`. The build succeeded, `ctest` passed all 75 tests, and the app died
+with exit `-1` and no window. Use explicit `+`.
+
+The wider point is the process failure, not the typo. Phase 5 was verified with a probe,
+which links the libraries directly and never loads a `.qml` file, so nothing exercised the
+QML until a clean-build check happened to launch the binary. **A change under `src/ui/qml`
+is not verified until the app has been launched and the affected section rendered.** ctest
+and probes both bypass the QML engine entirely.
+
+Launching with a folder argument populates the grid without synthesizing a drag, and
+`QT_FORCE_STDERR_LOGGING=1` is what makes the engine's errors visible at all — see
+[testing-and-verification.md](docs/02-architecture/testing-and-verification.md).
+
 ### Export macros: one explicit export disables all the implicit ones
 
 Shared libraries rely on `WINDOWS_EXPORT_ALL_SYMBOLS`. On **MinGW**, auto-export applies
 only while *no* symbol is explicitly exported — adding `__declspec(dllexport)` to a single
 class silently unexports everything else in that library. Every public class in a library
-therefore carries its `*_EXPORT` macro, or none of them do. Today all four libraries use
+therefore carries its `*_EXPORT` macro, or none of them do. Today all five libraries use
 the explicit form, so a new public class must get the macro.
 
 MSVC has the mirror-image problem: `WINDOWS_EXPORT_ALL_SYMBOLS` never covers **data**

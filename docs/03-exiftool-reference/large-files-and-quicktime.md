@@ -103,14 +103,36 @@ Honeywell PTNTHPR, Winplus Beacon text, Bramor gEO, Google Takeout JSON and CSV.
 Interpolation and extrapolation are tunable through the API: `GeoMaxIntSecs` (default
 1800), `GeoMaxExtSecs` (1800), `GeoMaxHDOP`, `GeoMaxPDOP`, `GeoMinSats`.
 
-**`-geotag` writes only EXIF/GPS/XMP groups** — the `Geotag` pseudo-tag in `ExifTool.pm`
-is declared `AllowGroup => '(exif|gps|xmp|xmp-exif)'`. That makes it useless on its own for
-MP4. See the invariant in [CLAUDE.md](../../CLAUDE.md).
+**`-geotag` does write QuickTime GPS.** An earlier version of this page said it did not,
+reasoning from the `Geotag` pseudo-tag being declared
+`AllowGroup => '(exif|gps|xmp|xmp-exif)'` in `ExifTool.pm`. The measurement disagrees — the
+atom dump after a `-geotag` run on a real MP4:
 
-`©xyz` (`GPSCoordinates`) appears in three separate QuickTime tables in `QuickTime.pm`:
-`UserData` (the iPhone form), `Keys`/`ItemList` as `@xyz` (marked `Avoid`), and a third
-table annotated "written by Google Photos". ISO-6709 conversion is handled by
-`ConvertISO6709` / `ConvInvISO6709`.
+```
+| - Tag 'udta'
+| | | - Tag 'ilst'
+| | | | GPSCoordinates = -29.688-053.808+116.000/
+| | | | - Tag '©xyz', Type='data'
+```
+
+That `AllowGroup` governs which group names may qualify the pseudo-tag, not where the result
+lands. Second claim on this page overturned by measurement, after `LargeFileSupport`.
+
+**The real constraint is which atom.** `©xyz` (`GPSCoordinates`) lives in more than one
+QuickTime table, and the two writers disagree:
+
+| | Group | Atom |
+|---|---|---|
+| The Samsung camera in the target library | `UserData` | `moov/udta/©xyz` |
+| ExifTool's `-geotag` | `ItemList` | `moov/udta/meta/ilst/©xyz` |
+
+`GeoTagRecipe` writes `UserData`, `Keys` and `ItemList`, which was confirmed against Google
+Photos, Samsung Gallery and Windows Photos — all three recognise the result. See the
+invariant in [CLAUDE.md](../../CLAUDE.md).
+
+ISO-6709 conversion is handled by `ConvertISO6709` / `ConvInvISO6709`, so pass decimal
+degrees. **Two values only**: `"lat lon alt"` is rejected with
+`Error converting value ... (PrintConvInv)` and writes nothing.
 
 ## Offline reverse geocoding
 
@@ -125,4 +147,4 @@ Read/write for JPEG, TIFF, HEIC, most raw formats, MP4, MOV, M4V, 3GP.
 **Read-only** for MKV/WebM, AVI and WMV — the grid must show this as a badge rather than
 letting a batch discover it midway.
 
-*Last verified: 2026-08-31*
+*Last verified: 2026-09-01*

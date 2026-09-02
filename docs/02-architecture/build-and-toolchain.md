@@ -7,7 +7,7 @@ Commands are in [../../CLAUDE.md](../../CLAUDE.md).
 
 ## Target layout
 
-Four shared libraries plus the executable, listed in [../../CLAUDE.md](../../CLAUDE.md).
+Five shared libraries plus the executable, listed in [../../CLAUDE.md](../../CLAUDE.md).
 Each sets `WINDOWS_EXPORT_ALL_SYMBOLS ON` and a matching `*_BUILD` compile definition, and
 each has an export header (`CoreLibExport.h`, `GeoLibExport.h`, …) defining a `*_EXPORT`
 macro that expands to `Q_DECL_EXPORT` while building the library and `Q_DECL_IMPORT`
@@ -62,4 +62,4 @@ The configure step self-checks the toolchain and aborts early with an actionable
 it cannot link a sanitized binary. MinGW GCC on Windows ships no libasan, so this is for
 MSVC/Clang or Linux.
 
-*Last verified: 2026-08-31*
+*Last verified: 2026-09-01*

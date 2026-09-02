@@ -39,8 +39,11 @@ ColumnLayout {
         wrapMode: Text.WordWrap
         opacity: 0.65
         font.pixelSize: 12
-        text: qsTr("Files that already carry a position become the reference points. "
-                   "Files without one are placed between them, by time. Nothing that "
+        // Explicit '+': adjacent string literals concatenate in C++, not in
+        // JavaScript. Without it this is a QML syntax error, and QML is parsed at
+        // run time - the build succeeds and the window simply never appears.
+        text: qsTr("Files that already carry a position become the reference points. " +
+                   "Files without one are placed between them, by time. Nothing that " +
                    "already has a position is touched.")
     }
 

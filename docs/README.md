@@ -10,4 +10,4 @@
 Start with [CLAUDE.md](../CLAUDE.md) in the repository root: it carries the build commands
 and the invariants that are expensive to rediscover.
 
-*Last verified: 2026-08-31*
+*Last verified: 2026-09-01*

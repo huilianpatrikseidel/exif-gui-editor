@@ -83,7 +83,7 @@ rewrite cost roughly triples if deferred. At phase 3 it was about 1,200 lines, a
 inside `src/ui`.
 
 The evidence that the layering was right is that the 46 tests passed before and after
-without a single change: the four libraries never moved. See
+without a single change: the four libraries of the time never moved. See
 [../02-architecture/ui-styling.md](../02-architecture/ui-styling.md).
 
 ## The controller layer lives in a library, not the executable
@@ -109,4 +109,4 @@ The sibling SamplerEditor project builds its tests as a GUI-subsystem executable
 documents that a failing case therefore cannot be identified from CI logs. Building a
 console binary costs nothing and avoids inheriting that.
 
-*Last verified: 2026-08-31*
+*Last verified: 2026-09-01*

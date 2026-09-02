@@ -79,6 +79,42 @@ foreground, which matters because `SetForegroundWindow` is unreliable under Wind
 foreground lock. Screen-coordinate capture grabs whatever is on top instead — once it
 produced a screenshot of Explorer.
 
+**Keep `System.Drawing` out of the `Add-Type` source.** On .NET 10, `Bitmap`, `Graphics`,
+`Size` and `ImageFormat` are spread across `System.Drawing.Common`,
+`System.Drawing.Primitives`, `System.Private.Windows.GdiPlus` and
+`System.Private.Windows.Core`; `Add-Type -ReferencedAssemblies` has to name all four or the
+compile fails with a cascade of CS0012/CS1069. Compile only the P/Invoke declarations —
+which touch nothing but `IntPtr` and `int` — and do the bitmap work in PowerShell, where the
+runtime resolves the assemblies itself:
+
+```powershell
+$bmp = New-Object System.Drawing.Bitmap($w, $h)
+$g   = [System.Drawing.Graphics]::FromImage($bmp)
+$hdc = $g.GetHdc()
+[void][W]::PrintWindow($hwnd, $hdc, 2)
+$g.ReleaseHdc($hdc)
+$bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
+```
+
+### Loading files without dragging
+
+`main.cpp` passes `app.arguments().mid(1)` to `AppController::openPaths`, so a folder can be
+handed over on the command line. That is there for Explorer's "Open with", but it also means
+automation never has to synthesize a drag: launch with the path and the grid is populated by
+the time the window is up.
+
+### Quoting arguments to ExifTool from PowerShell
+
+`-GPSLatitude=-29.6883` is split at the second `-` and arrives as two arguments; ExifTool
+then reports `File not found - .6883` and writes nothing. Quote the whole argument:
+
+```powershell
+& $et "-GPSLatitude=-29.6883" "-GPSLatitudeRef=S" -overwrite_original $file
+```
+
+The same slip once truncated a timestamp and produced the run that revealed exit status 0 is
+not success — see the invariant in [CLAUDE.md](../../CLAUDE.md).
+
 ### Seeing errors at all
 
 ```powershell
