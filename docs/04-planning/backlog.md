@@ -28,10 +28,12 @@ for "dark" and did nothing for "light", so choosing light on a dark Windows chan
 And **the title bar followed the system, not the app** — fixed through DWM, which also needs
 a frame-change nudge to take effect on a window that is already showing.
 
-**Mica was tried and dropped.** It needs a transparent window, and Qt Quick paints no
-background of its own, so the app came out with no background at all. Reinstating it means
-giving the app layered surfaces to draw on — a layout change, not a styling one, and worth
-its own slice if it is ever wanted.
+**Mica is not reachable from Qt Quick**, and the reason is structural rather than a setting
+that was missed. Qt implements Quick translucency as a *layered* window and only for
+frameless ones; DWM draws no system backdrop on a layered window, and a frameless one has no
+DWM frame to draw into. Measured both halves. The route, if it is ever wanted, is vendoring
+QWindowKit — which implements the `WM_NCCALCSIZE` and DirectComposition parts Qt does not.
+Full write-up in [../02-architecture/ui-styling.md](../02-architecture/ui-styling.md).
 
 ## Carried out of phase 7
 

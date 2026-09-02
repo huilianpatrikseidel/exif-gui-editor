@@ -108,7 +108,7 @@ invisible, twice. Two uses had crept back in by phase 7 despite this note, which
 `divider` and `cardStroke` now exist as tokens: a rule is easier to keep when there is
 something correct to reach for instead.
 
-## The title bar, and the Mica that was not
+## The title bar
 
 Qt paints the title bar from the **system** scheme, not from the one the app chose. An app
 set to dark on a light Windows therefore had a light title bar above a dark window.
@@ -126,11 +126,55 @@ SetWindowPos(handle, nullptr, 0, 0, 0, 0,
 Measured with the app dark and Windows light: without the nudge the title bar stayed at
 `#FCFCFB`, with it `#202020`.
 
-**Mica was tried and removed.** `DWMWA_SYSTEMBACKDROP_TYPE` needs a transparent window for
-the backdrop to show, and Qt Quick paints no background of its own — so the result was a
-window with no background at all and light text on white. Mica assumes an app that draws its
-content on explicit layered surfaces; this one is flat panels. Reinstating it is a layout
-change, not a styling one.
+## Mica cannot be done with Qt Quick as it stands
+
+Attempted properly the second time, and the blocker turned out to be structural rather than
+a missing setting. Everything reported success:
+
+```
+MICA backdrop hr=0x00000000        # DWMWA_SYSTEMBACKDROP_TYPE = DWMSBT_MAINWINDOW
+MICA window colour rgba(0,0,0,0)   # transparent clear
+MICA format alpha=8                # alpha channel requested
+```
+
+…and no backdrop appeared. The window styles say why:
+
+| | |
+|---|---|
+| `WS_EX_LAYERED` | **set** |
+| `WS_CAPTION`, `WS_THICKFRAME` | **absent** |
+
+Two facts collide:
+
+1. **Qt Quick's only translucency path on Windows is a layered window**, and it enables it
+   only for `Qt::FramelessWindowHint`. Measured with a bare `Window { color: "transparent" }`
+   and nothing else in it: framed it stays opaque at `#0C0C0C`; add the frameless hint and the
+   desktop shows through.
+2. **DWM does not draw a system backdrop on a layered window**, and a window with no caption
+   or thick frame has no DWM-managed frame for one to be drawn into.
+
+So the shape Mica needs and the shape Qt gives are mutually exclusive. It is not reachable by
+configuration.
+
+What real apps do — WinUI 3, and QWindowKit on the Qt side — is keep `WS_CAPTION | WS_THICKFRAME`,
+delete the *visual* non-client area by handling `WM_NCCALCSIZE`, and present the client through
+**DirectComposition** so it can be transparent without being layered. Qt Quick creates its swap
+chain with `CreateSwapChainForHwnd`, where DXGI ignores per-pixel alpha outright; without
+DirectComposition the transparent clear produced a frame that was part black and part stale
+white.
+
+Also tried and ruled out along the way: all three RHI backends (`d3d11`, `opengl`, `software`
+— OpenGL renders correctly but ignores the transparent clear entirely, the other two produce
+garbage), `QSurfaceFormat::setAlphaBufferSize(8)`, `DwmExtendFrameIntoClientArea` with a
+sheet-of-glass margin, and `ApplicationWindow.background: null`.
+
+A frameless window *was* built for this, with a hand-drawn title bar, caption buttons and
+resize edges delegating to `startSystemMove` / `startSystemResize` so snapping survived. It
+worked, and it was reverted: without the backdrop it is a pile of window management to
+maintain in exchange for nothing.
+
+**If Mica is wanted, the route is vendoring QWindowKit**, which implements the `WM_NCCALCSIZE`
+and DirectComposition parts. That is a dependency decision, not a styling change.
 
 **`PrintWindow` cannot verify any of this.** It does not render the DWM-drawn non-client
 area, so a screenshot shows dark where the title bar simply was not drawn — which is exactly
