@@ -17,6 +17,47 @@ runnable, not a layer.
 | 8 | open | JPEG watermark (`WatermarkRenderer`) — the only feature ExifTool cannot provide |
 | 9 | open | Inno Setup installer, **code signing** (see technical-debt: heuristics flag the unsigned binary), app icon, pt-BR/en translations, final docs |
 
+## Cross-platform: structured for it, never proven
+
+`.github/workflows/build.yml` builds and tests on `ubuntu-latest`, `windows-latest` and
+`macos-latest`. **It has never run.** The repository has no remote — seven commits, all
+local — so every claim about this app on Linux or macOS is a claim about the source, not
+about a build that happened.
+
+What the source does provide:
+
+| | |
+|---|---|
+| `ThumbnailProvider` | Windows Shell path under `Q_OS_WIN`, with `QImageReader` as the portable fallback. Off Windows: thumbnails for JPEG/PNG and friends, none for raw or video. |
+| `ExifToolLocator` | Both branches present. |
+| `main.cpp` DWM calls, the generated `.rc`, `windeployqt`, `dwmapi` | All under `if(WIN32)` / `#ifdef Q_OS_WIN`. |
+
+So it *should* build. Nobody has watched it. Push to a remote, or build in WSL, before
+anything is said about it out loud — and before stacking any platform-specific dependency
+on top.
+
+## Glass, on both platforms, and why neither is a styling decision
+
+QWindowKit has attributes for both: `mica`, `mica-alt`, `acrylic-material`, `dwm-blur` on
+Windows, and `glass-effect`, `glass-corner-radius`, `glass-tint-color` on macOS — the last
+three read as `NSGlassEffectView`, which is Liquid Glass, with `blur-effect`
+(`NSVisualEffectView`) as the older fallback. So the answer to "could we have Mica *and*
+Liquid Glass" is: apparently yes, through one dependency.
+
+**It still would not look right, and that is the part worth remembering.** Both are window
+*backdrops*. Every control inside is drawn by Qt Quick in the FluentWinUI3 style — 
+Microsoft's design language, chosen deliberately because it looks identical on every
+platform (see [../02-architecture/ui-styling.md](../02-architecture/ui-styling.md)). Liquid
+Glass around Fluent controls is a macOS frame with a Windows app inside it. Getting a
+genuinely native Mac look is a second controls style, not a backdrop.
+
+Qt's own position: forward-compatible on macOS 26, still "looking into how to best enable the
+liquid glass effect in our styles", with `UIDesignRequiresCompatibility` as the opt-out. That
+work is on the *native* styles, so it does not reach this app either way.
+
+Also unresolved: `NSGlassEffectView` is reported to be private API, which is an App Store
+question if the app ever goes there.
+
 ## The Fluent pass (between phases 7 and 8)
 
 The controls were already Fluent; everything painted by hand was not. `UiTheme` now carries
