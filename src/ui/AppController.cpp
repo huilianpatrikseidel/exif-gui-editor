@@ -4,6 +4,8 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QLocale>
+#include <QGuiApplication>
+#include <QStyleHints>
 
 #include "core/AppSettings.h"
 #include "ui/FileFilterProxy.h"
@@ -649,3 +651,51 @@ void AppController::pushWatermark() {
     emit outputChanged();
     emit stateChanged();
 }
+
+// --- Settings ----------------------------------------------------------------
+
+QString AppController::theme() const {
+    return AppSettings::instance().theme();
+}
+
+void AppController::setTheme(const QString& theme) {
+    if (AppSettings::instance().theme() == theme) return;
+    AppSettings::instance().setTheme(theme);
+    if (QStyleHints* hints = QGuiApplication::styleHints()) {
+        if (theme == "dark") hints->setColorScheme(Qt::ColorScheme::Dark);
+        else if (theme == "light") hints->setColorScheme(Qt::ColorScheme::Light);
+        else hints->setColorScheme(Qt::ColorScheme::Unknown);
+    }
+    emit themeChanged();
+}
+
+QString AppController::language() const {
+    return AppSettings::instance().language();
+}
+
+void AppController::setLanguage(const QString& lang) {
+    if (AppSettings::instance().language() == lang) return;
+    AppSettings::instance().setLanguage(lang);
+    emit languageChanged();
+}
+
+bool AppController::quickTimeUtc() const {
+    return AppSettings::instance().quickTimeUtc();
+}
+
+void AppController::setQuickTimeUtc(bool enabled) {
+    if (AppSettings::instance().quickTimeUtc() == enabled) return;
+    AppSettings::instance().setQuickTimeUtc(enabled);
+    emit settingsChanged();
+}
+
+QString AppController::exifToolPath() const {
+    return AppSettings::instance().exifToolPath();
+}
+
+void AppController::setExifToolPath(const QString& path) {
+    if (AppSettings::instance().exifToolPath() == path) return;
+    AppSettings::instance().setExifToolPath(path);
+    emit settingsChanged();
+}
+

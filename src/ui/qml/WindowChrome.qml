@@ -14,6 +14,7 @@ Item {
     // The attached property rather than plumbing: a Loader cannot assign a
     // required property, and this is already the window the item sits in.
     readonly property Window hostWindow: Window.window
+    signal openSettingsRequested()
 
     implicitHeight: titleBar.implicitHeight
 
@@ -26,6 +27,7 @@ Item {
         anchors.fill: parent
         window: root.hostWindow
         agent: agent
+        onOpenSettingsRequested: root.openSettingsRequested()
     }
 
     Component.onCompleted: {

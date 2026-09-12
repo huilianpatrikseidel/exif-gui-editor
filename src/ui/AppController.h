@@ -150,6 +150,12 @@ class APPLIB_EXPORT AppController : public QObject {
     Q_PROPERTY(bool showPlaceNames READ showPlaceNames WRITE setShowPlaceNames
                    NOTIFY outputChanged)
 
+    // --- Settings ------------------------------------------------------------
+    Q_PROPERTY(QString theme READ theme WRITE setTheme NOTIFY themeChanged)
+    Q_PROPERTY(QString language READ language WRITE setLanguage NOTIFY languageChanged)
+    Q_PROPERTY(bool quickTimeUtc READ quickTimeUtc WRITE setQuickTimeUtc NOTIFY settingsChanged)
+    Q_PROPERTY(QString exifToolPath READ exifToolPath WRITE setExifToolPath NOTIFY settingsChanged)
+
     // --- Watermark -----------------------------------------------------------
     Q_PROPERTY(bool watermarkEnabled READ watermarkEnabled WRITE setWatermarkEnabled NOTIFY outputChanged)
     Q_PROPERTY(QString watermarkText READ watermarkText WRITE setWatermarkText NOTIFY outputChanged)
@@ -299,12 +305,25 @@ public:
     Q_INVOKABLE void startExport();
     Q_INVOKABLE void cancelExport();
 
+    // --- Settings ------------------------------------------------------------
+    QString theme() const;
+    void setTheme(const QString& theme);
+    QString language() const;
+    void setLanguage(const QString& lang);
+    bool quickTimeUtc() const;
+    void setQuickTimeUtc(bool enabled);
+    QString exifToolPath() const;
+    void setExifToolPath(const QString& path);
+
 signals:
     void stateChanged();
     void outputChanged();
     void exportChanged();
     void exportFinished(const QString& summary, bool hadFailures);
     void problem(const QString& title, const QString& message);
+    void themeChanged();
+    void languageChanged();
+    void settingsChanged();
 
 private:
     void onExportComplete(int succeeded, int failed, bool cancelled);

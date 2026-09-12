@@ -46,6 +46,11 @@ ApplicationWindow {
         active: hasWindowKit
         source: "WindowChrome.qml"
         z: 2
+        onLoaded: {
+            if (item && item.openSettingsRequested) {
+                item.openSettingsRequested.connect(settingsDialog.open)
+            }
+        }
     }
 
     // Content sits on a Layer rather than straight on the backdrop. That is the
@@ -77,9 +82,20 @@ ApplicationWindow {
                 SplitView.minimumWidth: 400
                 orientation: Qt.Vertical
 
-                FileGrid {
+                ColumnLayout {
                     SplitView.fillHeight: true
                     SplitView.minimumHeight: 200
+                    spacing: theme.spacingXs
+
+                    FilterBar {
+                        Layout.fillWidth: true
+                        Layout.margins: theme.spacingXs
+                    }
+
+                    FileGrid {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                    }
                 }
 
                 // Loaded on demand: the QtLocation import pulls in the whole
@@ -107,6 +123,10 @@ ApplicationWindow {
         }
     }
 
+    SettingsDialog {
+        id: settingsDialog
+    }
+
     footer: ToolBar {
         RowLayout {
             anchors.fill: parent
@@ -126,6 +146,13 @@ ApplicationWindow {
                 opacity: theme.textSecondaryOpacity
                 font.pixelSize: theme.captionSize
                 HoverHandler { id: exifToolHover }
+            }
+            ToolButton {
+                text: "⚙"
+                ToolTip.visible: hovered
+                ToolTip.text: qsTr("Settings")
+                font.pixelSize: theme.captionSize
+                onClicked: settingsDialog.open()
             }
         }
     }

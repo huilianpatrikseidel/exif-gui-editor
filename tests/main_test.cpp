@@ -281,6 +281,16 @@ private slots:
         QCOMPARE(thumb.image.size(), QSize(100, 50));
     }
 
+    void thumbnailVideoExtractsFrame() {
+        const QString videoPath = "D:/OneDrive/videos/20181020_072141.mp4";
+        if (!QFileInfo::exists(videoPath)) return;
+
+        const ThumbnailProvider::Result thumb =
+            ThumbnailProvider::thumbnailFor(videoPath, QSize(160, 112));
+        QVERIFY(!thumb.isNull());
+        QVERIFY(thumb.source != ThumbnailProvider::Source::ShellIcon);
+    }
+
     // --- ExifToolCommand ------------------------------------------------------
 
     void commandAlwaysCarriesLargeFileSupport() {

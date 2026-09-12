@@ -59,11 +59,6 @@ Item {
                 PrivacySection { Layout.fillWidth: true }
             }
             CollapsibleSection {
-                title: qsTr("Filters")
-                subtitle: qsTr("Narrow the batch by camera or by date.")
-                FiltersSection { Layout.fillWidth: true }
-            }
-            CollapsibleSection {
                 title: qsTr("Watermark")
                 subtitle: qsTr("Stamp a caption onto JPEGs.")
                 WatermarkSection { Layout.fillWidth: true }

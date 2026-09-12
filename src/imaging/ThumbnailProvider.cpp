@@ -9,6 +9,9 @@
 // shobjidl.h must follow windows.h.
 #include <objbase.h>
 #include <shobjidl.h>
+#include <mfapi.h>
+#include <mfidl.h>
+#include <mfreadwrite.h>
 #endif
 
 namespace {
@@ -52,6 +55,110 @@ private:
     bool m_ownsInitialisation = false;
     bool m_usable = false;
 };
+
+// RAII for per-thread Media Foundation startup and teardown.
+class MfScope {
+public:
+    MfScope() {
+        m_ok = SUCCEEDED(MFStartup(MF_VERSION));
+    }
+    ~MfScope() {
+        if (m_ok) MFShutdown();
+    }
+    MfScope(const MfScope&) = delete;
+    MfScope& operator=(const MfScope&) = delete;
+
+    bool ok() const { return m_ok; }
+
+private:
+    bool m_ok = false;
+};
+
+// Extracts a video frame using Windows Media Foundation (IMFSourceReader).
+// Built into Windows; handles MP4, MOV, M4V without requiring external codecs.
+QImage wmfVideoThumbnail(const QString& filePath, const QSize& targetSize) {
+    ComScope com;
+    if (!com.usable()) return {};
+
+    MfScope mf;
+    if (!mf.ok()) return {};
+
+    const QString native = QDir::toNativeSeparators(filePath);
+
+    IMFAttributes* attrs = nullptr;
+    HRESULT hr = MFCreateAttributes(&attrs, 1);
+    if (FAILED(hr) || !attrs) return {};
+    attrs->SetUINT32(MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING, TRUE);
+
+    IMFSourceReader* reader = nullptr;
+    hr = MFCreateSourceReaderFromURL(
+        reinterpret_cast<const wchar_t*>(native.utf16()), attrs, &reader);
+    attrs->Release();
+
+    if (FAILED(hr) || !reader) return {};
+
+    // Configure output media type to RGB32
+    IMFMediaType* mediaType = nullptr;
+    hr = MFCreateMediaType(&mediaType);
+    if (FAILED(hr) || !mediaType) {
+        reader->Release();
+        return {};
+    }
+
+    mediaType->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Video);
+    mediaType->SetGUID(MF_MT_SUBTYPE, MFVideoFormat_RGB32);
+
+    hr = reader->SetCurrentMediaType(MF_SOURCE_READER_FIRST_VIDEO_STREAM, nullptr, mediaType);
+    mediaType->Release();
+
+    if (FAILED(hr)) {
+        reader->Release();
+        return {};
+    }
+
+    UINT32 width = 0, height = 0;
+    IMFMediaType* currentType = nullptr;
+    hr = reader->GetCurrentMediaType(MF_SOURCE_READER_FIRST_VIDEO_STREAM, &currentType);
+    if (SUCCEEDED(hr) && currentType) {
+        MFGetAttributeSize(currentType, MF_MT_FRAME_SIZE, &width, &height);
+        currentType->Release();
+    }
+
+    if (width == 0 || height == 0) {
+        reader->Release();
+        return {};
+    }
+
+    DWORD streamIndex = 0, flags = 0;
+    LONGLONG timestamp = 0;
+    IMFSample* sample = nullptr;
+    hr = reader->ReadSample(MF_SOURCE_READER_FIRST_VIDEO_STREAM, 0, &streamIndex, &flags, &timestamp, &sample);
+
+    QImage resultImage;
+    if (SUCCEEDED(hr) && sample) {
+        IMFMediaBuffer* buffer = nullptr;
+        hr = sample->ConvertToContiguousBuffer(&buffer);
+        if (SUCCEEDED(hr) && buffer) {
+            BYTE* data = nullptr;
+            DWORD maxLen = 0, curLen = 0;
+            hr = buffer->Lock(&data, &maxLen, &curLen);
+            if (SUCCEEDED(hr) && data && curLen >= width * height * 4) {
+                QImage img(data, width, height, width * 4, QImage::Format_ARGB32);
+                resultImage = img.copy(); // Deep copy before buffer is unlocked
+                buffer->Unlock();
+            }
+            buffer->Release();
+        }
+        sample->Release();
+    }
+
+    reader->Release();
+
+    if (!resultImage.isNull() && !targetSize.isEmpty()) {
+        resultImage = resultImage.scaled(targetSize, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    }
+    return resultImage;
+}
 
 QImage shellThumbnail(const QString& filePath, const QSize& size, bool thumbnailOnly,
                       bool* gotIcon) {
@@ -119,15 +226,20 @@ ThumbnailProvider::Result ThumbnailProvider::thumbnailFor(const QString& filePat
     }
 
 #ifdef Q_OS_WIN
-    // Ask for a real picture of the content first. Only if there is none do we
-    // accept a generic per-type icon, and the caller is told which it got so the
-    // grid can render them differently.
+    // Ask for a real picture of the content first.
     QImage shell = shellThumbnail(filePath, size, /*thumbnailOnly=*/true, nullptr);
     Source shellSource = Source::Shell;
     if (shell.isNull()) {
-        bool icon = false;
-        shell = shellThumbnail(filePath, size, /*thumbnailOnly=*/false, &icon);
-        if (icon) shellSource = Source::ShellIcon;
+        // If the shell thumbnail cache did not have it, try Windows Media Foundation
+        // for video containers before falling back to generic icons.
+        shell = wmfVideoThumbnail(filePath, size);
+        if (!shell.isNull()) {
+            shellSource = Source::Decoded;
+        } else {
+            bool icon = false;
+            shell = shellThumbnail(filePath, size, /*thumbnailOnly=*/false, &icon);
+            if (icon) shellSource = Source::ShellIcon;
+        }
     }
 
     if (!shell.isNull()) {

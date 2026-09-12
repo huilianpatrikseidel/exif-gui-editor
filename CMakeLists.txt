@@ -200,8 +200,8 @@ add_library(ImagingLib SHARED
 target_compile_definitions(ImagingLib PRIVATE IMAGINGLIB_BUILD)
 target_link_libraries(ImagingLib PUBLIC Qt6::Core Qt6::Gui)
 if(WIN32)
-    # IShellItemImageFactory lives in the shell, and it needs COM initialised.
-    target_link_libraries(ImagingLib PRIVATE shell32 ole32)
+    # IShellItemImageFactory and Windows Media Foundation frame extractor.
+    target_link_libraries(ImagingLib PRIVATE shell32 ole32 mfplat mfreadwrite mfuuid)
 endif()
 
 # The controller layer, in a library rather than the executable so the test

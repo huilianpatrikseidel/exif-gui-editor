@@ -25,6 +25,8 @@ Item {
     required property Window window
     required property var agent
 
+    signal openSettingsRequested()
+
     implicitHeight: 40
 
     // Deliberately no background: this strip is where the backdrop shows, as it
@@ -55,6 +57,12 @@ Item {
 
         Item { Layout.fillWidth: true; Layout.fillHeight: true }
 
+        CaptionButton {
+            id: settingsButton
+            glyph: ""
+            accessibleName: qsTr("Settings")
+            onTriggered: root.openSettingsRequested()
+        }
         CaptionButton {
             id: minimiseButton
             glyph: ""

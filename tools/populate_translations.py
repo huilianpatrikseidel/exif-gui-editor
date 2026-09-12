@@ -412,9 +412,37 @@ translations_pt_BR = {
     "Minimise": "Minimizar",
     "Maximise": "Maximizar",
     "could not open the track file": "não foi possível abrir o arquivo de trilha",
-    "only GPX can be previewed; the write still works": "apenas arquivos GPX podem ser pré-visualizados no mapa; a gravação continuará funcionando",
     "the track file is not valid XML": "o arquivo de trilha não é um XML válido",
-    "the track file has no timestamped points": "o arquivo de trilha não contém pontos com carimbo de tempo"
+    "the track file has no timestamped points": "o arquivo de trilha não contém pontos com carimbo de tempo",
+
+    # FilterBar & Settings
+    "All": "Todos",
+    "Photos": "Fotos",
+    "Videos": "Vídeos",
+    "Search by name…": "Buscar por nome…",
+    "From:": "De:",
+    "To:": "Até:",
+    "Settings": "Configurações",
+    "Appearance & Language": "Aparência & Idioma",
+    "Language": "Idioma",
+    "System Default": "Padrão do Sistema",
+    "Theme": "Tema",
+    "Dark": "Escuro",
+    "Light": "Claro",
+    "Language changes will take full effect upon restarting the application.":
+        "Alterações de idioma terão efeito completo após reiniciar o aplicativo.",
+    "Behavior & Metadata": "Comportamento & Metadados",
+    "Treat QuickTime and MP4 timestamps as UTC (-api QuickTimeUTC=1)":
+        "Tratar datas de QuickTime e MP4 como UTC (-api QuickTimeUTC=1)",
+    "Show offline city and place names in the grid":
+        "Exibir nomes offline de cidades e locais na grade",
+    "ExifTool Engine": "Motor ExifTool",
+    "Bundled ExifTool (Default)": "ExifTool Integrado (Padrão)",
+    "Status: %1": "Status: %1",
+    "About EXIF GUI Editor": "Sobre o EXIF GUI Editor",
+    "Version 1.0 • Built with Qt 6 & FluentWinUI3":
+        "Versão 1.0 • Desenvolvido com Qt 6 & FluentWinUI3",
+    "Choose ExifTool Executable": "Escolher Executável do ExifTool"
 }
 
 def translate_file(ts_path):
