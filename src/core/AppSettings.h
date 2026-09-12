@@ -42,6 +42,10 @@ public:
     QString language() const;
     void setLanguage(const QString& lang);
 
+    // Backdrop effect: "acrylic", "mica", "mica-alt", or "none".
+    QString backdrop() const;
+    void setBackdrop(const QString& backdrop);
+
 private:
     AppSettings() = default;
     AppSettings(const AppSettings&) = delete;

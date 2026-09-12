@@ -153,6 +153,7 @@ class APPLIB_EXPORT AppController : public QObject {
     // --- Settings ------------------------------------------------------------
     Q_PROPERTY(QString theme READ theme WRITE setTheme NOTIFY themeChanged)
     Q_PROPERTY(QString language READ language WRITE setLanguage NOTIFY languageChanged)
+    Q_PROPERTY(QString backdrop READ backdrop WRITE setBackdrop NOTIFY backdropChanged)
     Q_PROPERTY(bool quickTimeUtc READ quickTimeUtc WRITE setQuickTimeUtc NOTIFY settingsChanged)
     Q_PROPERTY(QString exifToolPath READ exifToolPath WRITE setExifToolPath NOTIFY settingsChanged)
 
@@ -310,6 +311,8 @@ public:
     void setTheme(const QString& theme);
     QString language() const;
     void setLanguage(const QString& lang);
+    QString backdrop() const;
+    void setBackdrop(const QString& backdrop);
     bool quickTimeUtc() const;
     void setQuickTimeUtc(bool enabled);
     QString exifToolPath() const;
@@ -323,6 +326,7 @@ signals:
     void problem(const QString& title, const QString& message);
     void themeChanged();
     void languageChanged();
+    void backdropChanged();
     void settingsChanged();
 
 private:

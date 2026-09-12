@@ -61,7 +61,7 @@ ApplicationWindow {
     Rectangle {
         anchors { top: chrome.bottom; left: parent.left; right: parent.right
                   bottom: parent.bottom }
-        visible: hasWindowKit
+        visible: hasWindowKit && app.backdrop !== "none"
         color: theme.layerFill
         topLeftRadius: theme.surfaceRadius
         topRightRadius: theme.surfaceRadius
@@ -148,13 +148,6 @@ ApplicationWindow {
                 opacity: theme.textSecondaryOpacity
                 font.pixelSize: theme.captionSize
                 HoverHandler { id: exifToolHover }
-            }
-            ToolButton {
-                text: "⚙"
-                ToolTip.visible: hovered
-                ToolTip.text: qsTr("Settings")
-                font.pixelSize: theme.captionSize
-                onClicked: settingsDialog.open()
             }
         }
     }

@@ -793,37 +793,32 @@ JPEG, HEIC, raw, MP4 and MOV are read and written.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/Main.qml" line="153"/>
-        <source>Settings</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/ui/qml/Main.qml" line="164"/>
+        <location filename="../src/ui/qml/Main.qml" line="159"/>
         <source>Write changes</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/Main.qml" line="172"/>
+        <location filename="../src/ui/qml/Main.qml" line="167"/>
         <source>Writing</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/Main.qml" line="189"/>
+        <location filename="../src/ui/qml/Main.qml" line="184"/>
         <source>Writing %1 of %2 — %3</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/Main.qml" line="192"/>
+        <location filename="../src/ui/qml/Main.qml" line="187"/>
         <source>Preparing…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/Main.qml" line="210"/>
+        <location filename="../src/ui/qml/Main.qml" line="205"/>
         <source>This file: %1%</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/Main.qml" line="226"/>
+        <location filename="../src/ui/qml/Main.qml" line="221"/>
         <source>Export finished</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1334,88 +1329,113 @@ JPEG, HEIC, raw, MP4 and MOV are read and written.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="40"/>
-        <source>Appearance &amp; Language</source>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="57"/>
+        <source>Appearance &amp; Personalization</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="53"/>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="70"/>
         <source>Language</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="60"/>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="82"/>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="77"/>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="99"/>
         <source>System Default</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="75"/>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="92"/>
         <source>Theme</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="82"/>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="99"/>
         <source>Dark</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="82"/>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="99"/>
         <source>Light</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="98"/>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="114"/>
+        <source>Backdrop effect</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="121"/>
+        <source>Acrylic (Frosted Glass Blur)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="121"/>
+        <source>Mica (Wallpaper Tint)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="121"/>
+        <source>Mica Alt (Tabbed)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="121"/>
+        <source>None (Solid)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="139"/>
         <source>Language changes will take full effect upon restarting the application.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="113"/>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="154"/>
         <source>Behavior &amp; Metadata</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="120"/>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="161"/>
         <source>Treat QuickTime and MP4 timestamps as UTC (-api QuickTimeUTC=1)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="127"/>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="168"/>
         <source>Show offline city and place names in the grid</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="141"/>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="182"/>
         <source>ExifTool Engine</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="155"/>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="196"/>
         <source>Bundled ExifTool (Default)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="160"/>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="201"/>
         <source>Browse…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="167"/>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="208"/>
         <source>Status: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="180"/>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="221"/>
         <source>About EXIF GUI Editor</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="186"/>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="227"/>
         <source>Version 1.0 • Built with Qt 6 &amp; FluentWinUI3</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="195"/>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="237"/>
         <source>Choose ExifTool Executable</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1441,27 +1461,27 @@ JPEG, HEIC, raw, MP4 and MOV are read and written.</source>
 <context>
     <name>TitleBar</name>
     <message>
-        <location filename="../src/ui/qml/TitleBar.qml" line="63"/>
+        <location filename="../src/ui/qml/TitleBar.qml" line="65"/>
         <source>Settings</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/TitleBar.qml" line="69"/>
+        <location filename="../src/ui/qml/TitleBar.qml" line="71"/>
         <source>Minimise</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/TitleBar.qml" line="76"/>
+        <location filename="../src/ui/qml/TitleBar.qml" line="78"/>
         <source>Restore</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/TitleBar.qml" line="76"/>
+        <location filename="../src/ui/qml/TitleBar.qml" line="78"/>
         <source>Maximise</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/TitleBar.qml" line="82"/>
+        <location filename="../src/ui/qml/TitleBar.qml" line="84"/>
         <source>Close</source>
         <translation type="unfinished"></translation>
     </message>

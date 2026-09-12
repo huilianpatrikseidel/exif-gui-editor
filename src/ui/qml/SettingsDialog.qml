@@ -9,14 +9,22 @@ Dialog {
 
     title: qsTr("Settings")
     modal: true
-    anchors.centerIn: parent
-    width: Math.min(540, parent.width - 40)
+    dim: true
+
+    x: Math.round((parent.width - width) / 2)
+    y: Math.round((parent.height - height) / 2)
+    width: Math.min(540, parent.width - 32)
+
     standardButtons: Dialog.Close
 
+    Overlay.modal: Rectangle {
+        color: Qt.rgba(0, 0, 0, theme.dark ? 0.60 : 0.35)
+    }
+
     background: Rectangle {
-        color: theme.cardFill
+        color: theme.dark ? "#262626" : "#FFFFFF"
         radius: theme.surfaceRadius
-        border.color: Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.12)
+        border.color: Qt.rgba(palette.text.r, palette.text.g, palette.text.b, theme.dark ? 0.18 : 0.12)
         border.width: 1
     }
 
@@ -31,68 +39,101 @@ Dialog {
         }
     }
 
-    ColumnLayout {
-        anchors.fill: parent
-        spacing: theme.spacingM
+    contentItem: ScrollView {
+        id: scroll
+        implicitWidth: 480
+        implicitHeight: Math.min(contentCol.implicitHeight + theme.spacingM,
+                                 root.parent ? root.parent.height - 160 : 540)
+        clip: true
+        ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
 
-        // --- Section: General / Appearance ---
-        Label {
-            text: qsTr("Appearance & Language")
-            font.pixelSize: theme.bodySize
-            font.bold: true
-            opacity: theme.textSecondaryOpacity
-        }
+        ColumnLayout {
+            id: contentCol
+            width: scroll.availableWidth
+            spacing: theme.spacingM
 
-        GridLayout {
-            columns: 2
-            columnSpacing: theme.spacingM
-            rowSpacing: theme.spacingS
-            Layout.fillWidth: true
-
+            // --- Section: General / Appearance ---
             Label {
-                text: qsTr("Language")
+                text: qsTr("Appearance & Personalization")
                 font.pixelSize: theme.bodySize
-            }
-            ComboBox {
-                id: langCombo
-                Layout.fillWidth: true
-                font.pixelSize: theme.bodySize
-                model: [qsTr("System Default"), "Português (Brasil)", "English"]
-                currentIndex: {
-                    const l = app.language
-                    if (l === "pt_BR" || l === "pt") return 1
-                    if (l === "en") return 2
-                    return 0
-                }
-                onActivated: {
-                    if (currentIndex === 1) app.language = "pt_BR"
-                    else if (currentIndex === 2) app.language = "en"
-                    else app.language = "system"
-                }
+                font.bold: true
+                opacity: theme.textSecondaryOpacity
             }
 
-            Label {
-                text: qsTr("Theme")
-                font.pixelSize: theme.bodySize
-            }
-            ComboBox {
-                id: themeCombo
+            GridLayout {
+                columns: 2
+                columnSpacing: theme.spacingM
+                rowSpacing: theme.spacingS
                 Layout.fillWidth: true
-                font.pixelSize: theme.bodySize
-                model: [qsTr("System Default"), qsTr("Dark"), qsTr("Light")]
-                currentIndex: {
-                    const t = app.theme
-                    if (t === "dark") return 1
-                    if (t === "light") return 2
-                    return 0
+
+                Label {
+                    text: qsTr("Language")
+                    font.pixelSize: theme.bodySize
                 }
-                onActivated: {
-                    if (currentIndex === 1) app.theme = "dark"
-                    else if (currentIndex === 2) app.theme = "light"
-                    else app.theme = "system"
+                ComboBox {
+                    id: langCombo
+                    Layout.fillWidth: true
+                    font.pixelSize: theme.bodySize
+                    model: [qsTr("System Default"), "Português (Brasil)", "English"]
+                    currentIndex: {
+                        const l = app.language
+                        if (l === "pt_BR" || l === "pt") return 1
+                        if (l === "en") return 2
+                        return 0
+                    }
+                    onActivated: {
+                        if (currentIndex === 1) app.language = "pt_BR"
+                        else if (currentIndex === 2) app.language = "en"
+                        else app.language = "system"
+                    }
+                }
+
+                Label {
+                    text: qsTr("Theme")
+                    font.pixelSize: theme.bodySize
+                }
+                ComboBox {
+                    id: themeCombo
+                    Layout.fillWidth: true
+                    font.pixelSize: theme.bodySize
+                    model: [qsTr("System Default"), qsTr("Dark"), qsTr("Light")]
+                    currentIndex: {
+                        const t = app.theme
+                        if (t === "dark") return 1
+                        if (t === "light") return 2
+                        return 0
+                    }
+                    onActivated: {
+                        if (currentIndex === 1) app.theme = "dark"
+                        else if (currentIndex === 2) app.theme = "light"
+                        else app.theme = "system"
+                    }
+                }
+
+                Label {
+                    text: qsTr("Backdrop effect")
+                    font.pixelSize: theme.bodySize
+                }
+                ComboBox {
+                    id: backdropCombo
+                    Layout.fillWidth: true
+                    font.pixelSize: theme.bodySize
+                    model: [qsTr("Acrylic (Frosted Glass Blur)"), qsTr("Mica (Wallpaper Tint)"), qsTr("Mica Alt (Tabbed)"), qsTr("None (Solid)")]
+                    currentIndex: {
+                        const b = app.backdrop
+                        if (b === "mica") return 1
+                        if (b === "mica-alt") return 2
+                        if (b === "none") return 3
+                        return 0 // "acrylic" default
+                    }
+                    onActivated: {
+                        if (currentIndex === 1) app.backdrop = "mica"
+                        else if (currentIndex === 2) app.backdrop = "mica-alt"
+                        else if (currentIndex === 3) app.backdrop = "none"
+                        else app.backdrop = "acrylic"
+                    }
                 }
             }
-        }
 
         Label {
             text: qsTr("Language changes will take full effect upon restarting the application.")
@@ -189,6 +230,7 @@ Dialog {
             Layout.alignment: Qt.AlignHCenter
         }
     }
+}
 
     FileDialog {
         id: exifToolFileDialog

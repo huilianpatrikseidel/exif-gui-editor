@@ -10,6 +10,7 @@ constexpr const char* kShowPlaceNames   = "geo/showPlaceNames";
 constexpr const char* kLastSourceFolder = "paths/lastSource";
 constexpr const char* kTheme           = "ui/theme";
 constexpr const char* kLanguage        = "ui/language";
+constexpr const char* kBackdrop        = "ui/backdrop";
 
 QSettings& settings() {
     static QSettings s_settings(QSettings::IniFormat, QSettings::UserScope,
@@ -70,4 +71,12 @@ QString AppSettings::language() const {
 
 void AppSettings::setLanguage(const QString& lang) {
     settings().setValue(kLanguage, lang);
+}
+
+QString AppSettings::backdrop() const {
+    return settings().value(kBackdrop, "acrylic").toString();
+}
+
+void AppSettings::setBackdrop(const QString& backdrop) {
+    settings().setValue(kBackdrop, backdrop);
 }

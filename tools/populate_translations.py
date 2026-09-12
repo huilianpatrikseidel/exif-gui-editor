@@ -442,7 +442,13 @@ translations_pt_BR = {
     "About EXIF GUI Editor": "Sobre o EXIF GUI Editor",
     "Version 1.0 • Built with Qt 6 & FluentWinUI3":
         "Versão 1.0 • Desenvolvido com Qt 6 & FluentWinUI3",
-    "Choose ExifTool Executable": "Escolher Executável do ExifTool"
+    "Choose ExifTool Executable": "Escolher Executável do ExifTool",
+    "Appearance & Personalization": "Aparência & Personalização",
+    "Backdrop effect": "Efeito de fundo",
+    "Acrylic (Frosted Glass Blur)": "Acrílico (Desfoque Vidro Fosco)",
+    "Mica (Wallpaper Tint)": "Mica (Coloração do Papel de Parede)",
+    "Mica Alt (Tabbed)": "Mica Alt (Abas)",
+    "None (Solid)": "Nenhum (Sólido)"
 }
 
 def translate_file(ts_path):

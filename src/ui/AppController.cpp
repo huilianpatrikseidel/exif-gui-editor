@@ -679,6 +679,16 @@ void AppController::setLanguage(const QString& lang) {
     emit languageChanged();
 }
 
+QString AppController::backdrop() const {
+    return AppSettings::instance().backdrop();
+}
+
+void AppController::setBackdrop(const QString& backdrop) {
+    if (AppSettings::instance().backdrop() == backdrop) return;
+    AppSettings::instance().setBackdrop(backdrop);
+    emit backdropChanged();
+}
+
 bool AppController::quickTimeUtc() const {
     return AppSettings::instance().quickTimeUtc();
 }
