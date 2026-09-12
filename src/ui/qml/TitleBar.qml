@@ -37,6 +37,7 @@ Item {
     // and until setup() runs the agent has no context to register anything with.
     function registerWithAgent() {
         agent.setTitleBar(root)
+        agent.setHitTestVisible(settingsButton, true)
         agent.setSystemButton(WindowAgent.Minimize, minimiseButton)
         agent.setSystemButton(WindowAgent.Maximize, maximiseButton)
         agent.setSystemButton(WindowAgent.Close, closeButton)
@@ -60,6 +61,7 @@ Item {
         CaptionButton {
             id: settingsButton
             glyph: ""
+            fontSize: 12
             accessibleName: qsTr("Settings")
             onTriggered: root.openSettingsRequested()
         }

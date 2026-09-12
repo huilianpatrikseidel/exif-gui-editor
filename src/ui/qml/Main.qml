@@ -46,10 +46,12 @@ ApplicationWindow {
         active: hasWindowKit
         source: "WindowChrome.qml"
         z: 2
-        onLoaded: {
-            if (item && item.openSettingsRequested) {
-                item.openSettingsRequested.connect(settingsDialog.open)
-            }
+    }
+
+    Connections {
+        target: chrome.item
+        function onOpenSettingsRequested() {
+            settingsDialog.open()
         }
     }
 

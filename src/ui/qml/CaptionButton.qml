@@ -20,6 +20,7 @@ Item {
     property string accessibleName: ""
     property bool danger: false
     property bool forceHover: false
+    property int fontSize: 10
     readonly property bool showingHover: hover.hovered || root.forceHover
     signal triggered()
 
@@ -29,6 +30,10 @@ Item {
     Accessible.role: Accessible.Button
     Accessible.name: root.accessibleName
     Accessible.onPressAction: root.triggered()
+
+    ToolTip.visible: hover.hovered && root.accessibleName.length > 0
+    ToolTip.text: root.accessibleName
+    ToolTip.delay: 600
 
     Rectangle {
         anchors.fill: parent
@@ -44,7 +49,7 @@ Item {
         anchors.centerIn: parent
         text: root.glyph
         font.family: "Segoe Fluent Icons"
-        font.pixelSize: 10
+        font.pixelSize: root.fontSize
         color: (root.danger && root.showingHover) ? theme.textOnAccent : palette.text
         opacity: root.showingHover ? 1.0 : theme.textSecondaryOpacity
     }
