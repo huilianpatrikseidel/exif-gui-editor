@@ -66,7 +66,7 @@ Item {
             CollapsibleSection {
                 title: qsTr("Watermark")
                 subtitle: qsTr("Stamp a caption onto JPEGs.")
-                ready: false
+                WatermarkSection { Layout.fillWidth: true }
             }
 
             Item { Layout.preferredHeight: theme.spacingM }

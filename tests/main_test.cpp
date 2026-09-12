@@ -37,6 +37,7 @@
 #include "geo/SyntheticGpxWriter.h"
 #include "geo/TrackLog.h"
 #include "imaging/ThumbnailProvider.h"
+#include "imaging/WatermarkRenderer.h"
 
 namespace {
 
@@ -2425,6 +2426,108 @@ private slots:
         QVERIFY(!MetadataReader::pickCaptureTime(tags, MediaFile::Kind::Photo, &source)
                      .isValid());
         QVERIFY(source.isEmpty());
+    }
+
+    // --- Watermark (Phase 8) -------------------------------------------------
+
+    void watermarkSupportedFormatsAndFormatting() {
+        QVERIFY(WatermarkRenderer::isSupported("photo.jpg"));
+        QVERIFY(WatermarkRenderer::isSupported("IMAGE.JPEG"));
+        QVERIFY(!WatermarkRenderer::isSupported("clip.mp4"));
+        QVERIFY(!WatermarkRenderer::isSupported("graphic.png"));
+
+        const QDateTime dt(QDate(2026, 9, 12), QTime(16, 30, 0));
+        const QString formatted = WatermarkRenderer::formatText(
+            "{date} - {caption} (c) {copyright}", dt, "Vacation", "Huilian", "Samsung S23");
+        QCOMPARE(formatted, QString("2026-09-12 - Vacation (c) Huilian"));
+    }
+
+    void watermarkRendersOnImage() {
+        QImage img(400, 300, QImage::Format_RGB32);
+        img.fill(Qt::black);
+
+        WatermarkRenderer::Options options;
+        options.enabled = true;
+        options.position = WatermarkRenderer::BottomRight;
+        options.color = Qt::white;
+        options.dropShadow = true;
+
+        QVERIFY(WatermarkRenderer::render(img, options, "Test Watermark"));
+
+        // Black image should now have white/shadow pixels in bottom right
+        bool foundNonBlack = false;
+        for (int y = 200; y < 300; ++y) {
+            for (int x = 200; x < 400; ++x) {
+                if (img.pixelColor(x, y) != Qt::black) {
+                    foundNonBlack = true;
+                    break;
+                }
+            }
+            if (foundNonBlack) break;
+        }
+        QVERIFY2(foundNonBlack, "Watermark text should have drawn non-black pixels");
+    }
+
+    void watermarkAppliesToFileAndPreservesMetadata() {
+        const QString exe = exifToolForTests();
+        if (exe.isEmpty()) QSKIP("no exiftool available");
+
+        QTemporaryDir source;
+        QTemporaryDir destination;
+        QVERIFY(source.isValid() && destination.isValid());
+
+        const QString srcFile = QDir(source.path()).filePath("photo.jpg");
+        QVERIFY(writeBlankJpeg(srcFile));
+
+        // Seed original EXIF tags: Make and Artist
+        ExifToolSession session;
+        QVERIFY(session.start(exe));
+        ExifToolCommand seed;
+        seed.setTag("EXIF:Make", "CameraMaker")
+            .setTag("EXIF:Artist", "OriginalArtist")
+            .add("-overwrite_original")
+            .addFile(srcFile);
+        QVERIFY(session.run(seed).ok);
+        session.stop();
+
+        AppController controller;
+        controller.setDestinationFolder(destination.path());
+        controller.openPaths({source.path()});
+        QTRY_COMPARE_WITH_TIMEOUT(controller.fileModel()->rowCount(), 1, 30000);
+        QTRY_VERIFY_WITH_TIMEOUT(!controller.loading(), 60000);
+
+        // Enable watermark and set date
+        controller.setWatermarkEnabled(true);
+        controller.setWatermarkText("Stamped {date}");
+
+        auto* dates = qobject_cast<DateChangeController*>(controller.dateChangeObject());
+        QVERIFY(dates);
+        dates->setProperty("mode", int(DateChangeController::Absolute));
+        dates->setProperty("date", QDate(2026, 9, 12));
+        dates->setProperty("time", QTime(14, 0, 0));
+        QTRY_VERIFY(controller.canExport());
+
+        QSignalSpy finished(&controller, &AppController::exportFinished);
+        controller.startExport();
+        QTRY_VERIFY_WITH_TIMEOUT(finished.count() == 1, 120000);
+        QVERIFY2(!finished.first().at(1).toBool(),
+                 qPrintable("export failed: " + finished.first().at(0).toString()));
+
+        const QString destFile = QDir(destination.path()).filePath("photo.jpg");
+        QVERIFY(QFileInfo::exists(destFile));
+
+        // Read destination file back and verify tags:
+        // 1. Original Make preserved
+        // 2. New date applied
+        MetadataReader reader;
+        QVERIFY(reader.start(exe));
+        const QHash<QString, MediaMetadata> readMeta = reader.read({destFile});
+        reader.stop();
+
+        QVERIFY(!readMeta.isEmpty());
+        const MediaMetadata meta = readMeta.value(destFile);
+        QCOMPARE(meta.cameraMake, QString("CameraMaker"));
+        QCOMPARE(meta.captureTime, QDateTime(QDate(2026, 9, 12), QTime(14, 0, 0)));
     }
 };
 

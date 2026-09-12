@@ -20,6 +20,7 @@ DisableWelcomePage=no
 
 ; Icon settings
 UninstallDisplayIcon={app}\ExifGuiEditor.exe
+SetupIconFile=app-icon.ico
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"

@@ -3,6 +3,7 @@
 #include <QHash>
 #include <QSet>
 #include <QVariantList>
+#include <atomic>
 
 #include "core/BatchRunner.h"
 #include "core/DateChange.h"
@@ -15,6 +16,7 @@
 #include "core/MetadataReader.h"
 #include "core/RenameMask.h"
 #include "geo/GeoResolver.h"
+#include "imaging/WatermarkRenderer.h"
 #include "ui/AppLibExport.h"
 #include "core/TagRecipe.h"
 
@@ -74,6 +76,7 @@ public:
 
     void load(const QStringList& paths, bool recursive);
     void clear();
+    void cancelScan();
 
     void setDateChange(const DateChange& change);
     DateChange dateChange() const { return m_dateChange; }
@@ -87,6 +90,9 @@ public:
 
     void setPrivacyChange(const PrivacyChange& change);
     PrivacyChange privacyChange() const { return m_privacy; }
+
+    void setWatermarkOptions(const WatermarkRenderer::Options& options);
+    WatermarkRenderer::Options watermarkOptions() const { return m_watermark; }
 
     // Narrows what the grid shows and what buildBatch produces. Both consult
     // this one object, so a file hidden by a filter can never be written.
@@ -184,6 +190,7 @@ private:
 
     MetadataChange m_metadata;
     PrivacyChange m_privacy;
+    WatermarkRenderer::Options m_watermark;
     FileFilter m_filter;
 
     GeoChange m_geoChange;
@@ -203,4 +210,5 @@ private:
     QSet<QString> m_writtenThisSession;
 
     bool m_loading = false;
+    std::atomic_bool m_scanCancelled{false};
 };

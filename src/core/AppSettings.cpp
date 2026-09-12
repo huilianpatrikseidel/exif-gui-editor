@@ -9,10 +9,12 @@ constexpr const char* kQuickTimeUtc    = "dates/quickTimeUtc";
 constexpr const char* kShowPlaceNames   = "geo/showPlaceNames";
 constexpr const char* kLastSourceFolder = "paths/lastSource";
 constexpr const char* kTheme           = "ui/theme";
+constexpr const char* kLanguage        = "ui/language";
 
-QSettings settings() {
-    return QSettings(QSettings::IniFormat, QSettings::UserScope,
-                     "HuilianPatrik", "ExifGuiEditor");
+QSettings& settings() {
+    static QSettings s_settings(QSettings::IniFormat, QSettings::UserScope,
+                                "HuilianPatrik", "ExifGuiEditor");
+    return s_settings;
 }
 
 }  // namespace
@@ -60,4 +62,12 @@ QString AppSettings::theme() const {
 
 void AppSettings::setTheme(const QString& themeName) {
     settings().setValue(kTheme, themeName);
+}
+
+QString AppSettings::language() const {
+    return settings().value(kLanguage, "system").toString();
+}
+
+void AppSettings::setLanguage(const QString& lang) {
+    settings().setValue(kLanguage, lang);
 }

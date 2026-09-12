@@ -38,6 +38,10 @@ public:
     QString theme() const;
     void setTheme(const QString& themeName);
 
+    // Language code: "system", "pt_BR", or "en".
+    QString language() const;
+    void setLanguage(const QString& lang);
+
 private:
     AppSettings() = default;
     AppSettings(const AppSettings&) = delete;

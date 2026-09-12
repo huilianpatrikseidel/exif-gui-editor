@@ -9,10 +9,14 @@ namespace {
 // Matches the tile artwork area. Requested rather than taken from the caller so
 // every tile shares one cache entry regardless of transient layout sizes.
 const QSize kThumbnailSize(160, 112);
+// Max number of thumbnails kept in memory (~70 MB maximum).
+constexpr int kMaxCachedThumbnails = 1000;
 }  // namespace
 
 ThumbnailImageProvider::ThumbnailImageProvider()
-    : QQuickImageProvider(QQuickImageProvider::Image) {}
+    : QQuickImageProvider(QQuickImageProvider::Image) {
+    m_cache.setMaxCost(kMaxCachedThumbnails);
+}
 
 QImage ThumbnailImageProvider::requestImage(const QString& id, QSize* size,
                                             const QSize& requestedSize) {
@@ -25,8 +29,7 @@ QImage ThumbnailImageProvider::requestImage(const QString& id, QSize* size,
 
     {
         QMutexLocker locker(&m_mutex);
-        const auto cached = m_cache.constFind(path);
-        if (cached != m_cache.constEnd()) {
+        if (QImage* cached = m_cache.object(path)) {
             if (size) *size = cached->size();
             return *cached;
         }
@@ -40,7 +43,7 @@ QImage ThumbnailImageProvider::requestImage(const QString& id, QSize* size,
     QMutexLocker locker(&m_mutex);
     // A null result is cached too. Without that, every repaint would retry a
     // file the platform has already said it cannot render.
-    m_cache.insert(path, result.image);
+    m_cache.insert(path, new QImage(result.image));
     if (size) *size = result.image.size();
     return result.image;
 }

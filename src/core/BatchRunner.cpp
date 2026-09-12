@@ -54,9 +54,28 @@ void BatchRunner::run(const QList<Item>& items) {
         Outcome outcome;
         outcome.path = item.path;
 
+        if (item.preAction) {
+            QString preError;
+            if (!item.preAction(&preError)) {
+                outcome.ok = false;
+                outcome.message = preError.isEmpty() ? tr("Pre-processing action failed.") : preError;
+                ++failed;
+                emit fileFinished(outcome);
+                continue;
+            }
+        }
+
         if (item.command.isEmpty()) {
-            // Nothing to do for this file. Not a failure, and not worth an
-            // ExifTool round trip.
+            if (item.postAction) {
+                QString postError;
+                if (!item.postAction(&postError)) {
+                    outcome.ok = false;
+                    outcome.message = postError.isEmpty() ? tr("Post-processing action failed.") : postError;
+                    ++failed;
+                    emit fileFinished(outcome);
+                    continue;
+                }
+            }
             outcome.ok = true;
             ++succeeded;
             emit fileFinished(outcome);
@@ -80,6 +99,16 @@ void BatchRunner::run(const QList<Item>& items) {
             outcome.message = result.firstError();
             ++failed;
         } else {
+            if (item.postAction) {
+                QString postError;
+                if (!item.postAction(&postError)) {
+                    outcome.ok = false;
+                    outcome.message = postError.isEmpty() ? tr("Post-processing action failed.") : postError;
+                    ++failed;
+                    emit fileFinished(outcome);
+                    continue;
+                }
+            }
             ++succeeded;
         }
         emit fileFinished(outcome);

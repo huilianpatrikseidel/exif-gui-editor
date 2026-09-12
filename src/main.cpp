@@ -4,6 +4,8 @@
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QStyleHints>
+#include <QTranslator>
+#include <QLocale>
 
 #include "core/AppSettings.h"
 #include "ui/AppController.h"
@@ -37,6 +39,22 @@ int main(int argc, char* argv[]) {
     app.setOrganizationName("Huilian Patrik");
     app.setApplicationName("EXIF GUI Editor");
     app.setApplicationVersion(QString("1.0.%1").arg(APP_BUILD_NUMBER));
+
+    QTranslator translator;
+    QString lang = AppSettings::instance().language();
+    if (lang.isEmpty() || lang == "system") {
+        const QString sysName = QLocale::system().name();
+        if (sysName.startsWith("pt", Qt::CaseInsensitive)) {
+            lang = "pt_BR";
+        } else {
+            lang = "en";
+        }
+    }
+    if (lang == "pt_BR" || lang == "pt") {
+        if (translator.load(":/i18n/exifguieditor_pt_BR.qm")) {
+            app.installTranslator(&translator);
+        }
+    }
 
     // FluentWinUI3 is a Qt Quick Controls style, not a native one: it looks the
     // same on every platform rather than adapting to each. That uniformity is

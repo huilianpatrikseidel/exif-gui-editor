@@ -1,6 +1,7 @@
 #pragma once
 #include <QObject>
 #include <atomic>
+#include <functional>
 #include "CoreLibExport.h"
 #include "exiftool/ExifToolCommand.h"
 
@@ -22,6 +23,8 @@ public:
         QString path;
         qint64 sizeBytes = 0;
         ExifToolCommand command;
+        std::function<bool(QString* error)> preAction;
+        std::function<bool(QString* error)> postAction;
     };
 
     struct Outcome {

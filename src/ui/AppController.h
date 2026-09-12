@@ -13,6 +13,7 @@
 #include "core/GeoChange.h"
 #include "core/MetadataChange.h"
 #include "core/PrivacyChange.h"
+#include "imaging/WatermarkRenderer.h"
 #include "ui/AppLibExport.h"
 
 class FileFilterProxy;
@@ -149,6 +150,14 @@ class APPLIB_EXPORT AppController : public QObject {
     Q_PROPERTY(bool showPlaceNames READ showPlaceNames WRITE setShowPlaceNames
                    NOTIFY outputChanged)
 
+    // --- Watermark -----------------------------------------------------------
+    Q_PROPERTY(bool watermarkEnabled READ watermarkEnabled WRITE setWatermarkEnabled NOTIFY outputChanged)
+    Q_PROPERTY(QString watermarkText READ watermarkText WRITE setWatermarkText NOTIFY outputChanged)
+    Q_PROPERTY(int watermarkPosition READ watermarkPosition WRITE setWatermarkPosition NOTIFY outputChanged)
+    Q_PROPERTY(int watermarkSizePercent READ watermarkSizePercent WRITE setWatermarkSizePercent NOTIFY outputChanged)
+    Q_PROPERTY(qreal watermarkOpacity READ watermarkOpacity WRITE setWatermarkOpacity NOTIFY outputChanged)
+    Q_PROPERTY(bool watermarkDropShadow READ watermarkDropShadow WRITE setWatermarkDropShadow NOTIFY outputChanged)
+
     Q_PROPERTY(bool exporting READ exporting NOTIFY exportChanged)
     Q_PROPERTY(int exportDone READ exportDone NOTIFY exportChanged)
     Q_PROPERTY(int exportTotal READ exportTotal NOTIFY exportChanged)
@@ -258,6 +267,20 @@ public:
     QString filterStatus() const;
     Q_INVOKABLE void clearFilters();
 
+    // --- Watermark -----------------------------------------------------------
+    bool watermarkEnabled() const { return m_watermark.enabled; }
+    void setWatermarkEnabled(bool enabled);
+    QString watermarkText() const { return m_watermark.text; }
+    void setWatermarkText(const QString& text);
+    int watermarkPosition() const { return static_cast<int>(m_watermark.position); }
+    void setWatermarkPosition(int pos);
+    int watermarkSizePercent() const { return m_watermark.sizePercent; }
+    void setWatermarkSizePercent(int size);
+    qreal watermarkOpacity() const { return m_watermark.opacity; }
+    void setWatermarkOpacity(qreal opacity);
+    bool watermarkDropShadow() const { return m_watermark.dropShadow; }
+    void setWatermarkDropShadow(bool shadow);
+
     bool exporting() const;
     int exportDone() const { return m_exportDone; }
     int exportTotal() const { return m_exportTotal; }
@@ -266,6 +289,7 @@ public:
 
     Q_INVOKABLE void openUrls(const QList<QUrl>& urls);
     Q_INVOKABLE void openPaths(const QStringList& paths);
+    Q_INVOKABLE void cancelScan();
 
     // The text of the confirmation, including the extra paragraph that appears
     // only for a repeated relative change. Built here rather than in QML so the
@@ -303,12 +327,14 @@ private:
     GeoChange m_geo;
     void pushMetadataChange();
     void pushPrivacyChange();
+    void pushWatermark();
     void pushFilter();
 
     int m_geoMode = GeoNone;
     bool m_mapVisible = false;
     MetadataChange m_metadata;
     PrivacyChange m_privacy;
+    WatermarkRenderer::Options m_watermark;
     FileFilter m_filter;
     FileFilterProxy* m_visible = nullptr;
     bool m_removeOriginal = false;

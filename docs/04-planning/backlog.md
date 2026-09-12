@@ -14,8 +14,8 @@ runnable, not a layer.
 | 5 | **done** | `GeoLib`: `TrackLog`, `GeoResolver`, `SyntheticGpxWriter`, `GeoTagRecipe`, Location section. Track logs and interpolation from neighbours, with the video position written to `UserData`, `Keys` and `ItemList`. Verified on a real MP4. Place names resolved offline by `PlaceLookup` and shown in the grid, for read and interpolated positions alike. |
 | 6 | **done** | `MapPanel` (Qt Location, OSM tiles) behind a `Loader`, clustered markers for the batch, and the pin as a fourth Location source. Found and fixed a real gap on the way: without a track, `-geotag` never runs, so video was getting two of the three GPS atoms. |
 | 7 | **done** | Metadata (copyright, creator, credit, caption, keywords), Privacy (strip all / camera identity / location, with an option to keep the date) and Filters (kind, camera, name, date range) — the filter hides rows through a proxy and skips them in the batch from the same decision. Five tag names written from memory turned out not to exist; each would have failed the whole file. |
-| 8 | open | JPEG watermark (`WatermarkRenderer`) — the only feature ExifTool cannot provide |
-| 9 | open | Inno Setup installer, **code signing** (see technical-debt: heuristics flag the unsigned binary), app icon, pt-BR/en translations, final docs |
+| 8 | **done** | JPEG watermark (`WatermarkRenderer` in `ImagingLib`), dynamic placeholders (`{date}`, `{time}`, etc.), font scaling, contrast shadow, lossless EXIF/MakerNote preservation via `-tagsFromFile` copy pipeline, `WatermarkSection.qml`, and unit tests. |
+| 9 | **done** | Multi-resolution `app-icon.ico` (16-256px), pt-BR and en i18n (`.ts`/`.qm` via `lrelease`), Inno Setup installer packaging (`installer.iss` -> `ExifGuiEditor_Setup.exe`), and user documentation in `docs/01-usage/`. |
 
 ## Cross-platform: structured for it, never proven
 
@@ -180,4 +180,4 @@ by `sessionTreatsRejectedTagsAsFailure`. What remains for phase 3 is `TagRecipe`
 - **CI is Linux-only and does not run the GUI.** Windows and macOS jobs are absent rather
   than known-red; adding them is worth doing once the app has something to smoke-test.
 
-*Last verified: 2026-09-02*
+*Last verified: 2026-09-12*

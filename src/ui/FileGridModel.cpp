@@ -1,5 +1,7 @@
 #include "FileGridModel.h"
 
+#include <QDir>
+#include <QFile>
 #include <QFutureWatcher>
 #include <QLocale>
 #include <QThread>
@@ -299,7 +301,12 @@ QVariant FileGridModel::data(const QModelIndex& index, int role) const {
     }
 }
 
+void FileGridModel::cancelScan() {
+    m_scanCancelled.store(true);
+}
+
 void FileGridModel::clear() {
+    m_scanCancelled.store(true);
     beginResetModel();
     m_files.clear();
     m_plans.clear();
@@ -316,6 +323,7 @@ void FileGridModel::clear() {
 void FileGridModel::load(const QStringList& paths, bool recursive) {
     clear();
     setLoading(true);
+    m_scanCancelled.store(false);
 
     FileScanner::Options options;
     options.recursive = recursive;
@@ -326,7 +334,9 @@ void FileGridModel::load(const QStringList& paths, bool recursive) {
         watcher->deleteLater();
     });
     watcher->setFuture(QtConcurrent::run(
-        [paths, options]() { return FileScanner::scan(paths, options); }));
+        [this, paths, options]() {
+            return FileScanner::scan(paths, options, &m_scanCancelled);
+        }));
 }
 
 void FileGridModel::applyScanResults(const QList<MediaFile>& files) {
@@ -444,6 +454,7 @@ bool FileGridModel::rowWillChange(int row) const {
     // Descriptive fields and strips apply to every writable file in the batch;
     // unlike a date shift there is no per-file reason for them not to.
     if (!m_metadata.isNoop() || !m_privacy.isNoop()) return true;
+    if (m_watermark.enabled && WatermarkRenderer::isSupported(file.path)) return true;
     const QString& newName = m_newNames.at(row);
     return !newName.isEmpty() && newName != file.fileName();
 }
@@ -475,6 +486,11 @@ void FileGridModel::setMetadataChange(const MetadataChange& change) {
 
 void FileGridModel::setPrivacyChange(const PrivacyChange& change) {
     m_privacy = change;
+    recomputePlans();
+}
+
+void FileGridModel::setWatermarkOptions(const WatermarkRenderer::Options& options) {
+    m_watermark = options;
     recomputePlans();
 }
 
@@ -783,8 +799,74 @@ QList<BatchRunner::Item> FileGridModel::buildBatch(
         BatchRunner::Item item;
         item.path = file.path;
         item.sizeBytes = file.sizeBytes;
-        item.command = TagRecipe::forFile(file, plan.newTime, perFile);
-        if (item.command.isEmpty()) continue;
+
+        const bool applyWm = m_watermark.enabled && WatermarkRenderer::isSupported(file.path);
+        if (applyWm) {
+            const QDateTime dateForWm = plan.newTime.isValid() ? plan.newTime : file.captureTime;
+            const QString wmText = WatermarkRenderer::formatText(
+                m_watermark.text, dateForWm, m_metadata.caption, m_metadata.copyright, file.cameraModel);
+
+            const bool hasDest = !options.destinationDirectory.isEmpty();
+            const QString srcPath = file.path;
+
+            if (hasDest) {
+                QString destPath = QDir(options.destinationDirectory).filePath(file.fileName());
+                item.preAction = [srcPath, destPath, wmOpts = m_watermark, wmText](QString* err) {
+                    if (!WatermarkRenderer::applyToFile(srcPath, destPath, wmOpts, wmText)) {
+                        if (err) *err = QString("Failed to render watermark to: %1").arg(destPath);
+                        return false;
+                    }
+                    return true;
+                };
+
+                TagRecipe::Options wmRecipeOpts = perFile;
+                wmRecipeOpts.destinationDirectory.clear();
+                wmRecipeOpts.overwriteInPlace = false;
+                wmRecipeOpts.copyTagsFromFile = srcPath;
+
+                MediaFile destMediaFile = file;
+                destMediaFile.path = destPath;
+
+                item.command = TagRecipe::forFile(destMediaFile, plan.newTime, wmRecipeOpts);
+            } else {
+                const QString tempPath = srcPath + ".ege_wm_tmp.jpg";
+                item.preAction = [srcPath, tempPath, wmOpts = m_watermark, wmText](QString* err) {
+                    if (!WatermarkRenderer::applyToFile(srcPath, tempPath, wmOpts, wmText)) {
+                        if (err) *err = QString("Failed to render watermark to temporary file.");
+                        return false;
+                    }
+                    return true;
+                };
+
+                TagRecipe::Options wmRecipeOpts = perFile;
+                wmRecipeOpts.destinationDirectory.clear();
+                wmRecipeOpts.overwriteInPlace = false;
+                wmRecipeOpts.copyTagsFromFile = srcPath;
+
+                MediaFile tempMediaFile = file;
+                tempMediaFile.path = tempPath;
+
+                item.command = TagRecipe::forFile(tempMediaFile, plan.newTime, wmRecipeOpts);
+
+                item.postAction = [srcPath, tempPath](QString* err) {
+                    if (QFile::exists(srcPath)) {
+                        if (!QFile::remove(srcPath)) {
+                            if (err) *err = QString("Could not overwrite original file: %1").arg(srcPath);
+                            return false;
+                        }
+                    }
+                    if (!QFile::rename(tempPath, srcPath)) {
+                        if (err) *err = QString("Could not rename temporary file over original: %1").arg(srcPath);
+                        return false;
+                    }
+                    return true;
+                };
+            }
+        } else {
+            item.command = TagRecipe::forFile(file, plan.newTime, perFile);
+        }
+
+        if (item.command.isEmpty() && !item.preAction) continue;
         items.append(item);
     }
     return items;

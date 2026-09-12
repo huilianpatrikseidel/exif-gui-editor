@@ -5,6 +5,25 @@
 #include <QJsonParseError>
 #include <QProcess>
 
+#ifdef Q_OS_WIN
+#include <windows.h>
+
+namespace {
+HANDLE getSessionJobObject() {
+    static HANDLE s_job = []() {
+        HANDLE job = CreateJobObjectW(nullptr, nullptr);
+        if (job) {
+            JOBOBJECT_EXTENDED_LIMIT_INFORMATION info = {};
+            info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+            SetInformationJobObject(job, JobObjectExtendedLimitInformation, &info, sizeof(info));
+        }
+        return job;
+    }();
+    return s_job;
+}
+}  // namespace
+#endif
+
 namespace {
 
 // How long to wait for the process itself to appear or go away.
@@ -86,6 +105,19 @@ bool ExifToolSession::start(const QString& executable, QString* error) {
         m_process = nullptr;
         return false;
     }
+
+#ifdef Q_OS_WIN
+    // Bind to the Job Object so the OS guarantees child termination even on hard crash/kill.
+    HANDLE job = getSessionJobObject();
+    if (job && m_process->processId() > 0) {
+        HANDLE hProcess = OpenProcess(PROCESS_SET_QUOTA | PROCESS_TERMINATE, FALSE,
+                                      static_cast<DWORD>(m_process->processId()));
+        if (hProcess) {
+            AssignProcessToJobObject(job, hProcess);
+            CloseHandle(hProcess);
+        }
+    }
+#endif
 
     m_executable = executable;
     m_sequence = 0;

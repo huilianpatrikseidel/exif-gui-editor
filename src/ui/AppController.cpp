@@ -335,6 +335,10 @@ void AppController::openPaths(const QStringList& paths) {
     m_model->load(paths, kRecursiveScan);
 }
 
+void AppController::cancelScan() {
+    if (m_model) m_model->cancelScan();
+}
+
 QString AppController::exportConfirmation() const {
     const int count = m_model->plannedChangeCount();
     const qint64 bytes = m_model->plannedBytes();
@@ -599,4 +603,49 @@ void AppController::onExportComplete(int succeeded, int failed, bool cancelled) 
     emit exportChanged();
     emit stateChanged();
     emit exportFinished(summary, failed > 0);
+}
+
+// --- Watermark ---------------------------------------------------------------
+
+void AppController::setWatermarkEnabled(bool enabled) {
+    if (m_watermark.enabled == enabled) return;
+    m_watermark.enabled = enabled;
+    pushWatermark();
+}
+
+void AppController::setWatermarkText(const QString& text) {
+    if (m_watermark.text == text) return;
+    m_watermark.text = text;
+    pushWatermark();
+}
+
+void AppController::setWatermarkPosition(int pos) {
+    auto p = static_cast<WatermarkRenderer::Position>(pos);
+    if (m_watermark.position == p) return;
+    m_watermark.position = p;
+    pushWatermark();
+}
+
+void AppController::setWatermarkSizePercent(int size) {
+    if (m_watermark.sizePercent == size) return;
+    m_watermark.sizePercent = size;
+    pushWatermark();
+}
+
+void AppController::setWatermarkOpacity(qreal opacity) {
+    if (qFuzzyCompare(m_watermark.opacity, opacity)) return;
+    m_watermark.opacity = opacity;
+    pushWatermark();
+}
+
+void AppController::setWatermarkDropShadow(bool shadow) {
+    if (m_watermark.dropShadow == shadow) return;
+    m_watermark.dropShadow = shadow;
+    pushWatermark();
+}
+
+void AppController::pushWatermark() {
+    m_model->setWatermarkOptions(m_watermark);
+    emit outputChanged();
+    emit stateChanged();
 }

@@ -40,6 +40,10 @@ public:
         // copying first and rewriting after.
         QString destinationDirectory;
 
+        // When set, ExifTool copies all metadata from this file before applying
+        // the recipe (-tagsFromFile <file> -all:all).
+        QString copyTagsFromFile;
+
         // Empty leaves names alone. This is the mask verbatim - ExifTool's -d
         // format - not a pre-substituted string; see RenameMask.
         QString renameMask;

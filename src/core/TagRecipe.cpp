@@ -155,7 +155,8 @@ ExifToolCommand TagRecipe::forFile(const MediaFile& file, const QDateTime& when,
         !options.geoTrackFile.isEmpty() || options.geoPosition.isValid();
     const bool describing = !options.metadata.isNoop();
     const bool stripping = !options.privacy.isNoop();
-    if (!when.isValid() && !renaming && !geotagging && !describing && !stripping) {
+    const bool copyingTags = !options.copyTagsFromFile.isEmpty();
+    if (!when.isValid() && !renaming && !geotagging && !describing && !stripping && !copyingTags) {
         return command;
     }
 
@@ -169,6 +170,12 @@ ExifToolCommand TagRecipe::forFile(const MediaFile& file, const QDateTime& when,
         QString destination = QDir::toNativeSeparators(options.destinationDirectory);
         if (!destination.endsWith(QDir::separator())) destination += QDir::separator();
         command.option("-o", destination);
+    }
+
+    if (!options.copyTagsFromFile.isEmpty()) {
+        command.option("-tagsFromFile", options.copyTagsFromFile)
+               .add("-all:all")
+               .add("-Orientation#=1");
     }
 
     if (options.preserveFileModified && !options.setFileModified) {

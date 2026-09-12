@@ -20,6 +20,9 @@
         <file alias="qml/sections/MetadataSection.qml">ui/qml/sections/MetadataSection.qml</file>
         <file alias="qml/sections/PrivacySection.qml">ui/qml/sections/PrivacySection.qml</file>
         <file alias="qml/sections/FiltersSection.qml">ui/qml/sections/FiltersSection.qml</file>
+        <file alias="qml/sections/WatermarkSection.qml">ui/qml/sections/WatermarkSection.qml</file>
         <file alias="qml/sections/OffsetBox.qml">ui/qml/sections/OffsetBox.qml</file>
+        <file alias="i18n/exifguieditor_pt_BR.qm">../translations/exifguieditor_pt_BR.qm</file>
+        <file alias="i18n/exifguieditor_en.qm">../translations/exifguieditor_en.qm</file>
     </qresource>
 </RCC>

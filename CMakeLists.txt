@@ -194,6 +194,7 @@ target_link_libraries(CoreLib PUBLIC Qt6::Core Qt6::Gui ExifToolLib GeoLib)
 
 add_library(ImagingLib SHARED
     src/imaging/ThumbnailProvider.cpp
+    src/imaging/WatermarkRenderer.cpp
     ${RC_ImagingLib}
 )
 target_compile_definitions(ImagingLib PRIVATE IMAGINGLIB_BUILD)

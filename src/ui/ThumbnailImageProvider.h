@@ -1,5 +1,5 @@
 #pragma once
-#include <QHash>
+#include <QCache>
 #include <QMutex>
 #include <QQuickImageProvider>
 #include "ui/AppLibExport.h"
@@ -11,7 +11,8 @@
 // only asks for what is on screen, so the scheduling that had to be written by
 // hand comes for free here.
 //
-// requestImage is called from several threads at once; the cache is guarded.
+// requestImage is called from several threads at once; the cache is guarded
+// and bound to an LRU maximum to avoid unbounded memory usage.
 class APPLIB_EXPORT ThumbnailImageProvider : public QQuickImageProvider {
 public:
     ThumbnailImageProvider();
@@ -23,5 +24,5 @@ public:
 
 private:
     QMutex m_mutex;
-    QHash<QString, QImage> m_cache;
+    QCache<QString, QImage> m_cache;
 };
