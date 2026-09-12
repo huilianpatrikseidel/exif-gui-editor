@@ -21,8 +21,9 @@ Makefile
 Deploy/
 Installer/*_Setup.exe
 
-# ExifTool is vendored by tools/fetch-exiftool.ps1 rather than committed:
-# 508 files and 33 MB do not belong in the history.
-vendor/exiftool/
+build-nowk/
+
+# Vendored third-party dependencies are fetched by scripts in tools/
+vendor/
 
 scratch/

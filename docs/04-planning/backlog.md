@@ -30,7 +30,7 @@ What the source does provide:
 |---|---|
 | `ThumbnailProvider` | Windows Shell path under `Q_OS_WIN`, with `QImageReader` as the portable fallback. Off Windows: thumbnails for JPEG/PNG and friends, none for raw or video. |
 | `ExifToolLocator` | Both branches present. |
-| `main.cpp` DWM calls, the generated `.rc`, `windeployqt`, `dwmapi` | All under `if(WIN32)` / `#ifdef Q_OS_WIN`. |
+| QWindowKit, the generated `.rc`, `windeployqt` | All under `if(WIN32)` / `#ifdef Q_OS_WIN`, and the window falls back to an ordinary framed one when QWindowKit is absent. QWindowKit itself builds on all three platforms, but only the Windows path has been run. |
 
 So it *should* build. Nobody has watched it. Push to a remote, or build in WSL, before
 anything is said about it out loud — and before stacking any platform-specific dependency
@@ -38,8 +38,9 @@ on top.
 
 ## Glass, on both platforms, and why neither is a styling decision
 
-QWindowKit has attributes for both: `mica`, `mica-alt`, `acrylic-material`, `dwm-blur` on
-Windows, and `glass-effect`, `glass-corner-radius`, `glass-tint-color` on macOS — the last
+QWindowKit — now vendored, see below — has attributes for both: `mica`, `mica-alt`,
+`acrylic-material`, `dwm-blur` on Windows, and `glass-effect`, `glass-corner-radius`,
+`glass-tint-color` on macOS — the last
 three read as `NSGlassEffectView`, which is Liquid Glass, with `blur-effect`
 (`NSVisualEffectView`) as the older fallback. So the answer to "could we have Mica *and*
 Liquid Glass" is: apparently yes, through one dependency.
@@ -69,12 +70,43 @@ for "dark" and did nothing for "light", so choosing light on a dark Windows chan
 And **the title bar followed the system, not the app** — fixed through DWM, which also needs
 a frame-change nudge to take effect on a window that is already showing.
 
-**Mica is not reachable from Qt Quick**, and the reason is structural rather than a setting
-that was missed. Qt implements Quick translucency as a *layered* window and only for
+**Mica is not reachable from Qt Quick alone**, and the reason is structural rather than a
+setting that was missed. Qt implements Quick translucency as a *layered* window and only for
 frameless ones; DWM draws no system backdrop on a layered window, and a frameless one has no
-DWM frame to draw into. Measured both halves. The route, if it is ever wanted, is vendoring
-QWindowKit — which implements the `WM_NCCALCSIZE` and DirectComposition parts Qt does not.
-Full write-up in [../02-architecture/ui-styling.md](../02-architecture/ui-styling.md).
+DWM frame to draw into. Measured both halves. It was taken the rest of the way afterwards —
+see below.
+
+## Mica (after the Fluent pass, before phase 8)
+
+QWindowKit is vendored, the same way ExifTool is: not committed, fetched by
+`tools/fetch-qwindowkit.ps1` at a pinned revision, gitignored. It reaches into Qt's private
+implementation, so "whatever main is today" is not something to build against.
+
+The window now keeps `WS_CAPTION | WS_THICKFRAME` — native snap, resize and shadow — while
+the *visual* frame is removed through `WM_NCCALCSIZE`, and the client area is presented
+through DirectComposition so it can be transparent without being layered. `TitleBar.qml` and
+`CaptionButton.qml` draw the caption; the strip and each button are handed to the agent, so
+Windows still owns the gestures, Snap Layouts included. All the hand-rolled DWM code in
+`main.cpp` is gone.
+
+**The backdrop is real, and flat on this machine.** Every backdrop type renders a different
+pixel (`NONE` shows the wallpaper through the window, Mica `243`, Acrylic `211`, Mica Alt
+`232`), which is what proves DWM is compositing behind a genuinely transparent client area.
+What does *not* happen is the wallpaper texture coming through: the tint is uniform at any
+window position, in both schemes. That is the machine, not the app — File Explorer, a Mica
+window shipped by Windows, reads `232,232,232` flat at two very different screen positions
+too. Worth re-checking on another machine before drawing conclusions about it.
+
+Two traps cost a full round of measurement each, both written up in
+[../02-architecture/ui-styling.md](../02-architecture/ui-styling.md): a missing
+`import QWindowKit 1.0` turned every `setSystemButton` call into a silent `ReferenceError`
+(the window looked perfect and no caption button did anything), and registration from
+`Component.onCompleted` runs before `setup()` has created the agent's context.
+
+Fixed on the way: `AppController` and `UiTheme` are now declared *before* the engine, so it
+is destroyed first. The other order left every binding re-evaluating against a dangling
+context property on shutdown — a screenful of `Cannot read property of null` as the window
+closed.
 
 ## Carried out of phase 7
 

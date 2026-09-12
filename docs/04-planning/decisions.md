@@ -193,4 +193,32 @@ The sibling SamplerEditor project builds its tests as a GUI-subsystem executable
 documents that a failing case therefore cannot be identified from CI logs. Building a
 console binary costs nothing and avoids inheriting that.
 
-*Last verified: 2026-09-02*
+## QWindowKit is vendored, to get Mica
+
+Mica is not reachable from Qt Quick by configuration - the write-up is in
+[../02-architecture/ui-styling.md](../02-architecture/ui-styling.md) - so it was a choice
+between doing without it and taking on a dependency.
+
+It was taken, on these terms:
+
+- **Vendored, not committed**, at a pinned revision, fetched by `tools/fetch-qwindowkit.ps1`
+  exactly as ExifTool is. QWindowKit reaches into Qt's private implementation, so tracking a
+  moving branch is not a thing to do; upgrading it is a deliberate act with a rebuild and a
+  look at the window afterwards.
+- **Optional at build time.** CMake detects it; without it `hasWindowKit` is false, the app's
+  own title bar is not built, and the window is an ordinary framed one. Nothing about the
+  build breaks if the fetch was never run.
+- **It replaced code, rather than adding to it.** The hand-rolled DWM calls in `main.cpp` are
+  gone, and so is the `dwmapi` link.
+
+What it costs: the caption is ours to draw and maintain, in `TitleBar.qml` and
+`CaptionButton.qml`. What it does not cost is the window behaviour - dragging, snapping,
+resizing and the Snap Layouts flyout all stay Windows' own, because the strip and each button
+are registered with the agent rather than reimplemented.
+
+The same dependency is what would provide Liquid Glass on macOS, which is noted in the
+backlog and is not a reason on its own: a macOS backdrop around FluentWinUI3 controls is a
+Mac frame with a Windows app inside it.
+
+*Last verified: 2026-09-03*
+

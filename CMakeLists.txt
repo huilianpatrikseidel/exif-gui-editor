@@ -62,6 +62,27 @@ find_package(Qt6 REQUIRED COMPONENTS
     Qml Quick QuickControls2 Widgets
 )
 
+# QWindowKit gives the window its Mica backdrop, which Qt cannot: Qt implements
+# Quick translucency as a layered window, and DWM draws no system backdrop on
+# one of those. Fetched by tools/fetch-qwindowkit.ps1 rather than committed, so
+# a tree without it still has to build - the window is then an ordinary framed
+# one, which is exactly what it was before.
+set(EGE_QWINDOWKIT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/vendor/qwindowkit")
+if(EXISTS "${EGE_QWINDOWKIT_DIR}/CMakeLists.txt")
+    set(QWINDOWKIT_BUILD_STATIC ON CACHE BOOL "" FORCE)
+    set(QWINDOWKIT_BUILD_WIDGETS OFF CACHE BOOL "" FORCE)
+    set(QWINDOWKIT_BUILD_QUICK ON CACHE BOOL "" FORCE)
+    set(QWINDOWKIT_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+    set(QWINDOWKIT_INSTALL OFF CACHE BOOL "" FORCE)
+    add_subdirectory("${EGE_QWINDOWKIT_DIR}" EXCLUDE_FROM_ALL)
+    set(EGE_HAS_QWINDOWKIT TRUE)
+    message(STATUS "QWindowKit found - the window will use the Mica backdrop")
+else()
+    set(EGE_HAS_QWINDOWKIT FALSE)
+    message(STATUS "QWindowKit absent - run tools/fetch-qwindowkit.ps1 for the "
+                   "Mica backdrop; the app builds and runs without it")
+endif()
+
 # The map panel adds Qt Location on top of the Qt Quick stack the UI already
 # uses. Optional on purpose: MapPanel.qml is behind a Loader, so a build without
 # the module still produces a working app that reports the map as unavailable
@@ -217,9 +238,9 @@ add_executable(ExifGuiEditor ${APP_GUI_TYPE}
     ${RC_APP_ICON}
 )
 add_dependencies(ExifGuiEditor UpdateBuildNumber)
-if(WIN32)
-    # DwmSetWindowAttribute, for the title bar. Qt does not wrap it.
-    target_link_libraries(ExifGuiEditor PRIVATE dwmapi)
+if(EGE_HAS_QWINDOWKIT)
+    target_link_libraries(ExifGuiEditor PRIVATE QWKQuick)
+    target_compile_definitions(ExifGuiEditor PRIVATE EGE_HAS_QWINDOWKIT)
 endif()
 target_include_directories(ExifGuiEditor PRIVATE src)
 target_link_libraries(ExifGuiEditor PRIVATE

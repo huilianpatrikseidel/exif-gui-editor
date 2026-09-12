@@ -53,6 +53,16 @@ QColor UiTheme::textOnAccentFor(bool dark) {
     return dark ? QColor(0, 0, 0) : QColor(255, 255, 255);
 }
 
+QColor UiTheme::layerFillFor(bool dark) {
+    // LayerFillColorDefault: #3A3A3A at 30% on dark, white at 50% on light.
+    return dark ? QColor(58, 58, 58, 77) : QColor(255, 255, 255, 128);
+}
+
+QColor UiTheme::cardFillFor(bool dark) {
+    // CardBackgroundFillColorDefault: white at 6% on dark, 70% on light.
+    return dark ? QColor(255, 255, 255, 15) : QColor(255, 255, 255, 179);
+}
+
 QColor UiTheme::dividerFor(bool dark) {
     // DividerStrokeColorDefault: white at 8% on dark, black at 10% on light.
     // Deliberately not QPalette::Mid - that resolves to a near-background grey

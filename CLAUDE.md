@@ -49,6 +49,19 @@ cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel 8
 ```
 
+**Two dependencies are vendored but not committed**, each at a pinned revision, each fetched
+by its own script. Both are third-party trees with their own history and no business in this
+repository's log:
+
+```powershell
+.	oolsetch-exiftool.ps1      # vendor/exiftool  - the tool the whole app drives
+.	oolsetch-qwindowkit.ps1    # vendor/qwindowkit - the Mica backdrop and the frameless window
+```
+
+CMake detects each and degrades rather than failing: without QWindowKit the window is an
+ordinary framed one, `hasWindowKit` is false in QML, and the app's own title bar is not
+built. Configure prints which of the two it found.
+
 Tests need no extra setup — the test binary is built into the build root, beside every DLL
 it links, and `tests/CMakeLists.txt` sets `QT_QPA_PLATFORM=offscreen` as a test property:
 
@@ -323,6 +336,13 @@ Launching with a folder argument populates the grid without synthesizing a drag,
 `QT_FORCE_STDERR_LOGGING=1` is what makes the engine's errors visible at all — see
 [testing-and-verification.md](docs/02-architecture/testing-and-verification.md).
 
+The Mica work produced a sharper example: `TitleBar.qml` used `WindowAgent.Minimize` without
+importing `QWindowKit`, so all three `setSystemButton` calls died on a `ReferenceError`. The
+window rendered perfectly, every caption button was drawn in the right place and reported
+itself correctly to UI Automation, and not one of them did anything. **A rendered window is
+not a working one** — an unimported name is a run-time error inside one handler, and the rest
+of the file carries on without it.
+
 ### Export macros: one explicit export disables all the implicit ones
 
 Shared libraries rely on `WINDOWS_EXPORT_ALL_SYMBOLS`. On **MinGW**, auto-export applies
@@ -371,4 +391,4 @@ with `LNK2019`. Forward declarations must match the definition.
 
 ---
 
-*Last verified: 2026-09-02*
+*Last verified: 2026-09-03*

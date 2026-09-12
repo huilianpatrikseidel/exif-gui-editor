@@ -108,15 +108,20 @@ invisible, twice. Two uses had crept back in by phase 7 despite this note, which
 `divider` and `cardStroke` now exist as tokens: a rule is easier to keep when there is
 something correct to reach for instead.
 
-## The title bar
+## The title bar and the system scheme
 
 Qt paints the title bar from the **system** scheme, not from the one the app chose. An app
 set to dark on a light Windows therefore had a light title bar above a dark window.
-`DwmSetWindowAttribute(hwnd, 20, ...)` — `DWMWA_USE_IMMERSIVE_DARK_MODE` — fixes it, and Qt
-wraps neither that nor anything else in DWM.
+`DWMWA_USE_IMMERSIVE_DARK_MODE` fixes it, and Qt wraps neither that nor anything else in DWM.
 
-**The attribute alone does nothing on a window that is already showing.** The non-client area
-is repainted only when the frame is invalidated, so it needs a nudge:
+The app no longer calls DWM itself - the caption is drawn by `TitleBar.qml` and the attribute
+is set through the agent, `setWindowAttribute("dark-mode", theme.dark)`, re-applied whenever
+the scheme changes because DWM does not follow Qt's palette on its own. The finding still
+matters, because it is why that call has to exist at all.
+
+Worth keeping in mind if this is ever done by hand again: **the attribute alone does nothing
+on a window that is already showing.** The non-client area is repainted only when the frame is
+invalidated, so it needs a nudge:
 
 ```cpp
 SetWindowPos(handle, nullptr, 0, 0, 0, 0,
@@ -126,10 +131,14 @@ SetWindowPos(handle, nullptr, 0, 0, 0, 0,
 Measured with the app dark and Windows light: without the nudge the title bar stayed at
 `#FCFCFB`, with it `#202020`.
 
-## Mica cannot be done with Qt Quick as it stands
+## Mica, and why it needs QWindowKit
 
-Attempted properly the second time, and the blocker turned out to be structural rather than
-a missing setting. Everything reported success:
+The window uses the Mica backdrop, through a vendored **QWindowKit**. Qt cannot do it alone,
+and the reason is structural rather than a missing setting.
+
+### Why Qt alone cannot
+
+Attempted properly first. Everything reported success:
 
 ```
 MICA backdrop hr=0x00000000        # DWMWA_SYSTEMBACKDROP_TYPE = DWMSBT_MAINWINDOW
@@ -137,7 +146,7 @@ MICA window colour rgba(0,0,0,0)   # transparent clear
 MICA format alpha=8                # alpha channel requested
 ```
 
-…and no backdrop appeared. The window styles say why:
+...and no backdrop appeared. The window styles say why:
 
 | | |
 |---|---|
@@ -153,31 +162,84 @@ Two facts collide:
 2. **DWM does not draw a system backdrop on a layered window**, and a window with no caption
    or thick frame has no DWM-managed frame for one to be drawn into.
 
-So the shape Mica needs and the shape Qt gives are mutually exclusive. It is not reachable by
-configuration.
-
-What real apps do — WinUI 3, and QWindowKit on the Qt side — is keep `WS_CAPTION | WS_THICKFRAME`,
-delete the *visual* non-client area by handling `WM_NCCALCSIZE`, and present the client through
-**DirectComposition** so it can be transparent without being layered. Qt Quick creates its swap
-chain with `CreateSwapChainForHwnd`, where DXGI ignores per-pixel alpha outright; without
-DirectComposition the transparent clear produced a frame that was part black and part stale
-white.
-
 Also tried and ruled out along the way: all three RHI backends (`d3d11`, `opengl`, `software`
-— OpenGL renders correctly but ignores the transparent clear entirely, the other two produce
+- OpenGL renders correctly but ignores the transparent clear entirely, the other two produce
 garbage), `QSurfaceFormat::setAlphaBufferSize(8)`, `DwmExtendFrameIntoClientArea` with a
 sheet-of-glass margin, and `ApplicationWindow.background: null`.
 
-A frameless window *was* built for this, with a hand-drawn title bar, caption buttons and
-resize edges delegating to `startSystemMove` / `startSystemResize` so snapping survived. It
-worked, and it was reverted: without the backdrop it is a pile of window management to
-maintain in exchange for nothing.
+### What QWindowKit does instead
 
-**If Mica is wanted, the route is vendoring QWindowKit**, which implements the `WM_NCCALCSIZE`
-and DirectComposition parts. That is a dependency decision, not a styling change.
+The shape Mica actually needs, which is also what WinUI 3 uses: keep `WS_CAPTION |
+WS_THICKFRAME` so the window stays an ordinary one, delete the *visual* non-client area by
+handling `WM_NCCALCSIZE`, and present the client area through **DirectComposition** so it can
+be transparent without being layered. Qt Quick otherwise creates its swap chain with
+`CreateSwapChainForHwnd`, where DXGI ignores per-pixel alpha outright.
+
+Three things have to be in place, all before the first window exists
+(`src/main.cpp`, `src/ui/qml/Main.qml`):
+
+```cpp
+qputenv("QT_QPA_DISABLE_REDIRECTION_SURFACE", "1");  // DirectComposition, not an HWND swap chain
+QQuickWindow::setDefaultAlphaBuffer(true);
+```
+```qml
+color: hasWindowKit ? "transparent" : palette.window
+```
+
+Because the visual frame is gone, the caption is ours: `TitleBar.qml` and `CaptionButton.qml`.
+Nothing there reimplements dragging, snapping or resizing - the strip is handed to the agent
+with `setTitleBar`, each button with `setSystemButton`, and Windows still owns the gestures,
+including the Snap Layouts flyout on the maximise button.
+
+### Two traps in the wiring
+
+Both cost a full round of measurement, and neither announces itself.
+
+1. **`TitleBar.qml` must `import QWindowKit 1.0`.** Without it `WindowAgent.Minimize` is a
+   plain `ReferenceError`, every `setSystemButton` call aborts, and the buttons quietly become
+   ordinary title bar: Windows drags the window and Qt never sees the click. The window looks
+   completely right and no button does anything.
+2. **Registration must happen after `setup()`.** The agent has no context until then, and in
+   QML children complete before the root window does - so `Component.onCompleted` on the title
+   bar or its buttons is too early. `Main.qml` calls `titleBar.registerWithAgent()` straight
+   after `windowAgent.setup(window)` instead.
+
+### How it was verified
+
+Attributes and styles, read back from the live window:
+
+| | |
+|---|---|
+| `WS_EX_LAYERED` | **false** - the blocker is gone |
+| `WS_CAPTION`, `WS_THICKFRAME` | **true** - native snap, resize and shadow |
+| `DWMWA_SYSTEMBACKDROP_TYPE` | **2** (`DWMSBT_MAINWINDOW`) |
+| `DWMWA_IMMERSIVE_DARK_MODE` | follows the app's scheme |
+
+The pixel alone proves nothing here, because DWM's Mica fallback solids and FluentWinUI3's
+`palette.window` are the same two colours - `#202020` dark, `#F3F3F3` light. What separates
+them is flipping `DWMWA_SYSTEMBACKDROP_TYPE` on the live window from outside the process:
+
+| backdrop | title bar pixel |
+|---|---|
+| `DWMSBT_NONE` | `230,168,129` - the wallpaper, through a transparent client area |
+| `DWMSBT_MAINWINDOW` (Mica) | `243,243,243` |
+| `DWMSBT_TRANSIENTWINDOW` (Acrylic) | `211,211,211` |
+| `DWMSBT_TABBEDWINDOW` (Mica Alt) | `232,232,232` |
+
+Every type renders differently, so the client area really is transparent and DWM really is
+compositing behind it.
+
+**The tint is flat on this machine**, at any window position and in both schemes, even though
+the wallpaper is a bright photograph. That is DWM, not the app: File Explorer - a Mica window
+shipped by Windows - reads `232,232,232` flat at two very different screen positions too, which
+is exactly the Mica Alt value in the table above. The app renders what the system renders.
+
+Caption buttons are exercised through UI Automation, found by the accessible names they
+publish: maximise reaches `IsZoomed` with the glyph swapping to Restore, restore returns the
+original size, minimise reaches `IsIconic`, close ends the process.
 
 **`PrintWindow` cannot verify any of this.** It does not render the DWM-drawn non-client
-area, so a screenshot shows dark where the title bar simply was not drawn — which is exactly
+area, so a screenshot shows dark where the title bar simply was not drawn - which is exactly
 how "the title bar is already dark" got believed for three phases. Use a real screen capture
 and sample a pixel:
 
@@ -186,4 +248,10 @@ $g.CopyFromScreen($r.L, $r.T, 0, 0, (New-Object System.Drawing.Size($w, 32)))
 $px = $bmp.GetPixel([int]($w / 2), 10)
 ```
 
-*Last verified: 2026-09-02*
+**Activation matters when measuring.** `SetForegroundWindow` from a background shell is
+refused by the foreground lock, and a click on an inactive window is spent waking it up rather
+than pressing what is under the pointer - which is how the caption buttons were judged broken
+after they had already been fixed. Activate with a real click on the empty part of the title
+bar, then check `GetForegroundWindow` before believing anything.
+
+*Last verified: 2026-09-03*

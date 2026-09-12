@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Dialogs
+import QtQuick.Window
 
 // The main window.
 //
@@ -13,8 +14,18 @@ ApplicationWindow {
     id: window
     width: 1280
     height: 820
-    visible: true
     title: qsTr("EXIF GUI Editor")
+
+    // Shown only once the chrome has taken over the frame. Setting up a window
+    // that is already on screen leaves it briefly wearing the system caption.
+    visible: false
+
+    // Transparent so the Mica backdrop behind the window is what shows through.
+    // Without QWindowKit the frame is Windows' own and this has to stay opaque,
+    // or the window has no background at all.
+    color: hasWindowKit ? "transparent" : palette.window
+
+    Component.onCompleted: window.visible = true
 
     // The whole window is a drop target, not just the landing screen.
     DropArea {
@@ -25,8 +36,33 @@ ApplicationWindow {
         onEntered: (drag) => { drag.accepted = drag.hasUrls }
     }
 
+    // The window's own caption, and the Mica backdrop with it. Behind a Loader
+    // because WindowChrome.qml imports QWindowKit, which is optional: naming it
+    // in this file would mean this window fails to load without it, rather than
+    // falling back to the system frame.
+    Loader {
+        id: chrome
+        anchors { top: parent.top; left: parent.left; right: parent.right }
+        active: hasWindowKit
+        source: "WindowChrome.qml"
+        z: 2
+    }
+
+    // Content sits on a Layer rather than straight on the backdrop. That is the
+    // WinUI arrangement, and the reason text stays readable over what is,
+    // underneath, a blurred photograph.
+    Rectangle {
+        anchors { top: chrome.bottom; left: parent.left; right: parent.right
+                  bottom: parent.bottom }
+        visible: hasWindowKit
+        color: theme.layerFill
+        topLeftRadius: theme.surfaceRadius
+        topRightRadius: theme.surfaceRadius
+    }
+
     StackLayout {
-        anchors.fill: parent
+        anchors { top: chrome.bottom; left: parent.left; right: parent.right
+                  bottom: parent.bottom }
         currentIndex: app.hasFiles ? 1 : 0
 
         EmptyDropView {}

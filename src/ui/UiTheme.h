@@ -51,6 +51,13 @@ class APPLIB_EXPORT UiTheme : public QObject {
     // light scheme's dark fills, black on the dark scheme's light ones.
     Q_PROPERTY(QColor textOnAccent READ textOnAccent NOTIFY schemeChanged)
 
+    // LayerFillColorDefault and CardBackgroundFillColorDefault. Both are
+    // translucent by design: with a backdrop behind the window, content sits on
+    // a layer rather than straight on it, and that is what keeps text readable
+    // over what is underneath a blurred photograph.
+    Q_PROPERTY(QColor layerFill READ layerFill NOTIFY schemeChanged)
+    Q_PROPERTY(QColor cardFill READ cardFill NOTIFY schemeChanged)
+
     Q_PROPERTY(QColor divider READ divider NOTIFY schemeChanged)
     Q_PROPERTY(QColor cardStroke READ cardStroke NOTIFY schemeChanged)
 
@@ -87,6 +94,8 @@ public:
     QColor success() const { return successFor(isDark()); }
     QColor attention() const { return attentionFor(isDark()); }
     QColor textOnAccent() const { return textOnAccentFor(isDark()); }
+    QColor layerFill() const { return layerFillFor(isDark()); }
+    QColor cardFill() const { return cardFillFor(isDark()); }
     QColor divider() const { return dividerFor(isDark()); }
     QColor cardStroke() const { return cardStrokeFor(isDark()); }
     qreal textSecondaryOpacity() const { return textSecondaryOpacityFor(isDark()); }
@@ -104,6 +113,8 @@ public:
     static QColor successFor(bool dark);
     static QColor attentionFor(bool dark);
     static QColor textOnAccentFor(bool dark);
+    static QColor layerFillFor(bool dark);
+    static QColor cardFillFor(bool dark);
     static QColor dividerFor(bool dark);
     static QColor cardStrokeFor(bool dark);
     static qreal textSecondaryOpacityFor(bool dark);
