@@ -109,30 +109,6 @@ Dialog {
                         else app.theme = "system"
                     }
                 }
-
-                Label {
-                    text: qsTr("Backdrop effect")
-                    font.pixelSize: theme.bodySize
-                }
-                ComboBox {
-                    id: backdropCombo
-                    Layout.fillWidth: true
-                    font.pixelSize: theme.bodySize
-                    model: [qsTr("Acrylic (Frosted Glass Blur)"), qsTr("Mica (Wallpaper Tint)"), qsTr("Mica Alt (Tabbed)"), qsTr("None (Solid)")]
-                    currentIndex: {
-                        const b = app.backdrop
-                        if (b === "mica") return 1
-                        if (b === "mica-alt") return 2
-                        if (b === "none") return 3
-                        return 0 // "acrylic" default
-                    }
-                    onActivated: {
-                        if (currentIndex === 1) app.backdrop = "mica"
-                        else if (currentIndex === 2) app.backdrop = "mica-alt"
-                        else if (currentIndex === 3) app.backdrop = "none"
-                        else app.backdrop = "acrylic"
-                    }
-                }
             }
 
         Label {

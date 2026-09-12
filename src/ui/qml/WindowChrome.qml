@@ -31,34 +31,16 @@ Item {
     }
 
     function updateBackdrop() {
-        const b = (typeof app !== "undefined" && app.backdrop) ? app.backdrop : "acrylic"
-        if (b === "none") {
-            agent.setWindowAttribute("dwm-blur", false)
-            agent.setWindowAttribute("acrylic-material", false)
-            agent.setWindowAttribute("mica", false)
-            agent.setWindowAttribute("mica-alt", false)
-            if (root.hostWindow) root.hostWindow.color = palette.window
-        } else if (b === "mica") {
-            if (root.hostWindow) root.hostWindow.color = "transparent"
-            agent.setWindowAttribute("dwm-blur", false)
-            agent.setWindowAttribute("acrylic-material", false)
-            agent.setWindowAttribute("mica-alt", false)
-            agent.setWindowAttribute("mica", true)
-        } else if (b === "mica-alt") {
-            if (root.hostWindow) root.hostWindow.color = "transparent"
-            agent.setWindowAttribute("dwm-blur", false)
-            agent.setWindowAttribute("acrylic-material", false)
-            agent.setWindowAttribute("mica", false)
-            agent.setWindowAttribute("mica-alt", true)
-        } else {
-            // "acrylic" (default) - frosted glass blur behind the window
-            if (root.hostWindow) root.hostWindow.color = "transparent"
+        if (root.hostWindow) root.hostWindow.color = "transparent"
+        if (Qt.platform.os === "windows") {
             agent.setWindowAttribute("mica", false)
             agent.setWindowAttribute("mica-alt", false)
             var ok = agent.setWindowAttribute("acrylic-material", true)
             if (!ok) {
                 agent.setWindowAttribute("dwm-blur", true)
             }
+        } else if (Qt.platform.os === "osx") {
+            agent.setWindowAttribute("glass-effect", "regular")
         }
     }
 
@@ -77,13 +59,6 @@ Item {
         target: theme
         function onSchemeChanged() {
             agent.setWindowAttribute("dark-mode", theme.dark)
-            root.updateBackdrop()
-        }
-    }
-
-    Connections {
-        target: (typeof app !== "undefined") ? app : null
-        function onBackdropChanged() {
             root.updateBackdrop()
         }
     }

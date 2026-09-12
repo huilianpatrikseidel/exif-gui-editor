@@ -1360,82 +1360,57 @@ JPEG, HEIC, raw, MP4 and MOV are read and written.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="114"/>
-        <source>Backdrop effect</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="121"/>
-        <source>Acrylic (Frosted Glass Blur)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="121"/>
-        <source>Mica (Wallpaper Tint)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="121"/>
-        <source>Mica Alt (Tabbed)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="121"/>
-        <source>None (Solid)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="139"/>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="115"/>
         <source>Language changes will take full effect upon restarting the application.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="154"/>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="130"/>
         <source>Behavior &amp; Metadata</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="161"/>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="137"/>
         <source>Treat QuickTime and MP4 timestamps as UTC (-api QuickTimeUTC=1)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="168"/>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="144"/>
         <source>Show offline city and place names in the grid</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="182"/>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="158"/>
         <source>ExifTool Engine</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="196"/>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="172"/>
         <source>Bundled ExifTool (Default)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="201"/>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="177"/>
         <source>Browse…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="208"/>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="184"/>
         <source>Status: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="221"/>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="197"/>
         <source>About EXIF GUI Editor</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="227"/>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="203"/>
         <source>Version 1.0 • Built with Qt 6 &amp; FluentWinUI3</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="237"/>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="213"/>
         <source>Choose ExifTool Executable</source>
         <translation type="unfinished"></translation>
     </message>

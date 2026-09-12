@@ -61,7 +61,7 @@ ApplicationWindow {
     Rectangle {
         anchors { top: chrome.bottom; left: parent.left; right: parent.right
                   bottom: parent.bottom }
-        visible: hasWindowKit && app.backdrop !== "none"
+        visible: hasWindowKit
         color: theme.layerFill
         topLeftRadius: theme.surfaceRadius
         topRightRadius: theme.surfaceRadius

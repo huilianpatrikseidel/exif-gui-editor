@@ -1350,82 +1350,77 @@ Suporta leitura e gravação em JPEG, HEIC, RAW, MP4 e MOV.</translation>
         <translation>Claro</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="114" />
         <source>Backdrop effect</source>
         <translation>Efeito de fundo</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="121" />
         <source>Acrylic (Frosted Glass Blur)</source>
         <translation>Acrílico (Desfoque Vidro Fosco)</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="121" />
         <source>Mica (Wallpaper Tint)</source>
         <translation>Mica (Coloração do Papel de Parede)</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="121" />
         <source>Mica Alt (Tabbed)</source>
         <translation>Mica Alt (Abas)</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="121" />
         <source>None (Solid)</source>
         <translation>Nenhum (Sólido)</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="139" />
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="115" />
         <source>Language changes will take full effect upon restarting the application.</source>
         <translation>Alterações de idioma terão efeito completo após reiniciar o aplicativo.</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="154" />
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="130" />
         <source>Behavior &amp; Metadata</source>
         <translation>Comportamento &amp; Metadados</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="161" />
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="137" />
         <source>Treat QuickTime and MP4 timestamps as UTC (-api QuickTimeUTC=1)</source>
         <translation>Tratar datas de QuickTime e MP4 como UTC (-api QuickTimeUTC=1)</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="168" />
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="144" />
         <source>Show offline city and place names in the grid</source>
         <translation>Exibir nomes offline de cidades e locais na grade</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="182" />
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="158" />
         <source>ExifTool Engine</source>
         <translation>Motor ExifTool</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="196" />
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="172" />
         <source>Bundled ExifTool (Default)</source>
         <translation>ExifTool Integrado (Padrão)</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="201" />
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="177" />
         <source>Browse…</source>
         <translation>Procurar…</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="208" />
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="184" />
         <source>Status: %1</source>
         <translation>Status: %1</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="221" />
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="197" />
         <source>About EXIF GUI Editor</source>
         <translation>Sobre o EXIF GUI Editor</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="227" />
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="203" />
         <source>Version 1.0 • Built with Qt 6 &amp; FluentWinUI3</source>
         <translation>Versão 1.0 • Desenvolvido com Qt 6 &amp; FluentWinUI3</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="237" />
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="213" />
         <source>Choose ExifTool Executable</source>
         <translation>Escolher Executável do ExifTool</translation>
     </message>
