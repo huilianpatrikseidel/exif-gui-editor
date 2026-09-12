@@ -54,8 +54,10 @@ QColor UiTheme::textOnAccentFor(bool dark) {
 }
 
 QColor UiTheme::layerFillFor(bool dark) {
-    // LayerFillColorDefault: #3A3A3A at 30% on dark, white at 50% on light.
-    return dark ? QColor(58, 58, 58, 77) : QColor(255, 255, 255, 128);
+    // Dark: rich midnight-slate (#181C24 at ~78% opacity) to preserve deep contrast
+    // and prevent washing out to flat dull grey when positioned over white backgrounds.
+    // Light: crisp luminous slate (#F5F7FA at ~80% opacity).
+    return dark ? QColor(24, 28, 36, 198) : QColor(245, 247, 250, 204);
 }
 
 QColor UiTheme::cardFillFor(bool dark) {

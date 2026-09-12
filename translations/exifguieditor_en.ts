@@ -793,32 +793,32 @@ JPEG, HEIC, raw, MP4 and MOV are read and written.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/Main.qml" line="159"/>
+        <location filename="../src/ui/qml/Main.qml" line="167"/>
         <source>Write changes</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/Main.qml" line="167"/>
+        <location filename="../src/ui/qml/Main.qml" line="175"/>
         <source>Writing</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/Main.qml" line="184"/>
+        <location filename="../src/ui/qml/Main.qml" line="192"/>
         <source>Writing %1 of %2 — %3</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/Main.qml" line="187"/>
+        <location filename="../src/ui/qml/Main.qml" line="195"/>
         <source>Preparing…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/Main.qml" line="205"/>
+        <location filename="../src/ui/qml/Main.qml" line="213"/>
         <source>This file: %1%</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/Main.qml" line="221"/>
+        <location filename="../src/ui/qml/Main.qml" line="229"/>
         <source>Export finished</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1381,37 +1381,12 @@ JPEG, HEIC, raw, MP4 and MOV are read and written.</source>
     </message>
     <message>
         <location filename="../src/ui/qml/SettingsDialog.qml" line="158"/>
-        <source>ExifTool Engine</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="172"/>
-        <source>Bundled ExifTool (Default)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="177"/>
-        <source>Browse…</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="184"/>
-        <source>Status: %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="197"/>
         <source>About EXIF GUI Editor</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="203"/>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="164"/>
         <source>Version 1.0 • Built with Qt 6 &amp; FluentWinUI3</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="213"/>
-        <source>Choose ExifTool Executable</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -1436,27 +1411,27 @@ JPEG, HEIC, raw, MP4 and MOV are read and written.</source>
 <context>
     <name>TitleBar</name>
     <message>
-        <location filename="../src/ui/qml/TitleBar.qml" line="65"/>
+        <location filename="../src/ui/qml/TitleBar.qml" line="76"/>
         <source>Settings</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/TitleBar.qml" line="71"/>
+        <location filename="../src/ui/qml/TitleBar.qml" line="82"/>
         <source>Minimise</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/TitleBar.qml" line="78"/>
+        <location filename="../src/ui/qml/TitleBar.qml" line="89"/>
         <source>Restore</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/TitleBar.qml" line="78"/>
+        <location filename="../src/ui/qml/TitleBar.qml" line="89"/>
         <source>Maximise</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/TitleBar.qml" line="84"/>
+        <location filename="../src/ui/qml/TitleBar.qml" line="95"/>
         <source>Close</source>
         <translation type="unfinished"></translation>
     </message>

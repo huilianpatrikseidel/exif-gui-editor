@@ -43,9 +43,20 @@ Item {
         agent.setSystemButton(WindowAgent.Close, closeButton)
     }
 
+    Rectangle {
+        anchors.fill: parent
+        color: theme.dark ? Qt.rgba(0.09, 0.11, 0.14, 0.65) : Qt.rgba(0.96, 0.97, 0.99, 0.65)
+
+        Rectangle {
+            anchors.fill: parent
+            color: Qt.rgba(palette.highlight.r, palette.highlight.g, palette.highlight.b, theme.dark ? 0.05 : 0.03)
+        }
+    }
+
     RowLayout {
         anchors.fill: parent
         spacing: 0
+        z: 1
 
         Item { Layout.preferredWidth: theme.spacingM }
 

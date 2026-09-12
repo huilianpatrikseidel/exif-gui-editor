@@ -147,75 +147,25 @@ Dialog {
             onToggled: app.showPlaceNames = checked
         }
 
-        Rectangle {
-            Layout.fillWidth: true
-            height: 1
-            color: Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.1)
-        }
-
-        // --- Section: ExifTool Engine ---
-        Label {
-            text: qsTr("ExifTool Engine")
-            font.pixelSize: theme.bodySize
-            font.bold: true
-            opacity: theme.textSecondaryOpacity
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: theme.spacingS
-
-            TextField {
-                id: exifPathField
+            Rectangle {
                 Layout.fillWidth: true
-                font.pixelSize: theme.captionSize
-                placeholderText: qsTr("Bundled ExifTool (Default)")
-                text: app.exifToolPath
-                onEditingFinished: app.exifToolPath = text
+                height: 1
+                color: Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.1)
             }
-            Button {
-                text: qsTr("Browse…")
+
+            // --- Section: About ---
+            Label {
+                text: qsTr("About EXIF GUI Editor")
                 font.pixelSize: theme.captionSize
-                onClicked: exifToolFileDialog.open()
+                opacity: theme.textSecondaryOpacity
+                Layout.alignment: Qt.AlignHCenter
             }
-        }
-
-        Label {
-            text: qsTr("Status: %1").arg(app.exifToolStatus)
-            font.pixelSize: theme.captionSize
-            opacity: theme.textSecondaryOpacity
-        }
-
-        Rectangle {
-            Layout.fillWidth: true
-            height: 1
-            color: Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.1)
-        }
-
-        // --- Section: About ---
-        Label {
-            text: qsTr("About EXIF GUI Editor")
-            font.pixelSize: theme.captionSize
-            opacity: theme.textSecondaryOpacity
-            Layout.alignment: Qt.AlignHCenter
-        }
-        Label {
-            text: qsTr("Version 1.0 • Built with Qt 6 & FluentWinUI3")
-            font.pixelSize: theme.captionSize
-            opacity: theme.textSecondaryOpacity
-            Layout.alignment: Qt.AlignHCenter
-        }
-    }
-}
-
-    FileDialog {
-        id: exifToolFileDialog
-        title: qsTr("Choose ExifTool Executable")
-        nameFilters: ["Executables (exiftool.exe)", "All files (*)"]
-        onAccepted: {
-            const path = selectedFile.toString().replace(/^file:\/\/\//, "")
-            app.exifToolPath = path
-            exifPathField.text = path
+            Label {
+                text: qsTr("Version 1.0 • Built with Qt 6 & FluentWinUI3")
+                font.pixelSize: theme.captionSize
+                opacity: theme.textSecondaryOpacity
+                Layout.alignment: Qt.AlignHCenter
+            }
         }
     }
 }

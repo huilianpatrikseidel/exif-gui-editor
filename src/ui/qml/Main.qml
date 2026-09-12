@@ -65,6 +65,14 @@ ApplicationWindow {
         color: theme.layerFill
         topLeftRadius: theme.surfaceRadius
         topRightRadius: theme.surfaceRadius
+
+        // Subtle accent tint wash ("corzinha de leve") harmonizing with the Windows accent color
+        Rectangle {
+            anchors.fill: parent
+            topLeftRadius: parent.topLeftRadius
+            topRightRadius: parent.topRightRadius
+            color: Qt.rgba(palette.highlight.r, palette.highlight.g, palette.highlight.b, theme.dark ? 0.07 : 0.04)
+        }
     }
 
     StackLayout {
