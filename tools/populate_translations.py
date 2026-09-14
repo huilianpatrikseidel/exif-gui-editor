@@ -442,6 +442,16 @@ translations_pt_BR = {
     "About EXIF GUI Editor": "Sobre o EXIF GUI Editor",
     "Version 1.0 • Built with Qt 6 & FluentWinUI3":
         "Versão 1.0 • Desenvolvido com Qt 6 & FluentWinUI3",
+    "Version %1 (Build %2) • Built with Qt 6 & FluentWinUI3":
+        "Versão %1 (Compilação %2) • Desenvolvido com Qt 6 & FluentWinUI3",
+    "License: GNU Lesser General Public License v3 (LGPL v3)":
+        "Licença: GNU Lesser General Public License v3 (LGPL v3)",
+    "Powered by ExifTool by Phil Harvey":
+        "Powered by ExifTool by Phil Harvey",
+    "ExifTool is open-source software distributed under the Perl Artistic License or GNU GPL.":
+        "O ExifTool é um software de código aberto distribuído sob a Perl Artistic License ou GNU GPL.",
+    "Third-Party Licenses & Dependencies":
+        "Licenças de Terceiros & Dependências",
     "Choose ExifTool Executable": "Escolher Executável do ExifTool",
     "Appearance & Personalization": "Aparência & Personalização",
     "Backdrop effect": "Efeito de fundo",

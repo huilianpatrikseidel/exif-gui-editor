@@ -4,33 +4,33 @@
 <context>
     <name>AppController</name>
     <message>
-        <location filename="../src/ui/AppController.cpp" line="86"/>
+        <location filename="../src/ui/AppController.cpp" line="87"/>
         <source>ExifTool unavailable</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/AppController.cpp" line="120"/>
-        <location filename="../src/ui/AppController.cpp" line="554"/>
+        <location filename="../src/ui/AppController.cpp" line="121"/>
+        <location filename="../src/ui/AppController.cpp" line="555"/>
         <source>Cannot start ExifTool</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/AppController.cpp" line="125"/>
+        <location filename="../src/ui/AppController.cpp" line="126"/>
         <source>ExifTool %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/AppController.cpp" line="126"/>
+        <location filename="../src/ui/AppController.cpp" line="127"/>
         <source>ExifTool not found</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/AppController.cpp" line="145"/>
+        <location filename="../src/ui/AppController.cpp" line="146"/>
         <source>No files loaded.</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/ui/AppController.cpp" line="147"/>
+        <location filename="../src/ui/AppController.cpp" line="148"/>
         <source>%n file(s)</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -38,7 +38,7 @@
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/ui/AppController.cpp" line="151"/>
+        <location filename="../src/ui/AppController.cpp" line="152"/>
         <source>%n cannot be written</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -46,7 +46,7 @@
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/ui/AppController.cpp" line="158"/>
+        <location filename="../src/ui/AppController.cpp" line="159"/>
         <source>%n file(s) will change</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -54,17 +54,17 @@
         </translation>
     </message>
     <message>
-        <location filename="../src/ui/AppController.cpp" line="161"/>
+        <location filename="../src/ui/AppController.cpp" line="162"/>
         <source> to rewrite</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/AppController.cpp" line="167"/>
+        <location filename="../src/ui/AppController.cpp" line="168"/>
         <source>Reading metadata…</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/ui/AppController.cpp" line="169"/>
+        <location filename="../src/ui/AppController.cpp" line="170"/>
         <source>%n file(s) loaded</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -72,22 +72,22 @@
         </translation>
     </message>
     <message>
-        <location filename="../src/ui/AppController.cpp" line="262"/>
+        <location filename="../src/ui/AppController.cpp" line="263"/>
         <source>Click the map to choose a position.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/AppController.cpp" line="270"/>
+        <location filename="../src/ui/AppController.cpp" line="271"/>
         <source>Every file here already carries a position.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/AppController.cpp" line="271"/>
+        <location filename="../src/ui/AppController.cpp" line="272"/>
         <source>No file is close enough in time to be given a position.</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/ui/AppController.cpp" line="273"/>
+        <location filename="../src/ui/AppController.cpp" line="274"/>
         <source>%n file(s) will get a position.</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -95,17 +95,17 @@
         </translation>
     </message>
     <message>
-        <location filename="../src/ui/AppController.cpp" line="315"/>
+        <location filename="../src/ui/AppController.cpp" line="316"/>
         <source>Map unavailable</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/AppController.cpp" line="316"/>
+        <location filename="../src/ui/AppController.cpp" line="317"/>
         <source>The map needs Qt Location, which is not present in this installation. Everything else, including the track log and interpolation, works without it.</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/ui/AppController.cpp" line="349"/>
+        <location filename="../src/ui/AppController.cpp" line="350"/>
         <source>%n file(s) will be rewritten in place, %1 in total.
 
 The originals are replaced. Continue?</source>
@@ -115,7 +115,7 @@ The originals are replaced. Continue?</source>
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/ui/AppController.cpp" line="361"/>
+        <location filename="../src/ui/AppController.cpp" line="362"/>
         <source>%n of these file(s) were already written once in this session.
 
 This is a relative adjustment, so it applies on top of the change already made rather than replacing it.
@@ -127,27 +127,27 @@ This is a relative adjustment, so it applies on top of the change already made r
         </translation>
     </message>
     <message>
-        <location filename="../src/ui/AppController.cpp" line="449"/>
+        <location filename="../src/ui/AppController.cpp" line="450"/>
         <source>Every date will be removed as well. Photos will no longer know when they were taken.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/AppController.cpp" line="454"/>
+        <location filename="../src/ui/AppController.cpp" line="455"/>
         <source>A video keeps its QuickTime creation date either way - it is part of the file&apos;s structure, not metadata.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/AppController.cpp" line="510"/>
+        <location filename="../src/ui/AppController.cpp" line="511"/>
         <source>Every file matches.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/AppController.cpp" line="512"/>
+        <location filename="../src/ui/AppController.cpp" line="513"/>
         <source>No file matches. Nothing will be written.</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/ui/AppController.cpp" line="513"/>
+        <location filename="../src/ui/AppController.cpp" line="514"/>
         <source>%n file(s) hidden.</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -155,12 +155,12 @@ This is a relative adjustment, so it applies on top of the change already made r
         </translation>
     </message>
     <message>
-        <location filename="../src/ui/AppController.cpp" line="547"/>
+        <location filename="../src/ui/AppController.cpp" line="548"/>
         <source>Not enough space</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/ui/AppController.cpp" line="598"/>
+        <location filename="../src/ui/AppController.cpp" line="599"/>
         <source>Cancelled after %n file(s).</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -168,7 +168,7 @@ This is a relative adjustment, so it applies on top of the change already made r
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/ui/AppController.cpp" line="600"/>
+        <location filename="../src/ui/AppController.cpp" line="601"/>
         <source>%n written</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -176,7 +176,7 @@ This is a relative adjustment, so it applies on top of the change already made r
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/ui/AppController.cpp" line="602"/>
+        <location filename="../src/ui/AppController.cpp" line="603"/>
         <source>%n failed — see the tiles marked in red</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -429,6 +429,25 @@ JPEG, HEIC, raw, MP4 and MOV are read and written.</source>
     </message>
 </context>
 <context>
+    <name>FileGrid</name>
+    <message>
+        <location filename="../src/ui/qml/FileGrid.qml" line="73"/>
+        <source>No matching files</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/qml/FileGrid.qml" line="82"/>
+        <source>No files match the current filter criteria.
+Nothing will be written during export.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/qml/FileGrid.qml" line="90"/>
+        <source>Clear filters</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>FileGridModel</name>
     <message>
         <location filename="../src/ui/FileGridModel.cpp" line="263"/>
@@ -479,7 +498,7 @@ JPEG, HEIC, raw, MP4 and MOV are read and written.</source>
 <context>
     <name>FileTile</name>
     <message>
-        <location filename="../src/ui/qml/FileTile.qml" line="52"/>
+        <location filename="../src/ui/qml/FileTile.qml" line="53"/>
         <source>Location: %1</source>
         <translation type="unfinished"></translation>
     </message>
@@ -515,53 +534,79 @@ JPEG, HEIC, raw, MP4 and MOV are read and written.</source>
 <context>
     <name>FilterBar</name>
     <message>
-        <location filename="../src/ui/qml/FilterBar.qml" line="37"/>
+        <location filename="../src/ui/qml/FilterBar.qml" line="55"/>
         <source>All</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/FilterBar.qml" line="44"/>
+        <location filename="../src/ui/qml/FilterBar.qml" line="63"/>
         <source>Photos</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/FilterBar.qml" line="51"/>
+        <location filename="../src/ui/qml/FilterBar.qml" line="71"/>
         <source>Videos</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/FilterBar.qml" line="70"/>
+        <location filename="../src/ui/qml/FilterBar.qml" line="93"/>
         <source>Camera</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/FilterBar.qml" line="71"/>
+        <location filename="../src/ui/qml/FilterBar.qml" line="94"/>
         <source>Any camera</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/FilterBar.qml" line="85"/>
-        <source>Search by name…</source>
+        <location filename="../src/ui/qml/FilterBar.qml" line="109"/>
+        <source>Search name…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/FilterBar.qml" line="107"/>
-        <source>From:</source>
+        <location filename="../src/ui/qml/FilterBar.qml" line="142"/>
+        <source>Filter by date</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/FilterBar.qml" line="115"/>
-        <location filename="../src/ui/qml/FilterBar.qml" line="135"/>
-        <source>yyyy-mm-dd</source>
+        <location filename="../src/ui/qml/FilterBar.qml" line="157"/>
+        <source>Date</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/FilterBar.qml" line="127"/>
-        <source>To:</source>
+        <location filename="../src/ui/qml/FilterBar.qml" line="260"/>
+        <source>Filter by Date</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/FilterBar.qml" line="148"/>
+        <location filename="../src/ui/qml/FilterBar.qml" line="278"/>
+        <source>From: </source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/qml/FilterBar.qml" line="278"/>
+        <location filename="../src/ui/qml/FilterBar.qml" line="297"/>
+        <source>Any</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/qml/FilterBar.qml" line="297"/>
+        <source>To: </source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/qml/FilterBar.qml" line="317"/>
+        <source>Today</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/qml/FilterBar.qml" line="516"/>
+        <source>Done</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/qml/FilterBar.qml" line="345"/>
+        <location filename="../src/ui/qml/FilterBar.qml" line="530"/>
         <source>Clear</source>
         <translation type="unfinished"></translation>
     </message>
@@ -739,48 +784,48 @@ JPEG, HEIC, raw, MP4 and MOV are read and written.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/sections/LocationSection.qml" line="129"/>
+        <location filename="../src/ui/qml/sections/LocationSection.qml" line="132"/>
         <source>Between two fixes, at most</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/sections/LocationSection.qml" line="135"/>
-        <location filename="../src/ui/qml/sections/LocationSection.qml" line="147"/>
+        <location filename="../src/ui/qml/sections/LocationSection.qml" line="138"/>
+        <location filename="../src/ui/qml/sections/LocationSection.qml" line="152"/>
         <source> min</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/sections/LocationSection.qml" line="141"/>
+        <location filename="../src/ui/qml/sections/LocationSection.qml" line="146"/>
         <source>Beyond the ends, at most</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/sections/LocationSection.qml" line="163"/>
+        <location filename="../src/ui/qml/sections/LocationSection.qml" line="168"/>
         <source>Show the map</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/sections/LocationSection.qml" line="169"/>
+        <location filename="../src/ui/qml/sections/LocationSection.qml" line="174"/>
         <source>Show place names in the grid</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/sections/LocationSection.qml" line="174"/>
+        <location filename="../src/ui/qml/sections/LocationSection.qml" line="179"/>
         <source>Looks up the town each position falls in, using the database bundled with ExifTool. Nothing is written into the files, and nothing is sent over the network.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/sections/LocationSection.qml" line="191"/>
+        <location filename="../src/ui/qml/sections/LocationSection.qml" line="196"/>
         <source>Choose a track log</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/sections/LocationSection.qml" line="193"/>
+        <location filename="../src/ui/qml/sections/LocationSection.qml" line="198"/>
         <source>GPS track logs (*.gpx *.kml *.tcx *.log *.txt *.csv *.json)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/sections/LocationSection.qml" line="194"/>
+        <location filename="../src/ui/qml/sections/LocationSection.qml" line="199"/>
         <source>All files (*)</source>
         <translation type="unfinished"></translation>
     </message>
@@ -793,32 +838,32 @@ JPEG, HEIC, raw, MP4 and MOV are read and written.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/Main.qml" line="167"/>
+        <location filename="../src/ui/qml/Main.qml" line="168"/>
         <source>Write changes</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/Main.qml" line="175"/>
+        <location filename="../src/ui/qml/Main.qml" line="176"/>
         <source>Writing</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/Main.qml" line="192"/>
+        <location filename="../src/ui/qml/Main.qml" line="193"/>
         <source>Writing %1 of %2 — %3</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/Main.qml" line="195"/>
+        <location filename="../src/ui/qml/Main.qml" line="196"/>
         <source>Preparing…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/Main.qml" line="213"/>
+        <location filename="../src/ui/qml/Main.qml" line="214"/>
         <source>This file: %1%</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/Main.qml" line="229"/>
+        <location filename="../src/ui/qml/Main.qml" line="230"/>
         <source>Export finished</source>
         <translation type="unfinished"></translation>
     </message>
@@ -826,7 +871,7 @@ JPEG, HEIC, raw, MP4 and MOV are read and written.</source>
 <context>
     <name>MapPanel</name>
     <message numerus="yes">
-        <location filename="../src/ui/qml/MapPanel.qml" line="90"/>
+        <location filename="../src/ui/qml/MapPanel.qml" line="91"/>
         <source>%1 — %n file(s)</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -834,7 +879,7 @@ JPEG, HEIC, raw, MP4 and MOV are read and written.</source>
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/ui/qml/MapPanel.qml" line="92"/>
+        <location filename="../src/ui/qml/MapPanel.qml" line="93"/>
         <source>%n file(s)</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -842,22 +887,22 @@ JPEG, HEIC, raw, MP4 and MOV are read and written.</source>
         </translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/MapPanel.qml" line="153"/>
+        <location filename="../src/ui/qml/MapPanel.qml" line="154"/>
         <source>Pin: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/MapPanel.qml" line="154"/>
+        <location filename="../src/ui/qml/MapPanel.qml" line="155"/>
         <source>Pin: %1, %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/MapPanel.qml" line="185"/>
+        <location filename="../src/ui/qml/MapPanel.qml" line="186"/>
         <source>Fit to files</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/MapPanel.qml" line="190"/>
+        <location filename="../src/ui/qml/MapPanel.qml" line="191"/>
         <source>Remove pin</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1329,64 +1374,84 @@ JPEG, HEIC, raw, MP4 and MOV are read and written.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="57"/>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="60"/>
         <source>Appearance &amp; Personalization</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="70"/>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="73"/>
         <source>Language</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="77"/>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="99"/>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="80"/>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="102"/>
         <source>System Default</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="92"/>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="95"/>
         <source>Theme</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="99"/>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="102"/>
         <source>Dark</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="99"/>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="102"/>
         <source>Light</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="115"/>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="118"/>
         <source>Language changes will take full effect upon restarting the application.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="130"/>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="133"/>
         <source>Behavior &amp; Metadata</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="137"/>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="140"/>
         <source>Treat QuickTime and MP4 timestamps as UTC (-api QuickTimeUTC=1)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="144"/>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="147"/>
         <source>Show offline city and place names in the grid</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="158"/>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="161"/>
         <source>About EXIF GUI Editor</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="164"/>
-        <source>Version 1.0 • Built with Qt 6 &amp; FluentWinUI3</source>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="169"/>
+        <source>Version %1 (Build %2) • Built with Qt 6 &amp; FluentWinUI3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="176"/>
+        <source>License: GNU Lesser General Public License v3 (LGPL v3)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="200"/>
+        <source>Powered by ExifTool by Phil Harvey</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="214"/>
+        <source>ExifTool is open-source software distributed under the Perl Artistic License or GNU GPL.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="226"/>
+        <source>Third-Party Licenses &amp; Dependencies</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -1416,22 +1481,22 @@ JPEG, HEIC, raw, MP4 and MOV are read and written.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/TitleBar.qml" line="82"/>
+        <location filename="../src/ui/qml/TitleBar.qml" line="83"/>
         <source>Minimise</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/TitleBar.qml" line="89"/>
+        <location filename="../src/ui/qml/TitleBar.qml" line="91"/>
         <source>Restore</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/TitleBar.qml" line="89"/>
+        <location filename="../src/ui/qml/TitleBar.qml" line="91"/>
         <source>Maximise</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/TitleBar.qml" line="95"/>
+        <location filename="../src/ui/qml/TitleBar.qml" line="98"/>
         <source>Close</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1477,57 +1542,57 @@ JPEG, HEIC, raw, MP4 and MOV are read and written.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/sections/WatermarkSection.qml" line="40"/>
+        <location filename="../src/ui/qml/sections/WatermarkSection.qml" line="42"/>
         <source>Insert:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/sections/WatermarkSection.qml" line="74"/>
+        <location filename="../src/ui/qml/sections/WatermarkSection.qml" line="85"/>
         <source>Position</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/sections/WatermarkSection.qml" line="81"/>
+        <location filename="../src/ui/qml/sections/WatermarkSection.qml" line="92"/>
         <source>Bottom-Right</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/sections/WatermarkSection.qml" line="82"/>
+        <location filename="../src/ui/qml/sections/WatermarkSection.qml" line="93"/>
         <source>Bottom-Left</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/sections/WatermarkSection.qml" line="83"/>
+        <location filename="../src/ui/qml/sections/WatermarkSection.qml" line="94"/>
         <source>Top-Right</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/sections/WatermarkSection.qml" line="84"/>
+        <location filename="../src/ui/qml/sections/WatermarkSection.qml" line="95"/>
         <source>Top-Left</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/sections/WatermarkSection.qml" line="85"/>
+        <location filename="../src/ui/qml/sections/WatermarkSection.qml" line="96"/>
         <source>Center</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/sections/WatermarkSection.qml" line="96"/>
+        <location filename="../src/ui/qml/sections/WatermarkSection.qml" line="107"/>
         <source>Size: </source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/sections/WatermarkSection.qml" line="120"/>
+        <location filename="../src/ui/qml/sections/WatermarkSection.qml" line="128"/>
         <source>Opacity: </source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/sections/WatermarkSection.qml" line="137"/>
+        <location filename="../src/ui/qml/sections/WatermarkSection.qml" line="145"/>
         <source>Contrast shadow</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/sections/WatermarkSection.qml" line="145"/>
+        <location filename="../src/ui/qml/sections/WatermarkSection.qml" line="152"/>
         <source>Watermarks are stamped directly onto JPEG photos. Original EXIF and metadata are preserved.</source>
         <translation type="unfinished"></translation>
     </message>

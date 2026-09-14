@@ -3,93 +3,93 @@
 <context>
     <name>AppController</name>
     <message>
-        <location filename="../src/ui/AppController.cpp" line="86" />
+        <location filename="../src/ui/AppController.cpp" line="87" />
         <source>ExifTool unavailable</source>
         <translation>ExifTool indisponível</translation>
     </message>
     <message>
-        <location filename="../src/ui/AppController.cpp" line="120" />
-        <location filename="../src/ui/AppController.cpp" line="554" />
+        <location filename="../src/ui/AppController.cpp" line="121" />
+        <location filename="../src/ui/AppController.cpp" line="555" />
         <source>Cannot start ExifTool</source>
         <translation>Não foi possível iniciar o ExifTool</translation>
     </message>
     <message>
-        <location filename="../src/ui/AppController.cpp" line="125" />
+        <location filename="../src/ui/AppController.cpp" line="126" />
         <source>ExifTool %1</source>
         <translation>ExifTool %1</translation>
     </message>
     <message>
-        <location filename="../src/ui/AppController.cpp" line="126" />
+        <location filename="../src/ui/AppController.cpp" line="127" />
         <source>ExifTool not found</source>
         <translation>ExifTool não encontrado</translation>
     </message>
     <message>
-        <location filename="../src/ui/AppController.cpp" line="145" />
+        <location filename="../src/ui/AppController.cpp" line="146" />
         <source>No files loaded.</source>
         <translation>Nenhum arquivo carregado.</translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/ui/AppController.cpp" line="147" />
+        <location filename="../src/ui/AppController.cpp" line="148" />
         <source>%n file(s)</source>
         <translation><numerusform>%n arquivo</numerusform><numerusform>%n arquivos</numerusform></translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/ui/AppController.cpp" line="151" />
+        <location filename="../src/ui/AppController.cpp" line="152" />
         <source>%n cannot be written</source>
         <translation><numerusform>%n não pode ser gravado</numerusform><numerusform>%n não podem ser gravados</numerusform></translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/ui/AppController.cpp" line="158" />
+        <location filename="../src/ui/AppController.cpp" line="159" />
         <source>%n file(s) will change</source>
         <translation><numerusform>%n arquivo será modificado</numerusform><numerusform>%n arquivos serão modificados</numerusform></translation>
     </message>
     <message>
-        <location filename="../src/ui/AppController.cpp" line="161" />
+        <location filename="../src/ui/AppController.cpp" line="162" />
         <source> to rewrite</source>
         <translation> para regravar</translation>
     </message>
     <message>
-        <location filename="../src/ui/AppController.cpp" line="167" />
+        <location filename="../src/ui/AppController.cpp" line="168" />
         <source>Reading metadata…</source>
         <translation>Lendo metadados…</translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/ui/AppController.cpp" line="169" />
+        <location filename="../src/ui/AppController.cpp" line="170" />
         <source>%n file(s) loaded</source>
         <translation><numerusform>%n arquivo carregado</numerusform><numerusform>%n arquivos carregados</numerusform></translation>
     </message>
     <message>
-        <location filename="../src/ui/AppController.cpp" line="262" />
+        <location filename="../src/ui/AppController.cpp" line="263" />
         <source>Click the map to choose a position.</source>
         <translation>Clique no mapa para escolher uma localização.</translation>
     </message>
     <message>
-        <location filename="../src/ui/AppController.cpp" line="270" />
+        <location filename="../src/ui/AppController.cpp" line="271" />
         <source>Every file here already carries a position.</source>
         <translation>Todos os arquivos já possuem localização.</translation>
     </message>
     <message>
-        <location filename="../src/ui/AppController.cpp" line="271" />
+        <location filename="../src/ui/AppController.cpp" line="272" />
         <source>No file is close enough in time to be given a position.</source>
         <translation>Nenhum arquivo está próximo o suficiente no tempo para receber uma localização.</translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/ui/AppController.cpp" line="273" />
+        <location filename="../src/ui/AppController.cpp" line="274" />
         <source>%n file(s) will get a position.</source>
         <translation><numerusform>%n arquivo receberá uma localização.</numerusform><numerusform>%n arquivos receberão uma localização.</numerusform></translation>
     </message>
     <message>
-        <location filename="../src/ui/AppController.cpp" line="315" />
+        <location filename="../src/ui/AppController.cpp" line="316" />
         <source>Map unavailable</source>
         <translation>Mapa indisponível</translation>
     </message>
     <message>
-        <location filename="../src/ui/AppController.cpp" line="316" />
+        <location filename="../src/ui/AppController.cpp" line="317" />
         <source>The map needs Qt Location, which is not present in this installation. Everything else, including the track log and interpolation, works without it.</source>
         <translation>O mapa requer o módulo Qt Location, que não está presente nesta instalação. Todas as outras funções (incluindo trilhas GPX e interpolação) continuam funcionando normalmente.</translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/ui/AppController.cpp" line="349" />
+        <location filename="../src/ui/AppController.cpp" line="350" />
         <source>%n file(s) will be rewritten in place, %1 in total.
 
 The originals are replaced. Continue?</source>
@@ -100,7 +100,7 @@ Os arquivos originais serão substituídos. Continuar?</numerusform><numerusform
 Os arquivos originais serão substituídos. Continuar?</numerusform></translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/ui/AppController.cpp" line="361" />
+        <location filename="../src/ui/AppController.cpp" line="362" />
         <source>%n of these file(s) were already written once in this session.
 
 This is a relative adjustment, so it applies on top of the change already made rather than replacing it.
@@ -117,47 +117,47 @@ Este é um ajuste relativo, portanto será aplicado sobre as alterações já fe
 </numerusform></translation>
     </message>
     <message>
-        <location filename="../src/ui/AppController.cpp" line="449" />
+        <location filename="../src/ui/AppController.cpp" line="450" />
         <source>Every date will be removed as well. Photos will no longer know when they were taken.</source>
         <translation>Todas as datas também serão removidas. As fotos não conterão mais o momento em que foram tiradas.</translation>
     </message>
     <message>
-        <location filename="../src/ui/AppController.cpp" line="454" />
+        <location filename="../src/ui/AppController.cpp" line="455" />
         <source>A video keeps its QuickTime creation date either way - it is part of the file's structure, not metadata.</source>
         <translation>Vídeos mantêm sua data de criação QuickTime de qualquer forma — ela faz parte da estrutura do arquivo, não dos metadados.</translation>
     </message>
     <message>
-        <location filename="../src/ui/AppController.cpp" line="510" />
+        <location filename="../src/ui/AppController.cpp" line="511" />
         <source>Every file matches.</source>
         <translation>Todos os arquivos correspondem ao filtro.</translation>
     </message>
     <message>
-        <location filename="../src/ui/AppController.cpp" line="512" />
+        <location filename="../src/ui/AppController.cpp" line="513" />
         <source>No file matches. Nothing will be written.</source>
         <translation>Nenhum arquivo corresponde ao filtro. Nada será gravado.</translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/ui/AppController.cpp" line="513" />
+        <location filename="../src/ui/AppController.cpp" line="514" />
         <source>%n file(s) hidden.</source>
         <translation><numerusform>%n arquivo oculto.</numerusform><numerusform>%n arquivos ocultos.</numerusform></translation>
     </message>
     <message>
-        <location filename="../src/ui/AppController.cpp" line="547" />
+        <location filename="../src/ui/AppController.cpp" line="548" />
         <source>Not enough space</source>
         <translation>Espaço insuficiente em disco</translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/ui/AppController.cpp" line="598" />
+        <location filename="../src/ui/AppController.cpp" line="599" />
         <source>Cancelled after %n file(s).</source>
         <translation><numerusform>Cancelado após %n arquivo.</numerusform><numerusform>Cancelado após %n arquivos.</numerusform></translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/ui/AppController.cpp" line="600" />
+        <location filename="../src/ui/AppController.cpp" line="601" />
         <source>%n written</source>
         <translation><numerusform>%n gravado com sucesso</numerusform><numerusform>%n gravados com sucesso</numerusform></translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/ui/AppController.cpp" line="602" />
+        <location filename="../src/ui/AppController.cpp" line="603" />
         <source>%n failed — see the tiles marked in red</source>
         <translation><numerusform>%n falhou — veja o item marcado em vermelho</numerusform><numerusform>%n falharam — veja os itens marcados em vermelho</numerusform></translation>
     </message>
@@ -408,6 +408,26 @@ Suporta leitura e gravação em JPEG, HEIC, RAW, MP4 e MOV.</translation>
     </message>
 </context>
 <context>
+    <name>FileGrid</name>
+    <message>
+        <location filename="../src/ui/qml/FileGrid.qml" line="73" />
+        <source>No matching files</source>
+        <translation>Nenhum arquivo correspondente</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/qml/FileGrid.qml" line="82" />
+        <source>No files match the current filter criteria.
+Nothing will be written during export.</source>
+        <translation>Nenhum arquivo corresponde aos filtros atuais.
+Nada será gravado durante a exportação.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/qml/FileGrid.qml" line="90" />
+        <source>Clear filters</source>
+        <translation>Limpar filtros</translation>
+    </message>
+</context>
+<context>
     <name>FileGridModel</name>
     <message>
         <location filename="../src/ui/FileGridModel.cpp" line="263" />
@@ -458,7 +478,7 @@ Suporta leitura e gravação em JPEG, HEIC, RAW, MP4 e MOV.</translation>
 <context>
     <name>FileTile</name>
     <message>
-        <location filename="../src/ui/qml/FileTile.qml" line="52" />
+        <location filename="../src/ui/qml/FileTile.qml" line="53" />
         <source>Location: %1</source>
         <translation>Localização: %1</translation>
     </message>
@@ -494,104 +514,101 @@ Suporta leitura e gravação em JPEG, HEIC, RAW, MP4 e MOV.</translation>
 <context>
     <name>FilterBar</name>
     <message>
-        <location filename="../src/ui/qml/FilterBar.qml" line="37" />
+        <location filename="../src/ui/qml/FilterBar.qml" line="55" />
         <source>All</source>
         <translation>Todos</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/FilterBar.qml" line="44" />
+        <location filename="../src/ui/qml/FilterBar.qml" line="63" />
         <source>Photos</source>
         <translation>Fotos</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/FilterBar.qml" line="51" />
+        <location filename="../src/ui/qml/FilterBar.qml" line="71" />
         <source>Videos</source>
         <translation>Vídeos</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/FilterBar.qml" line="70" />
+        <location filename="../src/ui/qml/FilterBar.qml" line="93" />
         <source>Camera</source>
         <translation>Câmera</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/FilterBar.qml" line="71" />
+        <location filename="../src/ui/qml/FilterBar.qml" line="94" />
         <source>Any camera</source>
         <translation>Qualquer câmera</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/FilterBar.qml" line="85" />
         <source>Search by name…</source>
         <translation>Buscar por nome…</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/FilterBar.qml" line="107" />
         <source>From:</source>
         <translation>De:</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/FilterBar.qml" line="115" />
-        <location filename="../src/ui/qml/FilterBar.qml" line="135" />
         <source>yyyy-mm-dd</source>
         <translation>aaaa-mm-dd</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/FilterBar.qml" line="127" />
         <source>To:</source>
         <translation>Até:</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/FilterBar.qml" line="148" />
+        <location filename="../src/ui/qml/FilterBar.qml" line="345" />
+        <location filename="../src/ui/qml/FilterBar.qml" line="530" />
         <source>Clear</source>
         <translation>Limpar</translation>
     </message>
     <message>
+        <location filename="../src/ui/qml/FilterBar.qml" line="157" />
         <source>Date</source>
         <translation>Data</translation>
     </message>
     <message>
+        <location filename="../src/ui/qml/FilterBar.qml" line="109" />
+        <source>Search name…</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="../src/ui/qml/FilterBar.qml" line="142" />
         <source>Filter by date</source>
         <translation>Filtrar por data</translation>
     </message>
     <message>
+        <location filename="../src/ui/qml/FilterBar.qml" line="260" />
         <source>Filter by Date</source>
         <translation>Filtrar por data</translation>
     </message>
     <message>
+        <location filename="../src/ui/qml/FilterBar.qml" line="278" />
         <source>From: </source>
         <translation>De: </translation>
     </message>
     <message>
+        <location filename="../src/ui/qml/FilterBar.qml" line="297" />
         <source>To: </source>
         <translation>Até: </translation>
     </message>
     <message>
+        <location filename="../src/ui/qml/FilterBar.qml" line="317" />
+        <source>Today</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="../src/ui/qml/FilterBar.qml" line="278" />
+        <location filename="../src/ui/qml/FilterBar.qml" line="297" />
         <source>Any</source>
         <translation>Qualquer</translation>
     </message>
     <message>
         <source>Clear date</source>
-        <translation>Limpar data</translation>
+        <translation type="vanished">Limpar data</translation>
     </message>
     <message>
+        <location filename="../src/ui/qml/FilterBar.qml" line="516" />
         <source>Done</source>
         <translation>Concluir</translation>
-    </message>
-</context>
-<context>
-    <name>FileGrid</name>
-    <message>
-        <source>No matching files</source>
-        <translation>Nenhum arquivo correspondente</translation>
-    </message>
-    <message>
-        <source>No files match the current filter criteria.
-Nothing will be written during export.</source>
-        <translation>Nenhum arquivo corresponde aos filtros atuais.
-Nada será gravado durante a exportação.</translation>
-    </message>
-    <message>
-        <source>Clear filters</source>
-        <translation>Limpar filtros</translation>
     </message>
 </context>
 <context>
@@ -767,48 +784,48 @@ Nada será gravado durante a exportação.</translation>
         <translation>%1, %2</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/sections/LocationSection.qml" line="129" />
+        <location filename="../src/ui/qml/sections/LocationSection.qml" line="132" />
         <source>Between two fixes, at most</source>
         <translation>Máximo entre dois pontos</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/sections/LocationSection.qml" line="135" />
-        <location filename="../src/ui/qml/sections/LocationSection.qml" line="147" />
+        <location filename="../src/ui/qml/sections/LocationSection.qml" line="138" />
+        <location filename="../src/ui/qml/sections/LocationSection.qml" line="152" />
         <source> min</source>
         <translation> min</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/sections/LocationSection.qml" line="141" />
+        <location filename="../src/ui/qml/sections/LocationSection.qml" line="146" />
         <source>Beyond the ends, at most</source>
         <translation>Máximo além dos limites</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/sections/LocationSection.qml" line="163" />
+        <location filename="../src/ui/qml/sections/LocationSection.qml" line="168" />
         <source>Show the map</source>
         <translation>Exibir o mapa</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/sections/LocationSection.qml" line="169" />
+        <location filename="../src/ui/qml/sections/LocationSection.qml" line="174" />
         <source>Show place names in the grid</source>
         <translation>Exibir nomes de locais na grade</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/sections/LocationSection.qml" line="174" />
+        <location filename="../src/ui/qml/sections/LocationSection.qml" line="179" />
         <source>Looks up the town each position falls in, using the database bundled with ExifTool. Nothing is written into the files, and nothing is sent over the network.</source>
         <translation>Identifica o município e região de cada posição utilizando o banco de dados incluído no ExifTool. Nada é gravado nos arquivos e nada é enviado pela rede.</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/sections/LocationSection.qml" line="191" />
+        <location filename="../src/ui/qml/sections/LocationSection.qml" line="196" />
         <source>Choose a track log</source>
         <translation>Escolha um arquivo de trilha</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/sections/LocationSection.qml" line="193" />
+        <location filename="../src/ui/qml/sections/LocationSection.qml" line="198" />
         <source>GPS track logs (*.gpx *.kml *.tcx *.log *.txt *.csv *.json)</source>
         <translation>Trilhas GPS (*.gpx *.kml *.tcx *.log *.txt *.csv *.json)</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/sections/LocationSection.qml" line="194" />
+        <location filename="../src/ui/qml/sections/LocationSection.qml" line="199" />
         <source>All files (*)</source>
         <translation>Todos os arquivos (*)</translation>
     </message>
@@ -825,32 +842,32 @@ Nada será gravado durante a exportação.</translation>
         <translation>Configurações</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/Main.qml" line="167" />
+        <location filename="../src/ui/qml/Main.qml" line="168" />
         <source>Write changes</source>
         <translation>Gravar alterações</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/Main.qml" line="175" />
+        <location filename="../src/ui/qml/Main.qml" line="176" />
         <source>Writing</source>
         <translation>Gravando</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/Main.qml" line="192" />
+        <location filename="../src/ui/qml/Main.qml" line="193" />
         <source>Writing %1 of %2 — %3</source>
         <translation>Gravando %1 de %2 — %3</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/Main.qml" line="195" />
+        <location filename="../src/ui/qml/Main.qml" line="196" />
         <source>Preparing…</source>
         <translation>Preparando…</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/Main.qml" line="213" />
+        <location filename="../src/ui/qml/Main.qml" line="214" />
         <source>This file: %1%</source>
         <translation>Este arquivo: %1%</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/Main.qml" line="229" />
+        <location filename="../src/ui/qml/Main.qml" line="230" />
         <source>Export finished</source>
         <translation>Exportação concluída</translation>
     </message>
@@ -858,32 +875,32 @@ Nada será gravado durante a exportação.</translation>
 <context>
     <name>MapPanel</name>
     <message numerus="yes">
-        <location filename="../src/ui/qml/MapPanel.qml" line="90" />
+        <location filename="../src/ui/qml/MapPanel.qml" line="91" />
         <source>%1 — %n file(s)</source>
         <translation><numerusform>%1 — %n arquivo</numerusform><numerusform>%1 — %n arquivos</numerusform></translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/ui/qml/MapPanel.qml" line="92" />
+        <location filename="../src/ui/qml/MapPanel.qml" line="93" />
         <source>%n file(s)</source>
         <translation><numerusform>%n arquivo</numerusform><numerusform>%n arquivos</numerusform></translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/MapPanel.qml" line="153" />
+        <location filename="../src/ui/qml/MapPanel.qml" line="154" />
         <source>Pin: %1</source>
         <translation>Ponto: %1</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/MapPanel.qml" line="154" />
+        <location filename="../src/ui/qml/MapPanel.qml" line="155" />
         <source>Pin: %1, %2</source>
         <translation>Ponto: %1, %2</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/MapPanel.qml" line="185" />
+        <location filename="../src/ui/qml/MapPanel.qml" line="186" />
         <source>Fit to files</source>
         <translation>Ajustar aos arquivos</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/MapPanel.qml" line="190" />
+        <location filename="../src/ui/qml/MapPanel.qml" line="191" />
         <source>Remove pin</source>
         <translation>Remover pin</translation>
     </message>
@@ -1368,35 +1385,60 @@ Nada será gravado durante a exportação.</translation>
         <translation>Aparência &amp; Idioma</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="57" />
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="60" />
         <source>Appearance &amp; Personalization</source>
         <translation>Aparência &amp; Personalização</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="70" />
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="73" />
         <source>Language</source>
         <translation>Idioma</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="77" />
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="99" />
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="80" />
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="102" />
         <source>System Default</source>
         <translation>Padrão do Sistema</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="92" />
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="95" />
         <source>Theme</source>
         <translation>Tema</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="99" />
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="102" />
         <source>Dark</source>
         <translation>Escuro</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="99" />
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="102" />
         <source>Light</source>
         <translation>Claro</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="169" />
+        <source>Version %1 (Build %2) • Built with Qt 6 &amp; FluentWinUI3</source>
+        <translation>Versão %1 (Compilação %2) • Desenvolvido com Qt 6 &amp; FluentWinUI3</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="176" />
+        <source>License: GNU Lesser General Public License v3 (LGPL v3)</source>
+        <translation>Licença: GNU Lesser General Public License v3 (LGPL v3)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="200" />
+        <source>Powered by ExifTool by Phil Harvey</source>
+        <translation>Powered by ExifTool by Phil Harvey</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="214" />
+        <source>ExifTool is open-source software distributed under the Perl Artistic License or GNU GPL.</source>
+        <translation>O ExifTool é um software de código aberto distribuído sob a Perl Artistic License ou GNU GPL.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="226" />
+        <source>Third-Party Licenses &amp; Dependencies</source>
+        <translation>Licenças de Terceiros &amp; Dependências</translation>
     </message>
     <message>
         <source>Backdrop effect</source>
@@ -1419,22 +1461,22 @@ Nada será gravado durante a exportação.</translation>
         <translation>Nenhum (Sólido)</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="115" />
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="118" />
         <source>Language changes will take full effect upon restarting the application.</source>
         <translation>Alterações de idioma terão efeito completo após reiniciar o aplicativo.</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="130" />
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="133" />
         <source>Behavior &amp; Metadata</source>
         <translation>Comportamento &amp; Metadados</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="137" />
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="140" />
         <source>Treat QuickTime and MP4 timestamps as UTC (-api QuickTimeUTC=1)</source>
         <translation>Tratar datas de QuickTime e MP4 como UTC (-api QuickTimeUTC=1)</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="144" />
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="147" />
         <source>Show offline city and place names in the grid</source>
         <translation>Exibir nomes offline de cidades e locais na grade</translation>
     </message>
@@ -1455,12 +1497,11 @@ Nada será gravado durante a exportação.</translation>
         <translation>Status: %1</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="158" />
+        <location filename="../src/ui/qml/SettingsDialog.qml" line="161" />
         <source>About EXIF GUI Editor</source>
         <translation>Sobre o EXIF GUI Editor</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/SettingsDialog.qml" line="164" />
         <source>Version 1.0 • Built with Qt 6 &amp; FluentWinUI3</source>
         <translation>Versão 1.0 • Desenvolvido com Qt 6 &amp; FluentWinUI3</translation>
     </message>
@@ -1495,22 +1536,22 @@ Nada será gravado durante a exportação.</translation>
         <translation>Configurações</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/TitleBar.qml" line="82" />
+        <location filename="../src/ui/qml/TitleBar.qml" line="83" />
         <source>Minimise</source>
         <translation>Minimizar</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/TitleBar.qml" line="89" />
+        <location filename="../src/ui/qml/TitleBar.qml" line="91" />
         <source>Restore</source>
         <translation>Restaurar</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/TitleBar.qml" line="89" />
+        <location filename="../src/ui/qml/TitleBar.qml" line="91" />
         <source>Maximise</source>
         <translation>Maximizar</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/TitleBar.qml" line="95" />
+        <location filename="../src/ui/qml/TitleBar.qml" line="98" />
         <source>Close</source>
         <translation>Fechar</translation>
     </message>
@@ -1556,57 +1597,57 @@ Nada será gravado durante a exportação.</translation>
         <translation>ex.: {date} - {caption}</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/sections/WatermarkSection.qml" line="40" />
+        <location filename="../src/ui/qml/sections/WatermarkSection.qml" line="42" />
         <source>Insert:</source>
         <translation>Inserir:</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/sections/WatermarkSection.qml" line="74" />
+        <location filename="../src/ui/qml/sections/WatermarkSection.qml" line="85" />
         <source>Position</source>
         <translation>Posição</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/sections/WatermarkSection.qml" line="81" />
+        <location filename="../src/ui/qml/sections/WatermarkSection.qml" line="92" />
         <source>Bottom-Right</source>
         <translation>Inferior Direito</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/sections/WatermarkSection.qml" line="82" />
+        <location filename="../src/ui/qml/sections/WatermarkSection.qml" line="93" />
         <source>Bottom-Left</source>
         <translation>Inferior Esquerdo</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/sections/WatermarkSection.qml" line="83" />
+        <location filename="../src/ui/qml/sections/WatermarkSection.qml" line="94" />
         <source>Top-Right</source>
         <translation>Superior Direito</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/sections/WatermarkSection.qml" line="84" />
+        <location filename="../src/ui/qml/sections/WatermarkSection.qml" line="95" />
         <source>Top-Left</source>
         <translation>Superior Esquerdo</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/sections/WatermarkSection.qml" line="85" />
+        <location filename="../src/ui/qml/sections/WatermarkSection.qml" line="96" />
         <source>Center</source>
         <translation>Centro</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/sections/WatermarkSection.qml" line="96" />
+        <location filename="../src/ui/qml/sections/WatermarkSection.qml" line="107" />
         <source>Size: </source>
         <translation>Tamanho: </translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/sections/WatermarkSection.qml" line="120" />
+        <location filename="../src/ui/qml/sections/WatermarkSection.qml" line="128" />
         <source>Opacity: </source>
         <translation>Opacidade: </translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/sections/WatermarkSection.qml" line="137" />
+        <location filename="../src/ui/qml/sections/WatermarkSection.qml" line="145" />
         <source>Contrast shadow</source>
         <translation>Sombra de contraste</translation>
     </message>
     <message>
-        <location filename="../src/ui/qml/sections/WatermarkSection.qml" line="145" />
+        <location filename="../src/ui/qml/sections/WatermarkSection.qml" line="152" />
         <source>Watermarks are stamped directly onto JPEG photos. Original EXIF and metadata are preserved.</source>
         <translation>A marca d'água é estampada diretamente nos pixels de fotos JPEG. Todos os metadados e EXIF originais são preservados.</translation>
     </message>
