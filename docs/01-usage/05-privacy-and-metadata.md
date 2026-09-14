@@ -8,7 +8,7 @@ EXIF GUI Editor provides granular tools to both add professional authorship info
 
 ## 1. Professional Metadata Authoring
 
-The **Metadata** section allows authoring standard IPTC Core and XMP fields recognized across photo management systems (Lightroom, Adobe Bridge, Apple Photos):
+The **Metadata** section allows authoring standard IPTC Core and XMP fields recognized across standard photo management systems and digital asset managers:
 
 - **Copyright:** Legal copyright declaration (e.g., `© 2026 Author Name`).
 - **Creator / Artist:** Full name of photographer or studio.

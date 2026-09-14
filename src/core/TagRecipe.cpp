@@ -10,7 +10,7 @@ QStringList TagRecipe::photoDateTags() {
         "EXIF:CreateDate",
         "EXIF:ModifyDate",
 
-        // XMP is what Adobe and most cataloguing software read.
+        // XMP is what most cataloguing and DAM software read.
         "XMP:DateTimeOriginal",
         "XMP:CreateDate",
         "XMP:ModifyDate",

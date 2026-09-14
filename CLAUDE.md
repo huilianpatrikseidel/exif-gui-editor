@@ -174,7 +174,7 @@ Confirmed on three library videos for the camera side, and by experiment for Exi
 The requirement is that Google Photos, Samsung Gallery and Windows Photos all recognise the
 result, and there is no way to learn from source which atom each app consults. So
 `GeoTagRecipe` writes **all** of them: `-UserData:GPSCoordinates` (what the camera itself
-writes), `-Keys:GPSCoordinates` (the Apple variant), plus the `ItemList` and XMP that
+writes), `-Keys:GPSCoordinates` (the QuickTime Keys variant), plus the `ItemList` and XMP that
 `-geotag` produces on its own. A few dozen bytes removes the guess.
 
 ExifTool converts to and from ISO-6709 itself (`ConvertISO6709` / `ConvInvISO6709`), so pass

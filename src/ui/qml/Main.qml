@@ -6,7 +6,7 @@ import QtQuick.Window
 
 // The main window.
 //
-// Two states, in the shape Topaz uses: an empty landing screen until files are
+// Two states: an empty landing screen until files are
 // chosen, then the working view - grid of files on the left, options column on
 // the right, Export pinned to the bottom of that column. Drops are accepted in
 // both states, so more files can be added without going back.

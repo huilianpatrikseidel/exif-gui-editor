@@ -264,7 +264,7 @@ bar, then check `GetForegroundWindow` before believing anything.
 - The application standardizes on **Acrylic blur** (`DWMSBT_TRANSIENTWINDOW`) on Windows 11 with custom fallback on Windows 10.
 - A subtle midnight-slate tint (`#161B22` / `#0D1117` at 85% opacity in dark mode) is blended above the DWM frosted glass layer to guarantee legibility, contrast, and high readability of text and controls against complex, bright, or colorful desktop wallpapers.
 
-### 2. Lightroom-Style Top FilterBar (`FilterBar.qml`)
+### 2. Multi-Attribute Top FilterBar (`FilterBar.qml`)
 - Positioned immediately beneath the translucent custom title bar.
 - Implements multi-attribute filtering (text, photo/video media type, 1-5 star ratings, triage pick/reject flags, and date hierarchies).
 - Designed with compact Fluent pill buttons, hover micro-interactions, and instant reactive updates across `FileGridModel`.

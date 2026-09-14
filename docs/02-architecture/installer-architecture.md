@@ -1,6 +1,6 @@
 # Installer Architecture and Reuse Guide (Inno Setup)
 
-The **EXIF GUI Editor** installer was built on a high-level, decoupled modular architecture based on **Windows 11 Fluent Dark UI** and **Adobe Creative Suite 5** visual standards.
+The **EXIF GUI Editor** installer was built on a high-level, decoupled modular architecture based on **Windows 11 Fluent Dark UI** visual standards and a professional dual-pane sidebar layout.
 
 Comprehensive technical documentation, file breakdown, and step-by-step portability and reuse instructions for any other software project are centralized in:
 
@@ -17,7 +17,7 @@ Comprehensive technical documentation, file breakdown, and step-by-step portabil
    - `installer_pages.iss`: Structure of each wizard page (traditional welcome, maintenance, options, installing, and completion).
    - `installer_dialogs.iss`: Dark modal dialogs (exit confirmation, running app warning, downgrade alert, uninstall confirmation).
    - `installer_language_dialog.iss`: Dedicated modal dialog for language selection and relaunching.
-   - `installer_ui.iss`: Master UI orchestrator, CS5 sidebar, dynamic headers, and installation progress timers.
+   - `installer_ui.iss`: Master UI orchestrator, navigation sidebar, dynamic headers, and installation progress timers.
    - `installer_uninstaller_ui.iss`: Integrated uninstaller UI and cleanup logic.
 
 2. **Intelligent Update and Maintenance Flow**:

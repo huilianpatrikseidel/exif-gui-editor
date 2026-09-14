@@ -571,7 +571,7 @@ begin
   end;
 end;
 
-// --- Left Adobe CS5 Sidebar Builder ---
+// --- Left Navigation Sidebar Builder ---
 
 procedure BuildSidebar(IsPT: Boolean);
 var
@@ -760,7 +760,7 @@ begin
   CanvasDragLabel.Caption := '';
   CanvasDragLabel.OnMouseDown := @TitleBarMouseDown;
 
-  // 2. Left Adobe CS5 Sidebar
+  // 2. Left Navigation Sidebar
   BuildSidebar(IsPT);
 
   // 3. Notebook Metrics (with generous top margin)

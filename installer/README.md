@@ -1,6 +1,6 @@
 # Technical Guide and Architecture of the Modern Installer (Inno Setup)
 
-This directory contains a complete, modular, and decoupled Windows installer and uninstaller solution built upon **Inno Setup 7 (Modern Wizard)**. It features a visual design inspired by **Adobe Creative Suite / Windows 11 Fluent Dark UI**, dynamic runtime font loading, automatic operating system language detection, and intelligent lifecycle management (clean install, update, maintenance/repair, downgrade, and uninstallation).
+This directory contains a complete, modular, and decoupled Windows installer and uninstaller solution built upon **Inno Setup 7 (Modern Wizard)**. It features a visual design inspired by **Windows 11 Fluent Dark UI** with a dark dual-pane layout, dynamic runtime font loading, automatic operating system language detection, and intelligent lifecycle management (clean install, update, maintenance/repair, downgrade, and uninstallation).
 
 The project was intentionally designed in a modular manner to allow **direct and immediate reuse across any other software project**.
 
@@ -20,7 +20,7 @@ installer/
 ├── installer_dialogs.iss          <- Dark modal dialogs (exit, app running, downgrade, uninstall)
 ├── installer_language_dialog.iss  <- Dedicated modal dialog for language selection and relaunch
 ├── installer_pages.iss            <- Individual and modular construction of each wizard page
-├── installer_ui.iss               <- UI orchestrator, dynamic headers, CS5 sidebar, and timers
+├── installer_ui.iss               <- UI orchestrator, dynamic headers, navigation sidebar, and timers
 ├── installer_uninstaller_ui.iss   <- Integrated uninstaller interface and cleanup logic
 └── assets/
     ├── LICENSE.rtf                <- Software license agreement terms
@@ -97,7 +97,7 @@ installer/
   - If the user selects a language different from the active one, transparently relaunches the installer passing `/LANG=...`.
 
 ### 8. `installer_ui.iss` (Master UI Orchestrator)
-- Constructs the borderless window and mounts the continuous 224x540 CS5 sidebar banner.
+- Constructs the borderless window and mounts the continuous 224x540 navigation sidebar banner.
 - `SetPageHeader`: Dynamically updates page titles and subtitles based on the active language and installation mode.
 - `GetActiveStageIndex`: Centrally maps active stage numbers according to total stage count (4 or 5).
 - `UpdateSidebarStages`: Positions the **Active Stage Pill** (`ActiveStepPanel`) over the current step.
@@ -152,7 +152,7 @@ Open [`installer.iss`](file:///d:/Development/projects/ExifGuiEditor/installer/i
 4. **Native Vector Iconography**: The maintenance screen icons utilize native high-fidelity Windows vector glyphs (`Segoe Fluent Icons` with fallback to `Segoe MDL2 Assets`), guaranteeing perfect transparency without external bitmaps.
 
 ### Step 4: Adjust Progress Bar Stage Descriptions
-In [`installer_ui.iss`](file:///d:/Development/projects/ExifGuiEditor/installer/installer_ui.iss), inside the `OnHoverTimerTick` routine, customize the 0% to 100% stage descriptions according to your application's architecture (e.g., if your app uses .NET, Python, or Unreal Engine, adjust the percentage threshold labels).
+In [`installer_ui.iss`](file:///d:/Development/projects/ExifGuiEditor/installer/installer_ui.iss), inside the `OnHoverTimerTick` routine, customize the 0% to 100% stage descriptions according to your application's architecture (e.g., customize the labels to match your application components and runtime dependencies).
 
 ---
 
@@ -162,7 +162,7 @@ In [`installer_ui.iss`](file:///d:/Development/projects/ExifGuiEditor/installer/
 - **Update (`INSTALL_MODE_UPDATE`) or Maintenance (`INSTALL_MODE_REINSTALL`)**:
   - The `ShouldSkipPage(wpLicense)` function automatically detects that the license was previously accepted on the system.
   - The `wpLicense` page is **transparently skipped**, marking acceptance internally.
-  - The CS5 sidebar dynamically adapts to **4 clean stages**:
+  - The stage sidebar dynamically adapts to **4 clean stages**:
     - **1. Update** (or **1. Maintenance**)
     - **2. Options**
     - **3. Installing**

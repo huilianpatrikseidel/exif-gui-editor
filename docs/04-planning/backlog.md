@@ -7,7 +7,7 @@ runnable, not a layer.
 |---|---|---|
 | 0 | **done** | Skeleton: CMake/Ninja/MinGW/Qt, four libs + exe, Deploy + windeployqt, build number and .rc generation, docs, CI. Window opens, 13 tests green. |
 | 1 | **done** | `ExifToolSession` (persistent `-stay_open`), `ExifToolCommand`, vendored ExifTool 13.59 via `tools/fetch-exiftool.ps1`. 23 tests green, including a write/read round trip and accented paths. |
-| 2 | **done** | Topaz-style shell: drag-and-drop and command-line paths, `FileScanner`, threaded `MetadataReader`, `FileGridModel` + delegate, `ThumbnailProvider` Windows Shell path, `OptionsColumn` scaffold. Verified against 8976 files / 142.8 GiB without the window ever blocking. |
+| 2 | **done** | Modern single-window shell: drag-and-drop and command-line paths, `FileScanner`, threaded `MetadataReader`, `FileGridModel` + delegate, `ThumbnailProvider` Windows Shell path, `OptionsColumn` scaffold. Verified against 8976 files / 142.8 GiB without the window ever blocking. |
 | 3 | **done** | Date section, `FilenameDateParser`, `DatePlanner`, `TagRecipe`, `BatchRunner`, `ExportController`. Live preview in the grid and a real write through the Export button, driven end to end by UI automation over 107 real files. |
 | 3.5 | **done** | Migrated the UI from QWidgets to Qt Quick with the FluentWinUI3 style. Libraries untouched; 46 tests green throughout. Export verified end to end through the QML UI on 107 real files. |
 | 4 | **done** | `PreflightCheck` (structural MP4 inspection + free-space check), BLOCKED badges, per-file progress from the temporary's size, destination folder, remove-original, `RenameMask` and the Rename section. |

@@ -15,7 +15,7 @@ There are multiple convenient ways to load media into EXIF GUI Editor:
 
 ### Supported File Formats
 EXIF GUI Editor processes images and video containers supported by ExifTool:
-- **Images:** JPEG (`.jpg`, `.jpeg`), HEIC (`.heic`), TIFF (`.tif`, `.tiff`), PNG (`.png`), RAW camera formats (Canon `.cr2`/`.cr3`, Nikon `.nef`, Sony `.arw`, Olympus `.orf`, Panasonic `.rw2`, Fujifilm `.raf`, Adobe DNG `.dng`).
+- **Images:** JPEG (`.jpg`, `.jpeg`), HEIC (`.heic`), TIFF (`.tif`, `.tiff`), PNG (`.png`), RAW image formats (`.cr2`, `.cr3`, `.nef`, `.arw`, `.orf`, `.rw2`, `.raf`, `.dng`).
 - **Videos:** QuickTime MOV (`.mov`), MPEG-4 (`.mp4`, `.m4v`), 3GP (`.3gp`).
 
 ---
@@ -25,7 +25,7 @@ EXIF GUI Editor processes images and video containers supported by ExifTool:
 The application layout is organized into four primary regions:
 
 1. **Title Bar:** Features native Windows 11 Mica/Acrylic translucent integration, window controls, a quick theme toggle, and a **Settings** button (gear icon) to configure application appearance, language, and window backdrops.
-2. **Filter Bar (Top):** A professional Lightroom-style filtering toolbar positioned directly beneath the title bar. Allows instantaneous filtering of loaded media by:
+2. **Filter Bar (Top):** A professional filtering toolbar positioned directly beneath the title bar. Allows instantaneous filtering of loaded media by:
    - **Text search:** Instant search across filenames and extensions.
    - **Media type:** Toggle between all files, photos only, or videos only.
    - **Star rating:** Filter files by minimum star ratings (0 to 5 stars).

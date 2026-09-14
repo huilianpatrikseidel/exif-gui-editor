@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-// Lightroom-style horizontal filter bar sitting above the file grid.
+// Horizontal filter bar sitting above the file grid.
 Rectangle {
     id: root
 

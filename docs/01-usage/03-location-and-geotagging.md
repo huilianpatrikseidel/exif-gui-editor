@@ -6,7 +6,7 @@ EXIF GUI Editor provides three methods for assigning GPS coordinates (latitude, 
 
 ## 1. Method 1: GPS Track Logs (GPX, KML, TCX)
 
-If you recorded your journey with a dedicated GPS tracker, hiking device (Garmin), fitness watch, or smartphone tracking app, you can correlate your track points with your photos:
+If you recorded your journey with a dedicated GPS tracker, handheld navigation device, fitness watch, or smartphone tracking app, you can correlate your track points with your photos:
 
 1. In the **Location** section, select **From GPS track log**.
 2. Click **Choose a track log** and select your file (`.gpx`, `.kml`, `.tcx`, etc.).

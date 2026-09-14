@@ -36,7 +36,7 @@ Note this reverses the search order written in the original plan, which put the 
 first. As planned, the setting could never take effect while the bundle existed, which
 made it useless.
 
-## Topaz-style shell instead of the EXIF Date Changer tab layout
+## Modern single-window shell instead of a tabbed layout
 
 The original packs five tabs of options above a folder picker, with no view of the files
 being changed. Reversing that — files on the left, options on the right, nothing written
@@ -222,7 +222,7 @@ Mac frame with a Windows app inside it.
 
 *Last verified: 2026-09-03*
 
-## Lightroom-style top FilterBar complements side panel filters
+## Horizontal top FilterBar complements side panel filters
 
 Side panel filters are suited for configuring deep batch metadata inclusion/exclusion rules. For rapid photo triage, browsing, and isolation (by media type, star rating, pick/reject flags, capture date, or filename), a horizontal top bar immediately beneath the title bar provides instant feedback with zero scroll overhead. The FilterBar binds reactively to `FileGridModel` and updates thumbnail visibility without modifying file states.
 
@@ -232,7 +232,7 @@ Testing proved that standard Mica fallback colors can blend into complex wallpap
 
 ## Modular Fluent Dark Inno Setup Architecture
 
-The legacy monolithic Inno Setup script was replaced by an 8-module decoupled Pascal Script architecture (`installer/`). Key architectural decisions:
+The legacy monolithic Inno Setup script was replaced by a 9-module decoupled Pascal Script architecture (`installer/`). Key architectural decisions:
 - **Design Token Decoupling (`installer_constants.iss`):** All dimensions, colors, and the `APP_NAME_STR` constant are isolated, allowing 100% turnkey reuse across new projects.
 - **Native Fluent Vector Glyphs (`GetFluentIconFont`):** Eliminates bitmap rasterization traps (such as black box artifacts in Delphi VCL `TBitmapImage`) by using Microsoft's native `Segoe Fluent Icons` (Windows 11) and `Segoe MDL2 Assets` (Windows 10/11) via `TLabel` with 100% vector transparency.
 - **Dynamic Lifecycle and Frictionless Updates:** When existing installations are detected, the GNU LGPL license screen is automatically bypassed (`ShouldSkipPage`), dynamically adapting the navigation sidebar to a clean 4-stage flow.
