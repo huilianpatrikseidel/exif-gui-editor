@@ -250,6 +250,115 @@ begin
   end;
 end;
 
+function GetPersistedLanguage(): String;
+var
+  S: String;
+begin
+  Result := '';
+  // 1. Explicit app registry key under HKCU
+  if RegQueryStringValue(HKCU, APP_REG_KEY_PATH, REG_VAL_LANGUAGE, S) and (Trim(S) <> '') then
+  begin
+    Result := Trim(S);
+    Exit;
+  end;
+  // 2. Explicit app registry key under HKLM
+  if RegQueryStringValue(HKLM, APP_REG_KEY_PATH, REG_VAL_LANGUAGE, S) and (Trim(S) <> '') then
+  begin
+    Result := Trim(S);
+    Exit;
+  end;
+  // 3. Inno Setup Uninstall registry under HKLM
+  if RegQueryStringValue(HKLM, UNINSTALL_KEY_PATH, 'Inno Setup: Language', S) and (Trim(S) <> '') then
+  begin
+    Result := Trim(S);
+    Exit;
+  end;
+  // 4. Inno Setup Uninstall registry under HKCU
+  if RegQueryStringValue(HKCU, UNINSTALL_KEY_PATH, 'Inno Setup: Language', S) and (Trim(S) <> '') then
+  begin
+    Result := Trim(S);
+    Exit;
+  end;
+end;
+
+procedure PersistLanguagePreference(const LangName: String);
+begin
+  if Trim(LangName) = '' then Exit;
+  RegWriteStringValue(HKCU, APP_REG_KEY_PATH, REG_VAL_LANGUAGE, LangName);
+  RegWriteStringValue(HKLM, APP_REG_KEY_PATH, REG_VAL_LANGUAGE, LangName);
+  RegWriteStringValue(HKCU, UNINSTALL_KEY_PATH, REG_VAL_LANGUAGE, LangName);
+  RegWriteStringValue(HKLM, UNINSTALL_KEY_PATH, REG_VAL_LANGUAGE, LangName);
+end;
+
+function GetPersistedShortcutPreference(var OutHasPref: Boolean): Boolean;
+var
+  Val: Cardinal;
+  SelTasks, DeselTasks: String;
+  DesktopLnk: String;
+begin
+  OutHasPref := False;
+  Result := False;
+
+  // 1. Check explicit app registry key under HKCU
+  if RegQueryDWordValue(HKCU, APP_REG_KEY_PATH, REG_VAL_SHORTCUT, Val) then
+  begin
+    OutHasPref := True;
+    Result := (Val <> 0);
+    Exit;
+  end;
+
+  // 2. Check explicit app registry key under HKLM
+  if RegQueryDWordValue(HKLM, APP_REG_KEY_PATH, REG_VAL_SHORTCUT, Val) then
+  begin
+    OutHasPref := True;
+    Result := (Val <> 0);
+    Exit;
+  end;
+
+  // 3. Check Inno Setup's standard Uninstall registry tasks under HKLM / HKCU
+  if RegQueryStringValue(HKLM, UNINSTALL_KEY_PATH, 'Inno Setup: Selected Tasks', SelTasks) or
+     RegQueryStringValue(HKCU, UNINSTALL_KEY_PATH, 'Inno Setup: Selected Tasks', SelTasks) then
+  begin
+    if Pos('desktopicon', SelTasks) > 0 then
+    begin
+      OutHasPref := True;
+      Result := True;
+      Exit;
+    end;
+  end;
+
+  if RegQueryStringValue(HKLM, UNINSTALL_KEY_PATH, 'Inno Setup: Deselected Tasks', DeselTasks) or
+     RegQueryStringValue(HKCU, UNINSTALL_KEY_PATH, 'Inno Setup: Deselected Tasks', DeselTasks) then
+  begin
+    if Pos('desktopicon', DeselTasks) > 0 then
+    begin
+      OutHasPref := True;
+      Result := False;
+      Exit;
+    end;
+  end;
+
+  // 4. Physical existence check of the desktop shortcut file
+  DesktopLnk := ExpandConstant('{autodesktop}\' + APP_NAME_STR + '.lnk');
+  if FileExists(DesktopLnk) then
+  begin
+    OutHasPref := True;
+    Result := True;
+    Exit;
+  end;
+end;
+
+procedure PersistShortcutPreference(ShortcutWanted: Boolean);
+var
+  Val: Cardinal;
+begin
+  if ShortcutWanted then Val := 1 else Val := 0;
+  RegWriteDWordValue(HKCU, APP_REG_KEY_PATH, REG_VAL_SHORTCUT, Val);
+  RegWriteDWordValue(HKLM, APP_REG_KEY_PATH, REG_VAL_SHORTCUT, Val);
+  RegWriteDWordValue(HKCU, UNINSTALL_KEY_PATH, REG_VAL_SHORTCUT, Val);
+  RegWriteDWordValue(HKLM, UNINSTALL_KEY_PATH, REG_VAL_SHORTCUT, Val);
+end;
+
 function GetInstalledUninstallExe(const FallbackLoc: String): String;
 var
   S: String;
@@ -343,8 +452,10 @@ begin
   RemoveDir(ExpandConstant('{userappdata}\HuilianPatrik'));
 
   // Clean Registry Keys
-  RegDeleteKeyIncludingSubkeys(HKCU, 'Software\HPS Softwares\EXIF GUI Editor');
+  RegDeleteKeyIncludingSubkeys(HKCU, APP_REG_KEY_PATH);
   RegDeleteKeyIfEmpty(HKCU, 'Software\HPS Softwares');
+  RegDeleteKeyIncludingSubkeys(HKLM, APP_REG_KEY_PATH);
+  RegDeleteKeyIfEmpty(HKLM, 'Software\HPS Softwares');
   RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Huilian Patrik\EXIF GUI Editor');
   RegDeleteKeyIfEmpty(HKCU, 'Software\Huilian Patrik');
   RegDeleteKeyIncludingSubkeys(HKCU, 'Software\HuilianPatrik\ExifGuiEditor');

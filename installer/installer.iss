@@ -29,6 +29,8 @@ DisableProgramGroupPage=yes
 DisableReadyPage=yes
 ShowLanguageDialog=no
 DirExistsWarning=no
+UsePreviousLanguage=yes
+UsePreviousTasks=yes
 
 ; OS & Architecture Protection
 MinVersion=10.0
@@ -106,6 +108,7 @@ function InitializeSetup(): Boolean;
 var
   AppStillOpen: Boolean;
   ChosenLang: String;
+  SavedLang: String;
   Params: String;
 begin
   Result := True;
@@ -113,29 +116,7 @@ begin
   // Load private Noto Sans fonts for setup process
   LoadPrivateFonts();
 
-  // 1. Language Selection Modal (when no /LANG argument is supplied)
-  if (not WizardSilent) and (ExpandConstant('{param:LANG}') = '') then
-  begin
-    if not ShowLanguagePickerModal(ChosenLang) then
-    begin
-      Result := False;
-      Exit;
-    end;
-
-    // If the chosen language is different from the currently active one, relaunch
-    if ChosenLang <> ActiveLanguage then
-    begin
-      Params := GetRelaunchParams(ChosenLang);
-      if ShellExecute(0, 'open', ExpandConstant('{srcexe}'), Params, '', SW_SHOW) > 32 then
-      begin
-        Result := False;
-        Exit;
-      end;
-      // If ShellExecute failed, gracefully continue in the active language without closing
-    end;
-  end;
-
-  // 2. Proactive Running Process Detection & Dark Modal Alert
+  // 1. Proactive Running Process Detection & Dark Modal Alert
   AppStillOpen := IsExifGuiEditorRunning();
   while AppStillOpen do
   begin
@@ -147,11 +128,55 @@ begin
     AppStillOpen := IsExifGuiEditorRunning();
   end;
 
-  // 3. Query Windows Registry for Existing Installation & Version Comparison
+  // 2. Query Windows Registry for Existing Installation & Version Comparison
   if DetectInstalledInstallation(InstalledVersionStr, InstalledLocationStr) then
     DetectedInstallMode := DetermineInstallMode('{#MyAppVersion}', InstalledVersionStr)
   else
     DetectedInstallMode := INSTALL_MODE_FRESH;
+
+  // 3. Language Selection & Persistence
+  // If an existing installation is detected, use the persisted language without prompting
+  if DetectedInstallMode <> INSTALL_MODE_FRESH then
+  begin
+    SavedLang := GetPersistedLanguage();
+    if (SavedLang <> '') and ((SavedLang = 'brazilianportuguese') or (SavedLang = 'english')) and (ExpandConstant('{param:LANG}') = '') then
+    begin
+      // If the currently active language differs from the saved one, relaunch silently in the saved language
+      if SavedLang <> ActiveLanguage then
+      begin
+        Params := GetRelaunchParams(SavedLang);
+        if ShellExecute(0, 'open', ExpandConstant('{srcexe}'), Params, '', SW_SHOW) > 32 then
+        begin
+          Result := False;
+          Exit;
+        end;
+      end;
+      // Do NOT prompt with language modal: proceed directly in the persisted language
+    end;
+  end
+  else
+  begin
+    // Clean fresh install: prompt user with Language Selection Modal (unless /LANG argument is supplied)
+    if (not WizardSilent) and (ExpandConstant('{param:LANG}') = '') then
+    begin
+      if not ShowLanguagePickerModal(ChosenLang) then
+      begin
+        Result := False;
+        Exit;
+      end;
+
+      // If the chosen language is different from the currently active one, relaunch
+      if ChosenLang <> ActiveLanguage then
+      begin
+        Params := GetRelaunchParams(ChosenLang);
+        if ShellExecute(0, 'open', ExpandConstant('{srcexe}'), Params, '', SW_SHOW) > 32 then
+        begin
+          Result := False;
+          Exit;
+        end;
+      end;
+    end;
+  end;
 
   // 4. In Downgrade scenario, ask for explicit user confirmation via Dark Modal
   if DetectedInstallMode = INSTALL_MODE_DOWNGRADE then
@@ -165,8 +190,20 @@ begin
 end;
 
 procedure InitializeWizard;
+var
+  HasPref, WantShortcut: Boolean;
 begin
   BuildFluentUI();
+
+  // Restore Desktop Shortcut preference if previously configured
+  WantShortcut := GetPersistedShortcutPreference(HasPref);
+  if HasPref then
+  begin
+    if WantShortcut then
+      WizardSelectTasks('desktopicon')
+    else
+      WizardSelectTasks('!desktopicon');
+  end;
 end;
 
 function ShouldSkipPage(PageID: Integer): Boolean;
@@ -194,10 +231,24 @@ var
 begin
   if CurStep = ssPostInstall then
   begin
-    // Register /SILENT in Windows Uninstall registry so Windows Settings / Control Panel launches the Fluent uninstaller
+    // 1. Register /SILENT in Windows Uninstall registry so Windows Settings / Control Panel launches the Fluent uninstaller
     UninstCmd := '"' + ExpandConstant('{uninstallexe}') + '" /SILENT';
     RegWriteStringValue(HKCU, UNINSTALL_KEY_PATH, 'UninstallString', UninstCmd);
     RegWriteStringValue(HKLM, UNINSTALL_KEY_PATH, 'UninstallString', UninstCmd);
+
+    // 2. Persist chosen installation language
+    PersistLanguagePreference(ActiveLanguage);
+
+    // 3. Persist chosen desktop shortcut preference
+    PersistShortcutPreference(WizardIsTaskSelected('desktopicon'));
+
+    // 4. If the user opted NOT to have a desktop shortcut, ensure any leftover shortcut is removed
+    if not WizardIsTaskSelected('desktopicon') then
+    begin
+      DeleteFile(ExpandConstant('{autodesktop}\' + APP_NAME_STR + '.lnk'));
+      DeleteFile(ExpandConstant('{userdesktop}\' + APP_NAME_STR + '.lnk'));
+      DeleteFile(ExpandConstant('{commondesktop}\' + APP_NAME_STR + '.lnk'));
+    end;
   end;
 end;
 

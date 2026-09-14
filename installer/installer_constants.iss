@@ -68,6 +68,9 @@ const
   APP_NAME_STR           = 'EXIF GUI Editor';
   APP_ID_STR             = '{7C3E1F4A-2B58-4D0E-9A61-5E8C7B2D93F1}';
   UNINSTALL_KEY_PATH     = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{7C3E1F4A-2B58-4D0E-9A61-5E8C7B2D93F1}_is1';
+  APP_REG_KEY_PATH       = 'Software\HPS Softwares\EXIF GUI Editor';
+  REG_VAL_LANGUAGE       = 'InstallerLanguage';
+  REG_VAL_SHORTCUT       = 'CreateDesktopShortcut';
 
   // Installation Flow Classification
   INSTALL_MODE_FRESH     = 0; // Fresh clean install
