@@ -45,11 +45,11 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        color: theme.dark ? Qt.rgba(0.09, 0.11, 0.14, 0.65) : Qt.rgba(0.96, 0.97, 0.99, 0.65)
+        color: theme.dark ? Qt.rgba(0.09, 0.11, 0.14, 0.35) : Qt.rgba(0.96, 0.97, 0.99, 0.35)
 
         Rectangle {
             anchors.fill: parent
-            color: Qt.rgba(palette.highlight.r, palette.highlight.g, palette.highlight.b, theme.dark ? 0.05 : 0.03)
+            color: Qt.rgba(palette.highlight.r, palette.highlight.g, palette.highlight.b, theme.dark ? 0.04 : 0.02)
         }
     }
 

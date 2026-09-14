@@ -54,9 +54,9 @@ QColor UiTheme::textOnAccentFor(bool dark) {
 }
 
 QColor UiTheme::layerFillFor(bool dark) {
-    // Desktop Acrylic layer fill: lowered opacity allows the desktop acrylic
-    // backdrop blur to show through smoothly while maintaining high contrast.
-    return dark ? QColor(24, 28, 36, 165) : QColor(245, 247, 250, 178);
+    // Translucent layer fill: allows the desktop backdrop blur to show
+    // through smoothly while maintaining high contrast for text and controls.
+    return dark ? QColor(24, 28, 36, 115) : QColor(245, 247, 250, 135);
 }
 
 QColor UiTheme::cardFillFor(bool dark) {

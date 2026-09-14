@@ -1,5 +1,6 @@
 #pragma once
 #include <QString>
+#include <QVariantList>
 #include "CoreLibExport.h"
 
 // Persistent user settings, backed by QSettings.
@@ -45,6 +46,9 @@ public:
     // Backdrop effect: "acrylic", "mica", "mica-alt", or "none".
     QString backdrop() const;
     void setBackdrop(const QString& backdrop);
+
+    QVariantList userRenamePresets() const;
+    void setUserRenamePresets(const QVariantList& presets);
 
 private:
     AppSettings() = default;

@@ -105,6 +105,8 @@ class APPLIB_EXPORT AppController : public QObject {
     Q_PROPERTY(QString renameMaskError READ renameMaskError NOTIFY outputChanged)
     Q_PROPERTY(QString defaultRenameMask READ defaultRenameMask CONSTANT)
     Q_PROPERTY(QStringList renameTokens READ renameTokens CONSTANT)
+    Q_PROPERTY(QVariantList factoryRenamePresets READ factoryRenamePresets CONSTANT)
+    Q_PROPERTY(QVariantList userRenamePresets READ userRenamePresets NOTIFY userRenamePresetsChanged)
 
     // Location. Mirrors GeoChange::Mode as plain integers, the same way the
     // date section does, so QML needs no registered enum.
@@ -200,6 +202,11 @@ public:
     QString renameMaskError() const;
     QString defaultRenameMask() const;
     QStringList renameTokens() const;
+    QVariantList factoryRenamePresets() const;
+    QVariantList userRenamePresets() const;
+    Q_INVOKABLE void addUserRenamePreset(const QString& name, const QString& mask);
+    Q_INVOKABLE void updateUserRenamePreset(int index, const QString& name, const QString& mask);
+    Q_INVOKABLE void deleteUserRenamePreset(int index);
 
     enum GeoMode { GeoNone = 0, GeoTrackLog = 1, GeoNeighbours = 2, GeoManual = 3 };
     Q_ENUM(GeoMode)
@@ -334,6 +341,7 @@ signals:
     void languageChanged();
     void backdropChanged();
     void settingsChanged();
+    void userRenamePresetsChanged();
 
 private:
     void onExportComplete(int succeeded, int failed, bool cancelled);

@@ -201,6 +201,72 @@ QString AppController::renameMaskError() const { return m_model->renameMaskError
 QString AppController::defaultRenameMask() const { return RenameMask::defaultMask(); }
 QStringList AppController::renameTokens() const { return RenameMask::describeTokens(); }
 
+QVariantList AppController::factoryRenamePresets() const {
+    QVariantList list;
+
+    QVariantMap p1;
+    p1["name"] = tr("Date & Time - Original Name");
+    p1["mask"] = "%Y-%m-%d %H-%M-%S - %%f%%-c.%%e";
+    list.append(p1);
+
+    QVariantMap p2;
+    p2["name"] = tr("Date & Time (YYYY-MM-DD_HH-mm-ss)");
+    p2["mask"] = "%Y-%m-%d_%H-%M-%S%%-c.%%e";
+    list.append(p2);
+
+    QVariantMap p3;
+    p3["name"] = tr("Compact Date (YYYYMMDD_HHMMSS)");
+    p3["mask"] = "%Y%m%d_%H%M%S_%%f%%-c.%%e";
+    list.append(p3);
+
+    QVariantMap p4;
+    p4["name"] = tr("Date Only (YYYY-MM-DD)");
+    p4["mask"] = "%Y-%m-%d_%%f%%-c.%%e";
+    list.append(p4);
+
+    QVariantMap p5;
+    p5["name"] = tr("Original Name - Date & Time");
+    p5["mask"] = "%%f_%Y-%m-%d_%H-%M-%S%%-c.%%e";
+    list.append(p5);
+
+    return list;
+}
+
+QVariantList AppController::userRenamePresets() const {
+    return AppSettings::instance().userRenamePresets();
+}
+
+void AppController::addUserRenamePreset(const QString& name, const QString& mask) {
+    if (name.trimmed().isEmpty() || mask.trimmed().isEmpty()) return;
+    QVariantList list = AppSettings::instance().userRenamePresets();
+    QVariantMap p;
+    p["name"] = name.trimmed();
+    p["mask"] = mask.trimmed();
+    list.append(p);
+    AppSettings::instance().setUserRenamePresets(list);
+    emit userRenamePresetsChanged();
+}
+
+void AppController::updateUserRenamePreset(int index, const QString& name, const QString& mask) {
+    QVariantList list = AppSettings::instance().userRenamePresets();
+    if (index < 0 || index >= list.size()) return;
+    if (name.trimmed().isEmpty() || mask.trimmed().isEmpty()) return;
+    QVariantMap p;
+    p["name"] = name.trimmed();
+    p["mask"] = mask.trimmed();
+    list[index] = p;
+    AppSettings::instance().setUserRenamePresets(list);
+    emit userRenamePresetsChanged();
+}
+
+void AppController::deleteUserRenamePreset(int index) {
+    QVariantList list = AppSettings::instance().userRenamePresets();
+    if (index < 0 || index >= list.size()) return;
+    list.removeAt(index);
+    AppSettings::instance().setUserRenamePresets(list);
+    emit userRenamePresetsChanged();
+}
+
 void AppController::pushGeoChange() {
     switch (m_geoMode) {
         case GeoTrackLog:   m_geo.mode = GeoChange::Mode::TrackLog; break;

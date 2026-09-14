@@ -112,6 +112,32 @@ Dialog {
                         else app.theme = "system"
                     }
                 }
+
+                Label {
+                    text: qsTr("Window Backdrop")
+                    font.pixelSize: theme.bodySize
+                }
+                ComboBox {
+                    id: backdropCombo
+                    Layout.fillWidth: true
+                    font.pixelSize: theme.bodySize
+                    model: [qsTr("Mica Alt (Fluent Tabbed)"), qsTr("Mica (Wallpaper)"), qsTr("Acrylic (Frosted Glass)"), qsTr("DWM Blur"), qsTr("Solid (Opaque)")]
+                    currentIndex: {
+                        const b = app.backdrop
+                        if (b === "mica") return 1
+                        if (b === "acrylic") return 2
+                        if (b === "blur") return 3
+                        if (b === "none") return 4
+                        return 0
+                    }
+                    onActivated: {
+                        if (currentIndex === 1) app.backdrop = "mica"
+                        else if (currentIndex === 2) app.backdrop = "acrylic"
+                        else if (currentIndex === 3) app.backdrop = "blur"
+                        else if (currentIndex === 4) app.backdrop = "none"
+                        else app.backdrop = "mica-alt"
+                    }
+                }
             }
 
         Label {

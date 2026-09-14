@@ -218,6 +218,13 @@ begin
     end;
     Result := True;
   end;
+
+  // If updating, repairing, or downgrading, desktop shortcut and settings were already chosen.
+  // Bypass wpSelectTasks so user is not prompted again; the persisted choice is kept automatically.
+  if (PageID = wpSelectTasks) and (DetectedInstallMode <> INSTALL_MODE_FRESH) then
+  begin
+    Result := True;
+  end;
 end;
 
 procedure CurPageChanged(CurPageID: Integer);

@@ -31,13 +31,33 @@ Item {
     }
 
     function updateBackdrop() {
-        if (root.hostWindow) root.hostWindow.color = "transparent"
+        const b = (typeof app !== "undefined" && app.backdrop) ? app.backdrop : "mica-alt"
+        if (root.hostWindow) root.hostWindow.color = (b === "none") ? palette.window : "transparent"
+
         if (Qt.platform.os === "windows") {
             agent.setWindowAttribute("mica", false)
             agent.setWindowAttribute("mica-alt", false)
-            var ok = agent.setWindowAttribute("acrylic-material", true)
-            if (!ok) {
+            agent.setWindowAttribute("acrylic-material", false)
+            agent.setWindowAttribute("dwm-blur", false)
+
+            if (b === "none") {
+                // Done - opaque window
+            } else if (b === "mica") {
+                agent.setWindowAttribute("mica", true)
+            } else if (b === "acrylic") {
+                var okAc = agent.setWindowAttribute("acrylic-material", true)
+                if (!okAc) agent.setWindowAttribute("dwm-blur", true)
+            } else if (b === "blur") {
                 agent.setWindowAttribute("dwm-blur", true)
+            } else {
+                // "mica-alt" (default)
+                var okAlt = agent.setWindowAttribute("mica-alt", true)
+                if (!okAlt) {
+                    var okMica = agent.setWindowAttribute("mica", true)
+                    if (!okMica) {
+                        agent.setWindowAttribute("dwm-blur", true)
+                    }
+                }
             }
         } else if (Qt.platform.os === "osx") {
             agent.setWindowAttribute("glass-effect", "regular")
@@ -59,6 +79,13 @@ Item {
         target: theme
         function onSchemeChanged() {
             agent.setWindowAttribute("dark-mode", theme.dark)
+            root.updateBackdrop()
+        }
+    }
+
+    Connections {
+        target: (typeof app !== "undefined") ? app : null
+        function onBackdropChanged() {
             root.updateBackdrop()
         }
     }

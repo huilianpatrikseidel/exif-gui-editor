@@ -18,6 +18,7 @@
         <file alias="qml/sections/DateSection.qml">ui/qml/sections/DateSection.qml</file>
         <file alias="qml/sections/OutputSection.qml">ui/qml/sections/OutputSection.qml</file>
         <file alias="qml/sections/RenameSection.qml">ui/qml/sections/RenameSection.qml</file>
+        <file alias="qml/sections/RenamePresetDialog.qml">ui/qml/sections/RenamePresetDialog.qml</file>
         <file alias="qml/sections/LocationSection.qml">ui/qml/sections/LocationSection.qml</file>
         <file alias="qml/sections/MetadataSection.qml">ui/qml/sections/MetadataSection.qml</file>
         <file alias="qml/sections/PrivacySection.qml">ui/qml/sections/PrivacySection.qml</file>

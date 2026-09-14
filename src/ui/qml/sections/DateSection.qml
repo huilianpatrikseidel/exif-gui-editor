@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import ".."
 
 // The Date and time controls.
 //
@@ -71,15 +72,199 @@ ColumnLayout {
             checked: true
             onCheckedChanged: app.dateChange.applyDate = checked
         }
-        TextField {
+        RowLayout {
             Layout.fillWidth: true
-            placeholderText: "dd/mm/yyyy"
-            text: Qt.formatDate(app.dateChange.date, "dd/MM/yyyy")
-            // Parsed rather than bound so a half-typed date never reaches the
-            // planner and blanks the whole preview mid-keystroke.
-            onEditingFinished: {
-                const parsed = Date.fromLocaleDateString(Qt.locale(), text, "dd/MM/yyyy")
-                if (!isNaN(parsed.getTime())) app.dateChange.date = parsed
+            spacing: 4
+
+            TextField {
+                id: dateField
+                Layout.fillWidth: true
+                placeholderText: "dd/MM/yyyy"
+                text: Qt.formatDate(app.dateChange.date, "dd/MM/yyyy")
+                // Parsed rather than bound so a half-typed date never reaches the
+                // planner and blanks the whole preview mid-keystroke.
+                onEditingFinished: {
+                    const parsed = Date.fromLocaleDateString(Qt.locale(), text, "dd/MM/yyyy")
+                    if (!isNaN(parsed.getTime())) app.dateChange.date = parsed
+                }
+
+                Connections {
+                    target: app.dateChange
+                    function onDateChanged() {
+                        if (!dateField.activeFocus) {
+                            dateField.text = Qt.formatDate(app.dateChange.date, "dd/MM/yyyy")
+                        }
+                    }
+                }
+            }
+
+            Button {
+                id: calBtn
+                implicitWidth: 32
+                implicitHeight: 32
+                flat: true
+                ToolTip.visible: hovered
+                ToolTip.text: qsTr("Select from calendar")
+                contentItem: SvgIcon {
+                    width: 16
+                    height: 16
+                    source: "qrc:/icons/calendar.svg"
+                    color: palette.text
+                    Layout.alignment: Qt.AlignVCenter
+                }
+                onClicked: calPopup.opened ? calPopup.close() : calPopup.open()
+
+                Popup {
+                    id: calPopup
+                    y: calBtn.height + 4
+                    x: Math.min(0, root.width - width - calBtn.x)
+                    width: 290
+                    padding: theme.spacingM
+                    modal: false
+                    focus: true
+                    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
+
+                    background: Rectangle {
+                        color: theme.dark ? "#262626" : "#FFFFFF"
+                        radius: theme.surfaceRadius
+                        border.color: Qt.rgba(palette.text.r, palette.text.g, palette.text.b, theme.dark ? 0.22 : 0.12)
+                        border.width: 1
+                    }
+
+                    ColumnLayout {
+                        anchors.fill: parent
+                        spacing: theme.spacingS
+
+                        // Month Navigation (< MMMM yyyy >)
+                        RowLayout {
+                            Layout.fillWidth: true
+                            ToolButton {
+                                implicitWidth: 28; implicitHeight: 28
+                                contentItem: SvgIcon { width: 12; height: 12; source: "qrc:/icons/chevron_left.svg"; color: palette.text }
+                                onClicked: {
+                                    if (secMonthGrid.month === 0) { secMonthGrid.year -= 1; secMonthGrid.month = 11 }
+                                    else secMonthGrid.month -= 1
+                                }
+                            }
+                            Label {
+                                Layout.fillWidth: true
+                                horizontalAlignment: Text.AlignHCenter
+                                text: secMonthGrid.title
+                                font.pixelSize: theme.bodySize
+                                font.weight: Font.DemiBold
+                            }
+                            ToolButton {
+                                implicitWidth: 28; implicitHeight: 28
+                                contentItem: SvgIcon { width: 12; height: 12; source: "qrc:/icons/chevron_right.svg"; color: palette.text }
+                                onClicked: {
+                                    if (secMonthGrid.month === 11) { secMonthGrid.year += 1; secMonthGrid.month = 0 }
+                                    else secMonthGrid.month += 1
+                                }
+                            }
+                        }
+
+                        DayOfWeekRow {
+                            Layout.fillWidth: true
+                            locale: Qt.locale()
+                            font.pixelSize: 10
+                            opacity: theme.textSecondaryOpacity
+                        }
+
+                        MonthGrid {
+                            id: secMonthGrid
+                            Layout.fillWidth: true
+                            locale: Qt.locale()
+                            spacing: 0
+
+                            year: {
+                                const d = app.dateChange.date
+                                return (d && !isNaN(d.getTime())) ? d.getFullYear() : new Date().getFullYear()
+                            }
+                            month: {
+                                const d = app.dateChange.date
+                                return (d && !isNaN(d.getTime())) ? d.getMonth() : new Date().getMonth()
+                            }
+
+                            delegate: Item {
+                                id: dayItem
+                                required property var date
+                                required property var model
+                                implicitWidth: 36
+                                implicitHeight: 30
+
+                                readonly property bool isSelected: {
+                                    const cur = app.dateChange.date
+                                    if (!cur || isNaN(cur.getTime())) return false
+                                    return model.year === cur.getFullYear() &&
+                                           model.month === cur.getMonth() &&
+                                           model.day === cur.getDate()
+                                }
+                                readonly property bool isCurrentMonth: model.month === secMonthGrid.month
+
+                                Rectangle {
+                                    anchors.centerIn: parent
+                                    width: 28; height: 28
+                                    radius: 14
+                                    color: dayItem.isSelected ? palette.highlight :
+                                           dayMouse.containsMouse ? Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.1) : "transparent"
+                                }
+
+                                Label {
+                                    anchors.centerIn: parent
+                                    text: model.day
+                                    font.pixelSize: theme.captionSize
+                                    font.weight: dayItem.isSelected ? Font.DemiBold : Font.Normal
+                                    color: dayItem.isSelected ? theme.textOnAccent :
+                                           dayItem.isCurrentMonth ? palette.text :
+                                           Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.3)
+                                }
+
+                                MouseArea {
+                                    id: dayMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        const chosen = new Date(model.year, model.month, model.day, 12, 0, 0)
+                                        app.dateChange.date = chosen
+                                        dateField.text = Qt.formatDate(chosen, "dd/MM/yyyy")
+                                        calPopup.close()
+                                    }
+                                }
+                            }
+                        }
+
+                        // Quick buttons: Today, Close
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 4
+                            Button {
+                                Layout.fillWidth: true
+                                implicitHeight: 26
+                                text: qsTr("Today")
+                                flat: true
+                                font.pixelSize: theme.captionSize
+                                onClicked: {
+                                    const now = new Date()
+                                    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12, 0, 0)
+                                    app.dateChange.date = today
+                                    dateField.text = Qt.formatDate(today, "dd/MM/yyyy")
+                                    secMonthGrid.year = today.getFullYear()
+                                    secMonthGrid.month = today.getMonth()
+                                    calPopup.close()
+                                }
+                            }
+                            Button {
+                                Layout.fillWidth: true
+                                implicitHeight: 26
+                                text: qsTr("Close")
+                                flat: true
+                                font.pixelSize: theme.captionSize
+                                onClicked: calPopup.close()
+                            }
+                        }
+                    }
+                }
             }
         }
 

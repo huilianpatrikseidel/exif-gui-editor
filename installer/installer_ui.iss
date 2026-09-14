@@ -304,11 +304,17 @@ begin
     wpWelcome: Result := 1;
     wpLicense: Result := 2;
     wpSelectDir, wpSelectTasks, wpReady:
-      if TotalStages = 4 then Result := 2 else Result := 3;
+      if TotalStages = 3 then Result := 1
+      else if TotalStages = 4 then Result := 2
+      else Result := 3;
     wpInstalling:
-      if TotalStages = 4 then Result := 3 else Result := 4;
+      if TotalStages = 3 then Result := 2
+      else if TotalStages = 4 then Result := 3
+      else Result := 4;
     wpFinished:
-      if TotalStages = 4 then Result := 4 else Result := 5;
+      if TotalStages = 3 then Result := 3
+      else if TotalStages = 4 then Result := 4
+      else Result := 5;
   else
     Result := TotalStages;
   end;
@@ -321,7 +327,7 @@ var
 begin
   IsPT := (ActiveLanguage = 'brazilianportuguese');
   if DetectedInstallMode <> INSTALL_MODE_FRESH then
-    TotalStages := 4
+    TotalStages := 3
   else
     TotalStages := 5;
 
@@ -334,7 +340,7 @@ begin
 
   for i := 1 to 5 do
   begin
-    if (TotalStages = 4) and (i = 5) then
+    if i > TotalStages then
       StepLabels[i].Visible := False
     else if i = ActiveStage then
       StepLabels[i].Visible := False
@@ -677,17 +683,17 @@ begin
     if DetectedInstallMode = INSTALL_MODE_UPDATE then
     begin
       StepLabels[1].Caption := '1. Atualização';
-      StepLabels[2].Caption := '2. Opções';
-      StepLabels[3].Caption := '3. Instalando';
-      StepLabels[4].Caption := '4. Concluído';
+      StepLabels[2].Caption := '2. Instalando';
+      StepLabels[3].Caption := '3. Concluído';
+      StepLabels[4].Visible := False;
       StepLabels[5].Visible := False;
     end
     else if (DetectedInstallMode = INSTALL_MODE_REINSTALL) or (DetectedInstallMode = INSTALL_MODE_DOWNGRADE) then
     begin
       StepLabels[1].Caption := '1. Manutenção';
-      StepLabels[2].Caption := '2. Opções';
-      StepLabels[3].Caption := '3. Instalando';
-      StepLabels[4].Caption := '4. Concluído';
+      StepLabels[2].Caption := '2. Instalando';
+      StepLabels[3].Caption := '3. Concluído';
+      StepLabels[4].Visible := False;
       StepLabels[5].Visible := False;
     end
     else
@@ -704,17 +710,17 @@ begin
     if DetectedInstallMode = INSTALL_MODE_UPDATE then
     begin
       StepLabels[1].Caption := '1. Update';
-      StepLabels[2].Caption := '2. Options';
-      StepLabels[3].Caption := '3. Installing';
-      StepLabels[4].Caption := '4. Finished';
+      StepLabels[2].Caption := '2. Installing';
+      StepLabels[3].Caption := '3. Finished';
+      StepLabels[4].Visible := False;
       StepLabels[5].Visible := False;
     end
     else if (DetectedInstallMode = INSTALL_MODE_REINSTALL) or (DetectedInstallMode = INSTALL_MODE_DOWNGRADE) then
     begin
       StepLabels[1].Caption := '1. Maintenance';
-      StepLabels[2].Caption := '2. Options';
-      StepLabels[3].Caption := '3. Installing';
-      StepLabels[4].Caption := '4. Finished';
+      StepLabels[2].Caption := '2. Installing';
+      StepLabels[3].Caption := '3. Finished';
+      StepLabels[4].Visible := False;
       StepLabels[5].Visible := False;
     end
     else
