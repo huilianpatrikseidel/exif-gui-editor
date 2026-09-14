@@ -1,29 +1,31 @@
-# Arquitetura e Guia de Reuso do Instalador (Inno Setup)
+# Installer Architecture and Reuse Guide (Inno Setup)
 
-O instalador do **EXIF GUI Editor** foi construído a partir de uma arquitetura modular de alto nível, desacoplada e baseada nos padrões visuais do **Windows 11 Fluent Dark UI** e **Adobe Creative Suite 5**.
+The **EXIF GUI Editor** installer was built on a high-level, decoupled modular architecture based on **Windows 11 Fluent Dark UI** and **Adobe Creative Suite 5** visual standards.
 
-A documentação técnica completa, detalhamento dos arquivos e instruções passo a passo para portabilidade e reuso em qualquer outro projeto de software estão centralizados em:
+Comprehensive technical documentation, file breakdown, and step-by-step portability and reuse instructions for any other software project are centralized in:
 
 👉 **[`installer/README.md`](../../installer/README.md)**
 
 ---
 
-## Destaques da Arquitetura
+## Architectural Highlights
 
-1. **Separação de Camadas**:
-   - `installer_constants.iss`: Tokens de design (paleta BGR, métricas e nome da aplicação via `APP_NAME_STR`).
-   - `installer_utils.iss`: Interop Win32 (GDI, DWM dark mode, registro, detecção de processos e fontes Noto Sans).
-   - `installer_components.iss`: Primitivas visuais reutilizáveis (botões com hover, cartões com borda de seleção, barra de progresso escura).
-   - `installer_pages.iss`: Estrutura de cada tela (boas-vindas tradicional, manutenção, opções, instalação e conclusão).
-   - `installer_dialogs.iss`: Modais escuros (seletor reativo de idioma, alertas de aplicativo em execução e confirmações).
-   - `installer_ui.iss`: Orquestrador mestre da interface, barra lateral CS5 e timers de instalação.
+1. **Layer Separation**:
+   - `installer_constants.iss`: Design tokens (BGR palette, metrics, and application name via `APP_NAME_STR`).
+   - `installer_utils.iss`: Win32 interop (GDI, DWM dark mode, registry, process detection, and private Noto Sans fonts).
+   - `installer_components.iss`: Reusable visual primitives (buttons with hover states, cards with selection borders, dark progress bar, modal base factories).
+   - `installer_pages.iss`: Structure of each wizard page (traditional welcome, maintenance, options, installing, and completion).
+   - `installer_dialogs.iss`: Dark modal dialogs (exit confirmation, running app warning, downgrade alert, uninstall confirmation).
+   - `installer_language_dialog.iss`: Dedicated modal dialog for language selection and relaunching.
+   - `installer_ui.iss`: Master UI orchestrator, CS5 sidebar, dynamic headers, and installation progress timers.
+   - `installer_uninstaller_ui.iss`: Integrated uninstaller UI and cleanup logic.
 
-2. **Fluxo Inteligente de Atualização e Manutenção**:
-   - Detecção automática de versão existente via Registro do Windows.
-   - Em cenários de **Atualização** (`INSTALL_MODE_UPDATE`) e **Manutenção/Reparo** (`INSTALL_MODE_REINSTALL`), a etapa de Licença é automaticamente ignorada (`ShouldSkipPage`), marcando o aceite internamente para evitar fricção desnecessária com o usuário.
-   - A barra lateral de etapas adapta-se dinamicamente para 4 fases limpas (*1. Atualização/Manutenção*, *2. Opções*, *3. Instalando*, *4. Concluído*).
+2. **Intelligent Update and Maintenance Flow**:
+   - Automatic detection of existing installations via Windows Registry.
+   - In **Update** (`INSTALL_MODE_UPDATE`) and **Maintenance/Repair** (`INSTALL_MODE_REINSTALL`) scenarios, the License step is automatically skipped (`ShouldSkipPage`), marking acceptance internally to eliminate user friction.
+   - The stage sidebar dynamically adapts to 4 clean phases (*1. Update/Maintenance*, *2. Options*, *3. Installing*, *4. Complete*).
 
-3. **Cartões de Ação com Alto Contraste**:
-   - Estrutura com borda de seleção em azul accent (`#0078D4`) e superfície com tonalidade sutil.
-   - Ícones vetoriais nativos de alta fidelidade Fluent UI (`Segoe Fluent Icons` / `Segoe MDL2 Assets`) com transparência total nativa.
-   - Alinhamento vertical preciso dos blocos de título, subtítulo e ícone dentro do cartão.
+3. **High-Contrast Action Cards**:
+   - Structure with accent blue selection border (`#0078D4`) and subtle tinted background.
+   - Native high-fidelity Fluent UI vector icons (`Segoe Fluent Icons` / `Segoe MDL2 Assets`) with full native transparency (no black bitmap artifacts).
+   - Precise vertical centering of title, subtitle, and icon blocks inside the card.

@@ -1,181 +1,181 @@
-# Guia Técnico e Arquitetura do Instalador Moderno (Inno Setup)
+# Technical Guide and Architecture of the Modern Installer (Inno Setup)
 
-Este diretório contém uma solução completa, modular e desacoplada de instalador e desinstalador para Windows construída sobre o **Inno Setup 7 (Modern Wizard)**, com identidade visual inspirada no **Adobe Creative Suite / Windows 11 Fluent Dark UI**, tipografia embutida em tempo de execução, detecção automática do idioma do sistema operacional, e gerenciamento inteligente de ciclo de vida (instalação limpa, atualização, manutenção/reparo, downgrade e desinstalação).
+This directory contains a complete, modular, and decoupled Windows installer and uninstaller solution built upon **Inno Setup 7 (Modern Wizard)**. It features a visual design inspired by **Adobe Creative Suite / Windows 11 Fluent Dark UI**, dynamic runtime font loading, automatic operating system language detection, and intelligent lifecycle management (clean install, update, maintenance/repair, downgrade, and uninstallation).
 
-O projeto foi intencionalmente arquitetado de forma modular para permitir **reutilização direta e imediata em qualquer outro projeto de software**.
+The project was intentionally designed in a modular manner to allow **direct and immediate reuse across any other software project**.
 
 ---
 
-## 1. Visão Geral da Arquitetura e Estrutura de Arquivos
+## 1. Architecture Overview and File Structure
 
-O instalador é dividido em 9 módulos Pascal Script (`.iss`) e uma pasta de recursos visuais (`assets/`), separando regras de negócio, interface visual, tokens de design e chamadas Win32 nativas com forte desacoplamento:
+The installer is divided into 9 Pascal Script modules (`.iss`) and a visual assets directory (`assets/`), separating business logic, visual interface, design tokens, and native Win32 calls with strong decoupling:
 
 ```
 installer/
-├── README.md                      <- Este guia técnico de arquitetura e reutilização
-├── installer.iss                  <- Arquivo principal: [Setup], [Files], [Languages], fluxo mestre
-├── installer_constants.iss        <- Design tokens (cores BGR, dimensões, métricas e APP_NAME_STR)
-├── installer_utils.iss            <- Chamadas Win32 (GDI, DWM, Registro, detecção de processos e fontes)
-├── installer_components.iss       <- Componentes visuais (botões Fluent, cartões com borda, base para modais)
-├── installer_dialogs.iss          <- Diálogos modais escuros (saída, app em execução, downgrade, desinstalação)
-├── installer_language_dialog.iss  <- Diálogo modal dedicado para seleção e reconfiguração de idioma
-├── installer_pages.iss            <- Construção individual e modular de cada página do assistente
-├── installer_ui.iss               <- Orquestrador da interface, cabeçalhos, barra lateral CS5 e timers
-├── installer_uninstaller_ui.iss   <- Interface e lógica de desinstalação integrada
+├── README.md                      <- This technical architecture and reuse guide
+├── installer.iss                  <- Main entry point: [Setup], [Files], [Languages], master flow
+├── installer_constants.iss        <- Design tokens (BGR hex colors, dimensions, metrics, and APP_NAME_STR)
+├── installer_utils.iss            <- Win32 calls (GDI, DWM, Registry, process detection, and private fonts)
+├── installer_components.iss       <- Visual components (Fluent buttons, bordered cards, modal base factories)
+├── installer_dialogs.iss          <- Dark modal dialogs (exit, app running, downgrade, uninstall)
+├── installer_language_dialog.iss  <- Dedicated modal dialog for language selection and relaunch
+├── installer_pages.iss            <- Individual and modular construction of each wizard page
+├── installer_ui.iss               <- UI orchestrator, dynamic headers, CS5 sidebar, and timers
+├── installer_uninstaller_ui.iss   <- Integrated uninstaller interface and cleanup logic
 └── assets/
-    ├── LICENSE.rtf                <- Termos de licença de uso do software
-    ├── installer_banner.bmp       <- Banner vertical atmosférico para a barra lateral (224x540)
-    ├── app_icon_sidebar_64.bmp    <- Ícone da aplicação para a barra lateral
-    ├── app_icon_modal_48.bmp      <- Ícone da aplicação para modais
+    ├── LICENSE.rtf                <- Software license agreement terms
+    ├── installer_banner.bmp       <- Vertical atmospheric banner for sidebar (224x540)
+    ├── app_icon_sidebar_64.bmp    <- Application logo icon for sidebar
+    ├── app_icon_modal_48.bmp      <- Application logo icon for modals
     └── fonts/
-        ├── NotoSans-Regular.ttf   <- Fonte Noto Sans carregada dinamicamente
+        ├── NotoSans-Regular.ttf   <- Dynamically loaded Noto Sans font
         ├── NotoSans-Bold.ttf
         └── NotoSans-SemiBold.ttf
 ```
 
 ---
 
-## 2. Responsabilidade de Cada Módulo
+## 2. Module Responsibilities
 
-### 1. `installer.iss` (Ponto de Entrada Principal)
-- Define as diretivas de compilação do Inno Setup (`AppName`, `AppVersion`, `AppPublisher`, `DefaultDirName`, `Compression=lzma2/ultra64`, etc.).
-- Gerencia o empacotamento de arquivos (`[Files]`), incluindo a pasta de deploy e os assets com a flag `dontcopy`.
-- Declara os idiomas suportados (`brazilianportuguese` e `english`) e sobrescreve a tabela `[Messages]` para eliminar strings legadas (ex: `StatusExtractFiles`).
-- Implementa `InitializeSetup`, `InitializeWizard`, `ShouldSkipPage`, `CurPageChanged`, `CurStepChanged` e `CancelButtonClick`.
+### 1. `installer.iss` (Main Entry Point)
+- Defines Inno Setup compiler directives (`AppName`, `AppVersion`, `AppPublisher`, `DefaultDirName`, `Compression=lzma2/ultra64`, etc.).
+- Manages file packaging (`[Files]`), including the deploy directory and assets with the `dontcopy` flag.
+- Declares supported languages (`brazilianportuguese` and `english`) and overrides the `[Messages]` table to eliminate legacy strings (e.g., `StatusExtractFiles`).
+- Implements `InitializeSetup`, `InitializeWizard`, `ShouldSkipPage`, `CurPageChanged`, `CurStepChanged`, and `CancelButtonClick`.
 
-### 2. `installer_constants.iss` (Design Tokens e Parametrização Central)
-- **`APP_NAME_STR`**: Constante com o nome comercial da aplicação, utilizada em todas as telas, caixas de diálogo, atalhos e logs.
-- **Dimensões**: Largura da janela (860px), altura (540px), largura da barra lateral (224px).
-- **Cores (formato Delphi BGR Hex `$BBGGRR`)**:
-  - `COLOR_CANVAS_BG`: `#1E1E1E` (fundo principal escuro).
-  - `COLOR_SIDEBAR_BG`: `#121212` (barra lateral profunda).
-  - `COLOR_PRIMARY_BLUE`: `#0078D4` (azul accent Fluent para botões primários e seleções ativas).
-  - `COLOR_CARD_SURFACE` e `COLOR_CARD_BORDER`: superfícies e bordas com sutileza e contraste.
-- **Tipografia**: `FONT_FAMILY = 'Noto Sans'`.
+### 2. `installer_constants.iss` (Design Tokens and Central Parameterization)
+- **`APP_NAME_STR`**: Constant containing the commercial name of the application, used across all screens, dialogs, shortcuts, and logs.
+- **Dimensions**: Window width (860px), height (540px), sidebar width (224px).
+- **Colors (Delphi BGR Hex format `$BBGGRR`)**:
+  - `COLOR_CANVAS_BG`: `#1E1E1E` (main dark background).
+  - `COLOR_SIDEBAR_BG`: `#121212` (deep dark sidebar).
+  - `COLOR_PRIMARY_BLUE`: `#0078D4` (Fluent blue accent for primary buttons and active selections).
+  - `COLOR_CARD_SURFACE` and `COLOR_CARD_BORDER`: subtle card surfaces and contrasting borders.
+- **Typography**: `FONT_FAMILY = 'Noto Sans'`.
 
-### 3. `installer_utils.iss` (Integração com Win32 API e Sistema Operacional)
-- **GDI e DWM**: Aplicação de cantos arredondados nativos via `CreateRoundRectRgn` / `SetWindowRgn` e ativação do modo escuro imersivo do Windows 11 (`DwmSetWindowAttribute`).
-- **Fontes Privadas**: `LoadPrivateFonts` e `UnloadPrivateFonts` utilizam `AddFontResourceExW` com `FR_PRIVATE` para carregar as fontes `Noto Sans` em tempo de execução sem instalá-las no Windows do usuário.
-- **Detecção de Processo em Execução**: Localiza executáveis em execução via `CreateToolhelp32Snapshot` para impedir instalações sobre arquivos travados.
-- **Registro do Windows**: Localiza instalações existentes, lê a versão instalada e determina o modo:
-  - `INSTALL_MODE_FRESH`: Primeira instalação.
-  - `INSTALL_MODE_UPDATE`: Versão mais recente detectada.
-  - `INSTALL_MODE_REINSTALL`: Mesma versão detectada (Modo de Manutenção).
-  - `INSTALL_MODE_DOWNGRADE`: Instalador com versão inferior à instalada.
+### 3. `installer_utils.iss` (Win32 API Integration and Operating System Services)
+- **GDI and DWM**: Native rounded corners via `CreateRoundRectRgn` / `SetWindowRgn` and Windows 11 immersive dark mode activation (`DwmSetWindowAttribute`).
+- **Private Fonts**: `LoadPrivateFonts` and `UnloadPrivateFonts` invoke `AddFontResourceExW` with `FR_PRIVATE` to load `Noto Sans` fonts at runtime without installing them onto the user's operating system.
+- **Running Process Detection**: Locates running executables via `CreateToolhelp32Snapshot` to prevent overwriting locked files.
+- **Windows Registry**: Locates existing installations, reads installed version numbers, and determines the installation mode:
+  - `INSTALL_MODE_FRESH`: First-time clean installation.
+  - `INSTALL_MODE_UPDATE`: Newer version detected.
+  - `INSTALL_MODE_REINSTALL`: Identical version detected (Maintenance Mode).
+  - `INSTALL_MODE_DOWNGRADE`: Installer version is older than the installed version.
 
-### 4. `installer_components.iss` (Biblioteca de Componentes Visuais Fluent)
-- `CreateFluentButton`: Botão moderno com borda arredondada, estados de hover e texto estilizado.
-- `CreateFluentCard`: Painel com borda externa e fundo interior com raios de curvatura configuráveis.
-- `CreateFluentActionCard`: Cartão de ação interativo para a tela de Manutenção com ícone vetorial nativo Fluent UI (`Segoe Fluent Icons` / `Segoe MDL2 Assets`), 100% transparente (sem caixas pretas de bitmaps), título em negrito e subtítulo explicativo perfeitamente centralizados verticalmente, além de borda de seleção ativa (`#0078D4`) e superfície com tonalidade sutil.
-- `CreateFluentProgressBar`: Barra de progresso moderna (trilho escuro + preenchimento em azul accent) substituindo a barra verde clássica do Windows.
-- `CreateFluentCaptionButtons`: Botões nativos de minimizar e fechar estilizados no topo da janela.
-- `CreateFluentModalBase`: Factory padronizado para janelas modais Fluent Dark com borda de 1px e cantos arredondados.
-- `AttachModalKeyHandlers`: Injeção de atalhos nativos (`Enter` para Default/Confirmar e `Esc` para Cancelar/Fechar) em formulários modais.
+### 4. `installer_components.iss` (Fluent Visual Component Library)
+- `CreateFluentButton`: Modern button with rounded corners, hover states, and styled text.
+- `CreateFluentCard`: Card panel with outer stroke border and inner surface with configurable corner radii.
+- `CreateFluentActionCard`: Interactive action card for the Maintenance page with native high-fidelity Fluent UI vector icons (`Segoe Fluent Icons` / `Segoe MDL2 Assets`), 100% transparent (no black bitmap borders), vertically centered title and subtitle, active selection border (`#0078D4`), and subtle tinted background.
+- `CreateFluentProgressBar`: Modern progress bar (dark track + blue accent fill) replacing the classic green Windows progress bar.
+- `CreateFluentCaptionButtons`: Styled minimize and close buttons in the top window titlebar.
+- `CreateFluentModalBase`: Standardized factory creating Fluent Dark modal windows with 1px border and rounded corners.
+- `AttachModalKeyHandlers`: Injects native keyboard shortcuts (`Enter` for Default/Confirm and `Esc` for Cancel/Close) into modal forms.
 
-### 5. `installer_pages.iss` (Construção das Páginas do Wizard)
-- **Página 1 (Welcome / Manutenção / Atualização)**:
-  - Decomposta em sub-procedimentos de responsabilidade única:
-    - `BuildFreshWelcomeView`: Layout tradicional limpo com recomendação e instruções de navegação.
-    - `BuildMaintenanceView`: Cartões interativos de **Reparar Instalação** e **Desinstalar o Aplicativo**.
-    - `BuildUpdateView`: Resumo comparativo entre versão instalada e nova versão a ser instalada.
-- **Página 2 (Software License)**: Apresentação do contrato RTF com seleção via rádio customizada.
-- **Página 3 (Opções / Pasta / Tarefas)**: Seleção de diretório de instalação e atalhos de Área de Trabalho.
-- **Página 4 (Instalando)**: Labels personalizadas com rastreamento por etapas contextuais e barra de progresso escura.
-- **Página 5 (Concluído)**: Checkbox dedicado de alto contraste em branco puro para iniciar o aplicativo ao clicar em Concluir.
+### 5. `installer_pages.iss` (Wizard Page Construction)
+- **Page 1 (Welcome / Maintenance / Update)**:
+  - Decomposed into single-responsibility sub-procedures:
+    - `BuildFreshWelcomeView`: Clean traditional layout with recommendation and navigation guidance.
+    - `BuildMaintenanceView`: Interactive cards for **Repair Installation** and **Uninstall Application**.
+    - `BuildUpdateView`: Version comparison summary between installed version and new installer version.
+- **Page 2 (Software License)**: RTF agreement presentation with custom radio buttons.
+- **Page 3 (Options / Directory / Tasks)**: Destination directory selection and Desktop shortcuts.
+- **Page 4 (Installing)**: Custom labels with contextual installation stages and dark progress bar.
+- **Page 5 (Finished)**: Dedicated high-contrast pure white checkbox to launch the application upon clicking Finish.
 
-### 6. `installer_dialogs.iss` (Diálogos Modais Escuros)
-- **Aviso de Aplicativo em Execução (`ShowAppRunningModal`)**: Dialog modal escuro instruindo a fechar o aplicativo com opções de tentar novamente ou cancelar.
-- **Aviso de Downgrade (`ShowDowngradeConfirmModal`)**: Alerta explícito com botão de prosseguir ou abortar.
-- **Confirmação de Saída (`ShowExitConfirmModal`)**: Modal escuro substituindo a caixa de mensagem branca padrão do Windows.
-- **Confirmação de Desinstalação (`ShowUninstallConfirmModal`)**: Diálogo modal com opção de limpeza de configurações residuais.
-- Todos os modais reutilizam `CreateFluentModalBase` e `AttachModalKeyHandlers`, garantindo consistência visual e código enxuto.
+### 6. `installer_dialogs.iss` (Dark Modal Dialogs)
+- **Application Running Warning (`ShowAppRunningModal`)**: Dark modal dialog prompting the user to close the app, with retry or cancel options.
+- **Downgrade Warning (`ShowDowngradeConfirmModal`)**: Explicit alert with proceed or abort options.
+- **Exit Confirmation (`ShowExitConfirmModal`)**: Dark modal replacing default Windows white message boxes.
+- **Uninstall Confirmation (`ShowUninstallConfirmModal`)**: Modal dialog with option to purge leftover user configurations.
+- All modals reuse `CreateFluentModalBase` and `AttachModalKeyHandlers`, ensuring visual consistency and clean code.
 
-### 7. `installer_language_dialog.iss` (Módulo Especializado de Idioma)
-- **Seleção de Idioma (`ShowLanguagePickerModal`)**:
-  - Detecta o idioma nativo do Windows via `GetUserDefaultUILanguage`.
-  - Exibe cartões limpos e sem barras bilíngues (*Português* e *Inglês*).
-  - Se o usuário selecionar um idioma diferente do ativo, reinicia o instalador passando `/LANG=...` de forma transparente.
+### 7. `installer_language_dialog.iss` (Dedicated Language Module)
+- **Language Selection (`ShowLanguagePickerModal`)**:
+  - Detects native Windows UI language via `GetUserDefaultUILanguage`.
+  - Displays clean cards without bilingual slash labels (*Português* and *English*).
+  - If the user selects a language different from the active one, transparently relaunches the installer passing `/LANG=...`.
 
-### 8. `installer_ui.iss` (Orquestrador Mestre da Interface)
-- Constrói a janela sem bordas Win32 clássicas, montando a barra lateral CS5 com banner visual contínuo de 224x540.
-- `SetPageHeader`: Atualiza dinamicamente os títulos e subtítulos de cada estágio de acordo com o idioma e modo detectado.
-- `GetActiveStageIndex`: Mapeia de forma centralizada o número da etapa ativa de acordo com o total de estágios (4 ou 5).
-- `UpdateSidebarStages`: Posiciona o **Pill de Estágio Ativo** (`ActiveStepPanel`) sobre a etapa atual.
-- **Eliminação de "Extraindo arquivos..."**: Oculta os controles legados `StatusLabel` e `FileNameLabel` e executa um timer de 40ms que calcula a porcentagem (`(Position * 100) / Max`) e mapeia as 4 etapas de instalação:
-  - 0% - 30%: Dependências e runtime do sistema.
-  - 30% - 65%: Motores e bibliotecas centrais.
-  - 65% - 85%: Binários do aplicativo.
-  - 85% - 100%: Atalhos e finalização do registro.
+### 8. `installer_ui.iss` (Master UI Orchestrator)
+- Constructs the borderless window and mounts the continuous 224x540 CS5 sidebar banner.
+- `SetPageHeader`: Dynamically updates page titles and subtitles based on the active language and installation mode.
+- `GetActiveStageIndex`: Centrally maps active stage numbers according to total stage count (4 or 5).
+- `UpdateSidebarStages`: Positions the **Active Stage Pill** (`ActiveStepPanel`) over the current step.
+- **Elimination of "Extracting files..."**: Hides legacy `StatusLabel` and `FileNameLabel` controls and runs a 40ms timer calculating percentage (`(Position * 100) / Max`) across 4 contextual phases:
+  - 0% - 30%: System runtime and dependencies.
+  - 30% - 65%: Core engines and libraries.
+  - 65% - 85%: Application binaries.
+  - 85% - 100%: Shortcuts and registry finalization.
 
-### 9. `installer_uninstaller_ui.iss` (Desinstalador Integrado)
-- Modal escuro com checkbox para perguntar se o usuário deseja remover também os dados de configuração e histórico.
-- Execução silenciosa sem janelas brancas legadas.
+### 9. `installer_uninstaller_ui.iss` (Integrated Uninstaller)
+- Dark modal with checkbox asking if the user wants to remove user configurations and history cache.
+- Silent execution without legacy white Windows dialogs.
 
 ---
 
-## 3. Guia Passo a Passo para Reutilizar em Outro Projeto
+## 3. Step-by-Step Guide for Reusing in Another Project
 
-Para aproveitar este instalador em qualquer outro aplicativo, siga este checklist:
+To adapt this installer for any other application, follow this checklist:
 
-### Passo 1: Atualizar o Nome do Software
-Abra [`installer_constants.iss`](file:///d:/Development/projects/ExifGuiEditor/installer/installer_constants.iss) e altere:
+### Step 1: Update the Software Name
+Open [`installer_constants.iss`](file:///d:/Development/projects/ExifGuiEditor/installer/installer_constants.iss) and change:
 ```pascal
 const
-  APP_NAME_STR = 'Nome do Seu Software';
+  APP_NAME_STR = 'Your Software Name';
 ```
 
-### Passo 2: Atualizar Identificadores e Diretórios em `installer.iss`
-Abra [`installer.iss`](file:///d:/Development/projects/ExifGuiEditor/installer/installer.iss) e configure:
-1. **AppId**: Gere um novo GUID único (pressione `Ctrl+Shift+G` no Inno Setup IDE):
+### Step 2: Update Identifiers and Directories in `installer.iss`
+Open [`installer.iss`](file:///d:/Development/projects/ExifGuiEditor/installer/installer.iss) and configure:
+1. **AppId**: Generate a new unique GUID (press `Ctrl+Shift+G` in Inno Setup IDE):
    ```inno
-   AppId={{SEU-NOVO-GUID-AQUI}}
+   AppId={{YOUR-NEW-GUID-HERE}}
    ```
-2. **AppPublisher e Diretórios**:
+2. **AppPublisher and Directories**:
    ```inno
-   AppName=Nome do Seu Software
-   AppPublisher=Sua Empresa / Seu Nome
-   DefaultDirName={commonpf}\Sua Empresa\Nome do Seu Software
-   OutputBaseFilename=SeuSoftware_Setup
+   AppName=Your Software Name
+   AppPublisher=Your Company / Your Name
+   DefaultDirName={commonpf}\Your Company\Your Software Name
+   OutputBaseFilename=YourSoftware_Setup
    ```
-3. **Origem dos Arquivos (`[Files]`)**:
-   Aponte a pasta de saída do seu build (ex: `..\bin\Release\*` ou `..\Deploy\*`):
+3. **File Source (`[Files]`)**:
+   Point to your build output directory (e.g., `..\bin\Release\*` or `..\Deploy\*`):
    ```inno
-   Source: "..\Caminho\Para\Deploy\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+   Source: "..\Path\To\Deploy\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
    ```
-4. **Ícone e Atalhos**:
-   Substitua o ícone `.ico` principal e aponte o executável correto em `[Icons]`.
+4. **Icons and Shortcuts**:
+   Replace the main `.ico` icon and reference your application executable in `[Icons]`.
 
-### Passo 3: Substituir ou Ajustar os Assets Visuais (`installer/assets/`)
-1. **`installer_banner.bmp`**: Banner vertical da barra lateral. Dimensão ideal: **224 x 540 pixels** (formato BMP ou PNG convertido em BMP).
-2. **`app_icon_sidebar_64.bmp`** e **`app_icon_modal_48.bmp`**: Ícones do logotipo da aplicação.
-3. **`LICENSE.rtf`**: Texto dos termos de licença da sua aplicação.
-4. **Iconografia Vetorial Nativa**: Os ícones da tela de manutenção utilizam glifos nativos de alta fidelidade do Windows (`Segoe Fluent Icons` com fallback para `Segoe MDL2 Assets`), garantindo transparência perfeita sem necessidade de bitmaps externos.
+### Step 3: Replace or Adjust Visual Assets (`installer/assets/`)
+1. **`installer_banner.bmp`**: Vertical sidebar banner. Ideal dimensions: **224 x 540 pixels** (BMP format, or 24-bit PNG converted to BMP).
+2. **`app_icon_sidebar_64.bmp`** and **`app_icon_modal_48.bmp`**: Application logo icons.
+3. **`LICENSE.rtf`**: License agreement text for your application.
+4. **Native Vector Iconography**: The maintenance screen icons utilize native high-fidelity Windows vector glyphs (`Segoe Fluent Icons` with fallback to `Segoe MDL2 Assets`), guaranteeing perfect transparency without external bitmaps.
 
-### Passo 4: Ajustar os Padrões de Arquivos da Barra de Progresso
-Em [`installer_ui.iss`](file:///d:/Development/projects/ExifGuiEditor/installer/installer_ui.iss), na rotina `OnHoverTimerTick`, personalize as descrições das etapas de 0% a 100% de acordo com as dependências do seu aplicativo (ex: se seu app usa .NET, Python ou Unreal Engine, altere os textos das faixas percentuais).
+### Step 4: Adjust Progress Bar Stage Descriptions
+In [`installer_ui.iss`](file:///d:/Development/projects/ExifGuiEditor/installer/installer_ui.iss), inside the `OnHoverTimerTick` routine, customize the 0% to 100% stage descriptions according to your application's architecture (e.g., if your app uses .NET, Python, or Unreal Engine, adjust the percentage threshold labels).
 
 ---
 
-## 4. Regras do Fluxo Inteligente de Atualização e Licença
+## 4. Intelligent Update and License Rules
 
-- **Instalação Nova**: Apresenta as 5 etapas completas (*1. Início*, *2. Licença*, *3. Opções*, *4. Instalando*, *5. Concluído*).
-- **Atualização (`INSTALL_MODE_UPDATE`) ou Manutenção (`INSTALL_MODE_REINSTALL`)**:
-  - A função `ShouldSkipPage(wpLicense)` detecta automaticamente que a licença já foi aceita anteriormente na máquina.
-  - A página `wpLicense` é **pulada de forma transparente**, marcando internamente o aceite.
-  - A barra lateral CS5 adapta-se dinamicamente para **4 etapas limpas**:
-    - **1. Atualização** (ou **1. Manutenção**)
-    - **2. Opções**
-    - **3. Instalando**
-    - **4. Concluído**
-  - O indicador visual (*pill*) sincroniza perfeitamente de 1 a 4.
+- **Clean Installation**: Presents all 5 complete steps (*1. Welcome*, *2. License*, *3. Options*, *4. Installing*, *5. Finished*).
+- **Update (`INSTALL_MODE_UPDATE`) or Maintenance (`INSTALL_MODE_REINSTALL`)**:
+  - The `ShouldSkipPage(wpLicense)` function automatically detects that the license was previously accepted on the system.
+  - The `wpLicense` page is **transparently skipped**, marking acceptance internally.
+  - The CS5 sidebar dynamically adapts to **4 clean stages**:
+    - **1. Update** (or **1. Maintenance**)
+    - **2. Options**
+    - **3. Installing**
+    - **4. Finished**
+  - The active visual pill indicator synchronizes seamlessly from stages 1 through 4.
 
 ---
 
-## 5. Como Compilar o Instalador
+## 5. How to Compile the Installer
 
-Para compilar via terminal PowerShell:
+To compile via PowerShell:
 ```powershell
 & "C:\Program Files\Inno Setup 7\ISCC.exe" "installer\installer.iss"
 ```
 
-O executável final com compressão LZMA2 ultra solid será gerado em `dist/`.
+The resulting executable with ultra-solid LZMA2 compression will be generated in `dist/`.
