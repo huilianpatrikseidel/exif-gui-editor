@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Layouts
 
 // The file grid.
 //
@@ -15,6 +16,10 @@ GridView {
     model: app.visibleFiles
     cellWidth: 184
     cellHeight: 188
+    leftMargin: theme.spacingS
+    rightMargin: theme.spacingS
+    topMargin: theme.spacingXs
+    bottomMargin: theme.spacingM
     clip: true
     focus: true
     boundsBehavior: Flickable.StopAtBounds
@@ -35,5 +40,56 @@ GridView {
         indeterminate: true
         visible: app.loading
         z: 1
+    }
+
+    // Empty state when filters hide all files
+    ColumnLayout {
+        anchors.centerIn: parent
+        visible: app.hasFiles && grid.count === 0 && !app.loading
+        spacing: theme.spacingM
+        z: 2
+
+        Rectangle {
+            Layout.alignment: Qt.AlignHCenter
+            width: 64
+            height: 64
+            radius: 32
+            color: Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.05)
+            border.color: Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.1)
+            border.width: 1
+
+            SvgIcon {
+                anchors.centerIn: parent
+                width: 26
+                height: 26
+                source: "qrc:/icons/search.svg"
+                color: palette.text
+                opacity: 0.75
+            }
+        }
+
+        Label {
+            Layout.alignment: Qt.AlignHCenter
+            text: qsTr("No matching files")
+            font.pixelSize: theme.subtitleSize
+            font.weight: Font.DemiBold
+            color: palette.text
+        }
+
+        Label {
+            Layout.alignment: Qt.AlignHCenter
+            horizontalAlignment: Text.AlignHCenter
+            text: qsTr("No files match the current filter criteria.\nNothing will be written during export.")
+            font.pixelSize: theme.bodySize
+            opacity: theme.textSecondaryOpacity
+        }
+
+        Button {
+            Layout.alignment: Qt.AlignHCenter
+            Layout.topMargin: theme.spacingXs
+            text: qsTr("Clear filters")
+            highlighted: true
+            onClicked: app.clearFilters()
+        }
     }
 }

@@ -156,6 +156,9 @@ class APPLIB_EXPORT AppController : public QObject {
     Q_PROPERTY(QString backdrop READ backdrop WRITE setBackdrop NOTIFY backdropChanged)
     Q_PROPERTY(bool quickTimeUtc READ quickTimeUtc WRITE setQuickTimeUtc NOTIFY settingsChanged)
     Q_PROPERTY(QString exifToolPath READ exifToolPath WRITE setExifToolPath NOTIFY settingsChanged)
+    Q_PROPERTY(QString appVersion READ appVersion CONSTANT)
+    Q_PROPERTY(QString buildNumber READ buildNumber CONSTANT)
+    Q_PROPERTY(QString mapCacheDirectory READ mapCacheDirectory CONSTANT)
 
     // --- Watermark -----------------------------------------------------------
     Q_PROPERTY(bool watermarkEnabled READ watermarkEnabled WRITE setWatermarkEnabled NOTIFY outputChanged)
@@ -317,6 +320,9 @@ public:
     void setQuickTimeUtc(bool enabled);
     QString exifToolPath() const;
     void setExifToolPath(const QString& path);
+    QString appVersion() const;
+    QString buildNumber() const;
+    QString mapCacheDirectory() const;
 
 signals:
     void stateChanged();

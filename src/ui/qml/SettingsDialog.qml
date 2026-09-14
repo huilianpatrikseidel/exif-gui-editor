@@ -28,22 +28,16 @@ Dialog {
         border.width: 1
     }
 
-    header: Rectangle {
-        height: 48
-        color: "transparent"
-        Label {
-            anchors { left: parent.left; leftMargin: theme.spacingL; verticalCenter: parent.verticalCenter }
-            text: root.title
-            font.pixelSize: theme.subtitleSize
-            font.bold: true
-        }
-    }
+    topPadding: theme.spacingL
+    bottomPadding: theme.spacingM
+    leftPadding: theme.spacingL
+    rightPadding: theme.spacingL
 
     contentItem: ScrollView {
         id: scroll
         implicitWidth: 480
         implicitHeight: Math.min(contentCol.implicitHeight + theme.spacingM,
-                                 root.parent ? root.parent.height - 160 : 540)
+                                 root.parent ? root.parent.height - 120 : 540)
         clip: true
         ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
 
@@ -51,6 +45,14 @@ Dialog {
             id: contentCol
             width: scroll.availableWidth
             spacing: theme.spacingM
+
+            // --- Dialog Title ---
+            Label {
+                text: root.title
+                font.pixelSize: theme.titleSize
+                font.weight: Font.DemiBold
+                Layout.bottomMargin: theme.spacingXS
+            }
 
             // --- Section: General / Appearance ---
             Label {
@@ -156,12 +158,19 @@ Dialog {
             // --- Section: About ---
             Label {
                 text: qsTr("About EXIF GUI Editor")
+                font.pixelSize: theme.bodySize
+                font.weight: Font.DemiBold
+                opacity: theme.textSecondaryOpacity
+                Layout.alignment: Qt.AlignHCenter
+            }
+            Label {
+                text: qsTr("Version %1 (Build %2) • Built with Qt 6 & FluentWinUI3").arg(app.appVersion).arg(app.buildNumber)
                 font.pixelSize: theme.captionSize
                 opacity: theme.textSecondaryOpacity
                 Layout.alignment: Qt.AlignHCenter
             }
             Label {
-                text: qsTr("Version 1.0 • Built with Qt 6 & FluentWinUI3")
+                text: qsTr("Total builds to date: %1").arg(app.buildNumber)
                 font.pixelSize: theme.captionSize
                 opacity: theme.textSecondaryOpacity
                 Layout.alignment: Qt.AlignHCenter

@@ -222,3 +222,19 @@ Mac frame with a Windows app inside it.
 
 *Last verified: 2026-09-03*
 
+## Lightroom-style top FilterBar complements side panel filters
+
+Side panel filters are suited for configuring deep batch metadata inclusion/exclusion rules. For rapid photo triage, browsing, and isolation (by media type, star rating, pick/reject flags, capture date, or filename), a horizontal top bar immediately beneath the title bar provides instant feedback with zero scroll overhead. The FilterBar binds reactively to `FileGridModel` and updates thumbnail visibility without modifying file states.
+
+## Standardized on Acrylic frosted glass with midnight-slate tint
+
+Testing proved that standard Mica fallback colors can blend into complex wallpapers or light desktop backgrounds. Standardizing on Acrylic blur (`DWMSBT_TRANSIENTWINDOW`) with an 85% midnight-slate translucent tint layer ensures uniform readability, sharp text contrast, and consistent dark-mode aesthetics across diverse Windows environments.
+
+## Modular Fluent Dark Inno Setup Architecture
+
+The legacy monolithic Inno Setup script was replaced by an 8-module decoupled Pascal Script architecture (`installer/`). Key architectural decisions:
+- **Design Token Decoupling (`installer_constants.iss`):** All dimensions, colors, and the `APP_NAME_STR` constant are isolated, allowing 100% turnkey reuse across new projects.
+- **Native Fluent Vector Glyphs (`GetFluentIconFont`):** Eliminates bitmap rasterization traps (such as black box artifacts in Delphi VCL `TBitmapImage`) by using Microsoft's native `Segoe Fluent Icons` (Windows 11) and `Segoe MDL2 Assets` (Windows 10/11) via `TLabel` with 100% vector transparency.
+- **Dynamic Lifecycle and Frictionless Updates:** When existing installations are detected, the GNU LGPL license screen is automatically bypassed (`ShouldSkipPage`), dynamically adapting the navigation sidebar to a clean 4-stage flow.
+
+

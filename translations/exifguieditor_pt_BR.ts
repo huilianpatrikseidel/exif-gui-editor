@@ -544,6 +544,55 @@ Suporta leitura e gravação em JPEG, HEIC, RAW, MP4 e MOV.</translation>
         <source>Clear</source>
         <translation>Limpar</translation>
     </message>
+    <message>
+        <source>Date</source>
+        <translation>Data</translation>
+    </message>
+    <message>
+        <source>Filter by date</source>
+        <translation>Filtrar por data</translation>
+    </message>
+    <message>
+        <source>Filter by Date</source>
+        <translation>Filtrar por data</translation>
+    </message>
+    <message>
+        <source>From: </source>
+        <translation>De: </translation>
+    </message>
+    <message>
+        <source>To: </source>
+        <translation>Até: </translation>
+    </message>
+    <message>
+        <source>Any</source>
+        <translation>Qualquer</translation>
+    </message>
+    <message>
+        <source>Clear date</source>
+        <translation>Limpar data</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>Concluir</translation>
+    </message>
+</context>
+<context>
+    <name>FileGrid</name>
+    <message>
+        <source>No matching files</source>
+        <translation>Nenhum arquivo correspondente</translation>
+    </message>
+    <message>
+        <source>No files match the current filter criteria.
+Nothing will be written during export.</source>
+        <translation>Nenhum arquivo corresponde aos filtros atuais.
+Nada será gravado durante a exportação.</translation>
+    </message>
+    <message>
+        <source>Clear filters</source>
+        <translation>Limpar filtros</translation>
+    </message>
 </context>
 <context>
     <name>FiltersSection</name>

@@ -19,7 +19,8 @@ Makefile
 *.vcxproj*
 *.dir/
 Deploy/
-Installer/*_Setup.exe
+dist/
+*.log
 
 build-nowk/
 

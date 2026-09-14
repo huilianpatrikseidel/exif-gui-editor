@@ -5,9 +5,8 @@ import QtQuick.Layouts
 // One of the three window caption buttons.
 //
 // Sized and coloured to Windows' own: 46x40, square corners, a subtle hover
-// wash, and red only on close. The glyphs come from Segoe Fluent Icons, the
-// font Windows itself uses for them, rather than drawn shapes - so they stay
-// crisp at any scaling and match the rest of the desktop exactly.
+// wash, and red only on close. The icons come from Fluent System Icons SVGs
+// rendered sharply at any DPI scale and platform.
 //
 // Hover is driven by `forceHover` as well as the pointer, because the Snap
 // Layouts flyout is opened by Windows rather than by Qt: when it appears over
@@ -16,7 +15,7 @@ import QtQuick.Layouts
 Item {
     id: root
 
-    property string glyph: ""
+    property string iconSource: ""
     property string accessibleName: ""
     property bool danger: false
     property bool forceHover: false
@@ -45,11 +44,11 @@ Item {
                        theme.dark ? 0.06 : 0.04)
     }
 
-    Label {
+    SvgIcon {
         anchors.centerIn: parent
-        text: root.glyph
-        font.family: "Segoe Fluent Icons"
-        font.pixelSize: root.fontSize
+        width: root.fontSize
+        height: root.fontSize
+        source: root.iconSource
         color: (root.danger && root.showingHover) ? theme.textOnAccent : palette.text
         opacity: root.showingHover ? 1.0 : theme.textSecondaryOpacity
     }

@@ -5,6 +5,7 @@
 #include <QFileInfo>
 #include <QLocale>
 #include <QGuiApplication>
+#include <QStandardPaths>
 #include <QStyleHints>
 
 #include "core/AppSettings.h"
@@ -707,5 +708,21 @@ void AppController::setExifToolPath(const QString& path) {
     if (AppSettings::instance().exifToolPath() == path) return;
     AppSettings::instance().setExifToolPath(path);
     emit settingsChanged();
+}
+
+QString AppController::appVersion() const {
+    return QCoreApplication::applicationVersion();
+}
+
+QString AppController::buildNumber() const {
+    const QString v = QCoreApplication::applicationVersion();
+    const int idx = v.lastIndexOf('.');
+    return idx >= 0 ? v.mid(idx + 1) : v;
+}
+
+QString AppController::mapCacheDirectory() const {
+    const QString dir = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + "/cache/osm";
+    QDir().mkpath(dir);
+    return dir;
 }
 

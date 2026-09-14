@@ -41,6 +41,7 @@ Item {
             value: "OpenStreetMap contributors"
         }
         PluginParameter { name: "osm.mapping.highdpi_tiles"; value: false }
+        PluginParameter { name: "osm.mapping.cache.directory"; value: AppController.mapCacheDirectory }
     }
 
     Map {

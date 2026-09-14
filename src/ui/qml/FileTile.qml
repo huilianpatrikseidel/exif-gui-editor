@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Layouts
 
 // One file tile: thumbnail, name, and the line underneath that carries the
 // current capture date or what is about to replace it.
@@ -65,14 +66,31 @@ Item {
             anchors.fill: parent
             radius: theme.controlRadius
             color: Qt.rgba(palette.base.r, palette.base.g, palette.base.b, 0.55)
-            visible: thumbnail.status !== Image.Ready
+            visible: thumbnail.status !== Image.Ready || thumbnail.paintedWidth === 0
 
-            Label {
+            ColumnLayout {
                 anchors.centerIn: parent
-                opacity: theme.textSecondaryOpacity
-                text: {
-                    const dot = tile.filePath.lastIndexOf(".")
-                    return dot < 0 ? "" : tile.filePath.substring(dot + 1).toUpperCase()
+                spacing: 4
+
+                SvgIcon {
+                    visible: tile.badgeKind === 1
+                    Layout.alignment: Qt.AlignHCenter
+                    width: 28
+                    height: 28
+                    source: "qrc:/icons/video.svg"
+                    color: palette.text
+                    opacity: 0.6
+                }
+
+                Label {
+                    Layout.alignment: Qt.AlignHCenter
+                    opacity: theme.textSecondaryOpacity
+                    font.pixelSize: theme.captionSize
+                    font.weight: Font.DemiBold
+                    text: {
+                        const dot = tile.filePath.lastIndexOf(".")
+                        return dot < 0 ? "" : tile.filePath.substring(dot + 1).toUpperCase()
+                    }
                 }
             }
         }
@@ -86,6 +104,24 @@ Item {
             fillMode: Image.PreserveAspectFit
             sourceSize.width: parent.width
             sourceSize.height: parent.height
+        }
+
+        // Play indicator overlay on video thumbnails
+        Rectangle {
+            visible: tile.badgeKind === 1 && thumbnail.status === Image.Ready && thumbnail.paintedWidth > 0
+            anchors { left: parent.left; bottom: parent.bottom; margins: 6 }
+            width: 22
+            height: 22
+            radius: 11
+            color: Qt.rgba(0, 0, 0, 0.65)
+
+            SvgIcon {
+                anchors.centerIn: parent
+                width: 10
+                height: 10
+                source: "qrc:/icons/play.svg"
+                color: "#FFFFFF"
+            }
         }
 
         // A pending position, marked where it cannot compete with the date line
@@ -106,18 +142,33 @@ Item {
         Rectangle {
             visible: tile.badge.length > 0
             anchors { right: parent.right; top: parent.top; margins: 4 }
-            width: badgeLabel.implicitWidth + 10
-            height: badgeLabel.implicitHeight + 4
+            width: badgeRow.implicitWidth + 10
+            height: badgeRow.implicitHeight + 4
             radius: theme.controlRadius
             color: tile.badgeColor
 
-            Label {
-                id: badgeLabel
+            RowLayout {
+                id: badgeRow
                 anchors.centerIn: parent
-                text: tile.badge
-                color: theme.textOnAccent
-                font.pixelSize: theme.captionSize
-                font.bold: true
+                spacing: 4
+
+                SvgIcon {
+                    visible: tile.badgeKind === 1
+                    width: 11
+                    height: 11
+                    source: "qrc:/icons/video.svg"
+                    color: theme.textOnAccent
+                    Layout.alignment: Qt.AlignVCenter
+                }
+
+                Label {
+                    id: badgeLabel
+                    text: tile.badge
+                    color: theme.textOnAccent
+                    font.pixelSize: theme.captionSize
+                    font.bold: true
+                    Layout.alignment: Qt.AlignVCenter
+                }
             }
         }
     }

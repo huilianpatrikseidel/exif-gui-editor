@@ -34,31 +34,42 @@ ColumnLayout {
             onTextChanged: app.watermarkText = text
         }
 
-        RowLayout {
+        Flow {
+            Layout.fillWidth: true
             spacing: theme.spacingXs
+
             Label {
                 text: qsTr("Insert:")
                 font.pixelSize: theme.captionSize
                 opacity: theme.textSecondaryOpacity
+                anchors.verticalCenter: parent.verticalCenter
             }
             Button {
                 text: "{date}"
                 flat: true
+                font.pixelSize: theme.captionSize
+                implicitHeight: 26
                 onClicked: textField.insert(textField.cursorPosition, "{date}")
             }
             Button {
                 text: "{time}"
                 flat: true
+                font.pixelSize: theme.captionSize
+                implicitHeight: 26
                 onClicked: textField.insert(textField.cursorPosition, "{time}")
             }
             Button {
                 text: "{caption}"
                 flat: true
+                font.pixelSize: theme.captionSize
+                implicitHeight: 26
                 onClicked: textField.insert(textField.cursorPosition, "{caption}")
             }
             Button {
                 text: "{copyright}"
                 flat: true
+                font.pixelSize: theme.captionSize
+                implicitHeight: 26
                 onClicked: textField.insert(textField.cursorPosition, "{copyright}")
             }
         }
@@ -109,35 +120,31 @@ ColumnLayout {
             }
         }
 
-        RowLayout {
+        ColumnLayout {
             Layout.fillWidth: true
-            spacing: theme.spacingM
+            spacing: theme.spacingXs
 
-            ColumnLayout {
+            Label {
+                text: qsTr("Opacity: ") + Math.round(opacitySlider.value * 100) + "%"
+                font.pixelSize: theme.captionSize
+                opacity: theme.textSecondaryOpacity
+            }
+            Slider {
+                id: opacitySlider
                 Layout.fillWidth: true
-                spacing: theme.spacingXs
-                Label {
-                    text: qsTr("Opacity: ") + Math.round(opacitySlider.value * 100) + "%"
-                    font.pixelSize: theme.captionSize
-                    opacity: theme.textSecondaryOpacity
-                }
-                Slider {
-                    id: opacitySlider
-                    Layout.fillWidth: true
-                    from: 0.2
-                    to: 1.0
-                    stepSize: 0.05
-                    value: app.watermarkOpacity
-                    onMoved: app.watermarkOpacity = value
-                }
+                from: 0.2
+                to: 1.0
+                stepSize: 0.05
+                value: app.watermarkOpacity
+                onMoved: app.watermarkOpacity = value
             }
+        }
 
-            CheckBox {
-                Layout.alignment: Qt.AlignBottom
-                text: qsTr("Contrast shadow")
-                checked: app.watermarkDropShadow
-                onCheckedChanged: app.watermarkDropShadow = checked
-            }
+        CheckBox {
+            Layout.fillWidth: true
+            text: qsTr("Contrast shadow")
+            checked: app.watermarkDropShadow
+            onCheckedChanged: app.watermarkDropShadow = checked
         }
 
         Label {

@@ -24,6 +24,23 @@
         <file alias="qml/sections/FiltersSection.qml">ui/qml/sections/FiltersSection.qml</file>
         <file alias="qml/sections/WatermarkSection.qml">ui/qml/sections/WatermarkSection.qml</file>
         <file alias="qml/sections/OffsetBox.qml">ui/qml/sections/OffsetBox.qml</file>
+        <file alias="qml/SvgIcon.qml">ui/qml/SvgIcon.qml</file>
+        <file alias="fonts/NotoSans-Regular.ttf">ui/fonts/NotoSans-Regular.ttf</file>
+        <file alias="fonts/NotoSans-SemiBold.ttf">ui/fonts/NotoSans-SemiBold.ttf</file>
+        <file alias="fonts/NotoSans-Bold.ttf">ui/fonts/NotoSans-Bold.ttf</file>
+        <file alias="icons/calendar.svg">ui/icons/calendar.svg</file>
+        <file alias="icons/chevron_down.svg">ui/icons/chevron_down.svg</file>
+        <file alias="icons/chevron_left.svg">ui/icons/chevron_left.svg</file>
+        <file alias="icons/chevron_right.svg">ui/icons/chevron_right.svg</file>
+        <file alias="icons/search.svg">ui/icons/search.svg</file>
+        <file alias="icons/dismiss.svg">ui/icons/dismiss.svg</file>
+        <file alias="icons/settings.svg">ui/icons/settings.svg</file>
+        <file alias="icons/minimize.svg">ui/icons/minimize.svg</file>
+        <file alias="icons/maximize.svg">ui/icons/maximize.svg</file>
+        <file alias="icons/restore.svg">ui/icons/restore.svg</file>
+        <file alias="icons/close.svg">ui/icons/close.svg</file>
+        <file alias="icons/video.svg">ui/icons/video.svg</file>
+        <file alias="icons/play.svg">ui/icons/play.svg</file>
         <file alias="i18n/exifguieditor_pt_BR.qm">../translations/exifguieditor_pt_BR.qm</file>
         <file alias="i18n/exifguieditor_en.qm">../translations/exifguieditor_en.qm</file>
     </qresource>

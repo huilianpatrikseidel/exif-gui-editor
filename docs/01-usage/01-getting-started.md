@@ -22,15 +22,21 @@ EXIF GUI Editor processes images and video containers supported by ExifTool:
 
 ## 2. The Workspace Overview
 
-The application layout is organized into three primary regions:
+The application layout is organized into four primary regions:
 
-1. **Title Bar:** Features native Windows 11 Mica translucent integration, window controls, and quick theme toggle.
-2. **Media Grid (Center):** Displays thumbnail tiles for loaded files. Each tile presents:
-   - File thumbnail with fast asynchronous LRU-cached loading.
+1. **Title Bar:** Features native Windows 11 Mica/Acrylic translucent integration, window controls, a quick theme toggle, and a **Settings** button (gear icon) to configure application appearance, language, and window backdrops.
+2. **Filter Bar (Top):** A professional Lightroom-style filtering toolbar positioned directly beneath the title bar. Allows instantaneous filtering of loaded media by:
+   - **Text search:** Instant search across filenames and extensions.
+   - **Media type:** Toggle between all files, photos only, or videos only.
+   - **Star rating:** Filter files by minimum star ratings (0 to 5 stars).
+   - **Flags:** Filter by triage status (Flagged/Picks, Unflagged, Rejected).
+   - **Date:** Quick-filter by specific year, month, or capture date ranges.
+3. **Media Grid (Center):** Displays thumbnail tiles for loaded files. Each tile presents:
+   - File thumbnail with fast asynchronous LRU-cached loading (including native Windows Media Foundation thumbnailing for video containers).
    - Filename and current capture date/time.
    - Status indicators: changes pending (`→`), GPS pin indicators, read-only or video badges, and validation error warnings.
    - Double-clicking or right-clicking allows opening the file in your default system viewer.
-3. **Options Column (Right Sidebar):** Collapsible panels that configure operations:
+4. **Options Column (Right Sidebar):** Collapsible panels that configure operations:
    - **Output:** Where and how changes are committed.
    - **Date and time:** Adjust, set, or extract dates.
    - **Location:** GPS tracklogs, interpolation, or manual map pin.

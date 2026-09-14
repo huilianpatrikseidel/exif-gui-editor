@@ -1,3 +1,4 @@
+#include <QFontDatabase>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
@@ -36,7 +37,16 @@ int main(int argc, char* argv[]) {
 
     QGuiApplication app(argc, argv);
 
-    app.setOrganizationName("Huilian Patrik");
+    // Embed and activate Google Noto Sans cross-platform typography
+    QFontDatabase::addApplicationFont(":/fonts/NotoSans-Regular.ttf");
+    QFontDatabase::addApplicationFont(":/fonts/NotoSans-SemiBold.ttf");
+    QFontDatabase::addApplicationFont(":/fonts/NotoSans-Bold.ttf");
+
+    QFont appFont("Noto Sans");
+    appFont.setStyleHint(QFont::SansSerif);
+    app.setFont(appFont);
+
+    app.setOrganizationName("HPS Softwares");
     app.setApplicationName("EXIF GUI Editor");
     app.setApplicationVersion(QString("1.0.%1").arg(APP_BUILD_NUMBER));
 

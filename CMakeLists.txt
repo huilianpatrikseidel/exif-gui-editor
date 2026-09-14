@@ -122,7 +122,7 @@ foreach(_lib ${INTERNAL_DLLS})
     list(APPEND _generated_rc ${CMAKE_CURRENT_BINARY_DIR}/${_lib}.rc)
 endforeach()
 
-add_custom_target(UpdateBuildNumber
+add_custom_target(UpdateBuildNumber ALL
     COMMAND ${CMAKE_COMMAND}
     -DSRC_DIR=${CMAKE_CURRENT_SOURCE_DIR}
     -DBIN_DIR=${CMAKE_CURRENT_BINARY_DIR}

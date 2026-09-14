@@ -54,10 +54,9 @@ QColor UiTheme::textOnAccentFor(bool dark) {
 }
 
 QColor UiTheme::layerFillFor(bool dark) {
-    // Dark: rich midnight-slate (#181C24 at ~78% opacity) to preserve deep contrast
-    // and prevent washing out to flat dull grey when positioned over white backgrounds.
-    // Light: crisp luminous slate (#F5F7FA at ~80% opacity).
-    return dark ? QColor(24, 28, 36, 198) : QColor(245, 247, 250, 204);
+    // Desktop Acrylic layer fill: lowered opacity allows the desktop acrylic
+    // backdrop blur to show through smoothly while maintaining high contrast.
+    return dark ? QColor(24, 28, 36, 165) : QColor(245, 247, 250, 178);
 }
 
 QColor UiTheme::cardFillFor(bool dark) {

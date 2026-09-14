@@ -255,3 +255,25 @@ after they had already been fixed. Activate with a real click on the empty part 
 bar, then check `GetForegroundWindow` before believing anything.
 
 *Last verified: 2026-09-03*
+
+---
+
+## Modern UI Enhancements & Components
+
+### 1. Acrylic Frosted-Glass Backdrop
+- The application standardizes on **Acrylic blur** (`DWMSBT_TRANSIENTWINDOW`) on Windows 11 with custom fallback on Windows 10.
+- A subtle midnight-slate tint (`#161B22` / `#0D1117` at 85% opacity in dark mode) is blended above the DWM frosted glass layer to guarantee legibility, contrast, and high readability of text and controls against complex, bright, or colorful desktop wallpapers.
+
+### 2. Lightroom-Style Top FilterBar (`FilterBar.qml`)
+- Positioned immediately beneath the translucent custom title bar.
+- Implements multi-attribute filtering (text, photo/video media type, 1-5 star ratings, triage pick/reject flags, and date hierarchies).
+- Designed with compact Fluent pill buttons, hover micro-interactions, and instant reactive updates across `FileGridModel`.
+
+### 3. Embedded Local Typography & Vector Iconography
+- **Noto Sans Font Family:** Bundled directly in application resources (`:/fonts/NotoSans-*.ttf`) and loaded via `QFontDatabase` to ensure identical, crisp typography across all machines without system font dependencies.
+- **`SvgIcon.qml` Component:** Dedicated vector rendering component using Qt Quick's `Image` with SVG color tinting (`MultiEffect` / `ColorOverlay`), enabling sharp DPI-independent iconography across all theme modes.
+
+### 4. Settings Dialog (`SettingsDialog.qml`)
+- Modal window with frosted glass styling and tabbed navigation for application preferences (Theme Mode: Dark/Light/System; Window Backdrop; Language selection).
+- Accessible via the title bar gear icon, integrated with QWindowKit non-client hit testing.
+

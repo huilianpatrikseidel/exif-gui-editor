@@ -63,15 +63,11 @@ ApplicationWindow {
                   bottom: parent.bottom }
         visible: hasWindowKit
         color: theme.layerFill
-        topLeftRadius: theme.surfaceRadius
-        topRightRadius: theme.surfaceRadius
 
         // Subtle accent tint wash ("corzinha de leve") harmonizing with the Windows accent color
         Rectangle {
             anchors.fill: parent
-            topLeftRadius: parent.topLeftRadius
-            topRightRadius: parent.topRightRadius
-            color: Qt.rgba(palette.highlight.r, palette.highlight.g, palette.highlight.b, theme.dark ? 0.07 : 0.04)
+            color: Qt.rgba(palette.highlight.r, palette.highlight.g, palette.highlight.b, theme.dark ? 0.05 : 0.03)
         }
     }
 
@@ -96,10 +92,14 @@ ApplicationWindow {
                     SplitView.fillHeight: true
                     SplitView.minimumHeight: 200
                     spacing: theme.spacingXs
+                    clip: true
 
                     FilterBar {
                         Layout.fillWidth: true
-                        Layout.margins: theme.spacingXs
+                        Layout.leftMargin: theme.spacingS
+                        Layout.rightMargin: theme.spacingS
+                        Layout.topMargin: theme.spacingXs
+                        Layout.bottomMargin: theme.spacingXs
                     }
 
                     FileGrid {
@@ -129,6 +129,7 @@ ApplicationWindow {
                 SplitView.preferredWidth: 360
                 SplitView.minimumWidth: 320
                 SplitView.maximumWidth: 460
+                clip: true
             }
         }
     }

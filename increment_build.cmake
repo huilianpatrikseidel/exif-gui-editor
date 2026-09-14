@@ -25,13 +25,13 @@ endif()
 # The app icon is authored in phase 9. Until app-icon.ico exists, emit an .rc
 # that still carries the version block but no ICON entry, so the resource
 # compiler does not fail on a missing file.
-if(EXISTS "${SRC_DIR}/app-icon.ico")
-    set(APP_ICON_LINE "IDI_ICON1 ICON DISCARDABLE \"${SRC_DIR}/app-icon.ico\"")
+if(EXISTS "${SRC_DIR}/assets/icons/app-icon.ico")
+    set(APP_ICON_LINE "IDI_ICON1 ICON DISCARDABLE \"${SRC_DIR}/assets/icons/app-icon.ico\"")
 else()
     set(APP_ICON_LINE "// no app-icon.ico yet - see docs/04-planning/backlog.md")
 endif()
 
-configure_file("${SRC_DIR}/app-icon.rc.in" "${BIN_DIR}/app-icon.rc" @ONLY)
+configure_file("${SRC_DIR}/assets/icons/app-icon.rc.in" "${BIN_DIR}/app-icon.rc" @ONLY)
 
 # Generate per-DLL version resources.
 set(DLL_TARGETS ExifToolLib CoreLib GeoLib ImagingLib AppLib)

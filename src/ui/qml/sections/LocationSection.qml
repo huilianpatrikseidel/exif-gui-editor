@@ -121,11 +121,14 @@ ColumnLayout {
     GridLayout {
         visible: track.checked || neighbours.checked
         Layout.leftMargin: theme.spacingXl
+        Layout.fillWidth: true
         columns: 2
         columnSpacing: theme.spacingS
         rowSpacing: theme.spacingXs
 
         Label {
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
             text: qsTr("Between two fixes, at most")
             font.pixelSize: theme.captionSize
         }
@@ -138,6 +141,8 @@ ColumnLayout {
         }
 
         Label {
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
             text: qsTr("Beyond the ends, at most")
             font.pixelSize: theme.captionSize
         }

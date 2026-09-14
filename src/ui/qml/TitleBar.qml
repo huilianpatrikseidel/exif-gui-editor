@@ -71,27 +71,30 @@ Item {
 
         CaptionButton {
             id: settingsButton
-            glyph: ""
-            fontSize: 12
+            iconSource: "qrc:/icons/settings.svg"
+            fontSize: 16
             accessibleName: qsTr("Settings")
             onTriggered: root.openSettingsRequested()
         }
         CaptionButton {
             id: minimiseButton
-            glyph: ""
+            iconSource: "qrc:/icons/minimize.svg"
+            fontSize: 12
             accessibleName: qsTr("Minimise")
             onTriggered: root.window.showMinimized()
         }
         CaptionButton {
             id: maximiseButton
-            glyph: root.window.visibility === Window.Maximized ? "" : ""
+            iconSource: root.window.visibility === Window.Maximized ? "qrc:/icons/restore.svg" : "qrc:/icons/maximize.svg"
+            fontSize: 12
             accessibleName: root.window.visibility === Window.Maximized
                             ? qsTr("Restore") : qsTr("Maximise")
             onTriggered: root.toggleMaximised()
         }
         CaptionButton {
             id: closeButton
-            glyph: ""
+            iconSource: "qrc:/icons/close.svg"
+            fontSize: 12
             accessibleName: qsTr("Close")
             danger: true
             onTriggered: root.window.close()

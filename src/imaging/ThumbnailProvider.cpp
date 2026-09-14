@@ -143,7 +143,9 @@ QImage wmfVideoThumbnail(const QString& filePath, const QSize& targetSize) {
             DWORD maxLen = 0, curLen = 0;
             hr = buffer->Lock(&data, &maxLen, &curLen);
             if (SUCCEEDED(hr) && data && curLen >= width * height * 4) {
-                QImage img(data, width, height, width * 4, QImage::Format_ARGB32);
+                // Media Foundation RGB32 leaves alpha bytes as 0; Format_RGB32 treats
+                // them as fully opaque (255) rather than 100% transparent.
+                QImage img(data, width, height, width * 4, QImage::Format_RGB32);
                 resultImage = img.copy(); // Deep copy before buffer is unlocked
                 buffer->Unlock();
             }

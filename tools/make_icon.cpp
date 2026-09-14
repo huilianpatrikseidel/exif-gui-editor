@@ -95,7 +95,7 @@ int main(int argc, char* argv[]) {
         entries.append({sz, png});
     }
 
-    QFile outFile("app-icon.ico");
+    QFile outFile("assets/icons/app-icon.ico");
     if (!outFile.open(QIODevice::WriteOnly)) return 1;
 
     QDataStream out(&outFile);

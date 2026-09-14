@@ -1,6 +1,8 @@
 #include "AppSettings.h"
 
+#include <QDir>
 #include <QSettings>
+#include <QStandardPaths>
 
 namespace {
 
@@ -13,8 +15,9 @@ constexpr const char* kLanguage        = "ui/language";
 constexpr const char* kBackdrop        = "ui/backdrop";
 
 QSettings& settings() {
-    static QSettings s_settings(QSettings::IniFormat, QSettings::UserScope,
-                                "HuilianPatrik", "ExifGuiEditor");
+    const QString localAppDir = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+    QDir().mkpath(localAppDir);
+    static QSettings s_settings(localAppDir + "/config.ini", QSettings::IniFormat);
     return s_settings;
 }
 
