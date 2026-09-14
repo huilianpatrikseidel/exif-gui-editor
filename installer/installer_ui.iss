@@ -159,21 +159,11 @@ end;
 
 // --- Sidebar Stages Orchestrator ---
 
-procedure UpdateSidebarStages(CurPage: Integer);
-var
-  ActiveStage, TotalStages, i: Integer;
-  IsPT: Boolean;
+procedure SetPageHeader(CurPage: Integer; IsPT: Boolean);
 begin
-  IsPT := (ActiveLanguage = 'brazilianportuguese');
-  if DetectedInstallMode <> INSTALL_MODE_FRESH then
-    TotalStages := 4
-  else
-    TotalStages := 5;
-
   case CurPage of
     wpWelcome:
     begin
-      ActiveStage := 1;
       if DetectedInstallMode = INSTALL_MODE_UPDATE then
       begin
         if IsPT then
@@ -229,7 +219,6 @@ begin
     end;
     wpLicense:
     begin
-      ActiveStage := 2;
       if IsPT then
       begin
         PageTitleLabel.Caption := 'Licença de Software';
@@ -243,7 +232,6 @@ begin
     end;
     wpSelectDir:
     begin
-      if TotalStages = 4 then ActiveStage := 2 else ActiveStage := 3;
       if IsPT then
       begin
         PageTitleLabel.Caption := 'Opções de Instalação';
@@ -257,7 +245,6 @@ begin
     end;
     wpSelectTasks:
     begin
-      if TotalStages = 4 then ActiveStage := 2 else ActiveStage := 3;
       if IsPT then
       begin
         PageTitleLabel.Caption := 'Tarefas Adicionais';
@@ -271,7 +258,6 @@ begin
     end;
     wpInstalling:
     begin
-      if TotalStages = 4 then ActiveStage := 3 else ActiveStage := 4;
       if IsPT then
       begin
         PageTitleLabel.Caption := 'Instalando Arquivos';
@@ -285,7 +271,6 @@ begin
     end;
     wpReady:
     begin
-      if TotalStages = 4 then ActiveStage := 2 else ActiveStage := 3;
       if IsPT then
       begin
         PageTitleLabel.Caption := 'Pronto para Instalar';
@@ -299,7 +284,6 @@ begin
     end;
     wpFinished:
     begin
-      if TotalStages = 4 then ActiveStage := 4 else ActiveStage := 5;
       if IsPT then
       begin
         PageTitleLabel.Caption := 'Instalação Concluída';
@@ -311,9 +295,38 @@ begin
         PageSubtitleLabel.Caption := APP_NAME_STR + ' has been successfully installed!';
       end;
     end;
-  else
-    ActiveStage := TotalStages;
   end;
+end;
+
+function GetActiveStageIndex(CurPage, TotalStages: Integer): Integer;
+begin
+  case CurPage of
+    wpWelcome: Result := 1;
+    wpLicense: Result := 2;
+    wpSelectDir, wpSelectTasks, wpReady:
+      if TotalStages = 4 then Result := 2 else Result := 3;
+    wpInstalling:
+      if TotalStages = 4 then Result := 3 else Result := 4;
+    wpFinished:
+      if TotalStages = 4 then Result := 4 else Result := 5;
+  else
+    Result := TotalStages;
+  end;
+end;
+
+procedure UpdateSidebarStages(CurPage: Integer);
+var
+  ActiveStage, TotalStages, i: Integer;
+  IsPT: Boolean;
+begin
+  IsPT := (ActiveLanguage = 'brazilianportuguese');
+  if DetectedInstallMode <> INSTALL_MODE_FRESH then
+    TotalStages := 4
+  else
+    TotalStages := 5;
+
+  SetPageHeader(CurPage, IsPT);
+  ActiveStage := GetActiveStageIndex(CurPage, TotalStages);
 
   // Position active pill over the current stage and update caption
   ActiveStepPanel.Top := ScaleY(145 + (ActiveStage - 1) * 38);

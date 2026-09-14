@@ -79,6 +79,7 @@ Name: "{autodesktop}\EXIF GUI Editor"; Filename: "{app}\ExifGuiEditor.exe"; Task
 #include "installer_utils.iss"
 #include "installer_components.iss"
 #include "installer_dialogs.iss"
+#include "installer_language_dialog.iss"
 #include "installer_uninstaller_ui.iss"
 #include "installer_ui.iss"
 

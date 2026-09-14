@@ -261,3 +261,55 @@ begin
   OutMinLbl.Transparent := True;
   OutMinLbl.OnClick := OnMinClick;
 end;
+
+function CreateFluentModalBase(AWidth, AHeight, Radius: Integer; var OutBorder, OutInner: TPanel): TSetupForm;
+var
+  AForm: TSetupForm;
+begin
+  AForm := CreateCustomForm(AWidth, AHeight, False, True);
+  ApplyWindowModernStyling(AForm, AWidth, AHeight, Radius);
+  AForm.Color := COLOR_CANVAS_BG;
+  AForm.Position := poScreenCenter;
+
+  OutBorder := TPanel.Create(AForm);
+  OutBorder.Parent := AForm;
+  OutBorder.SetBounds(0, 0, AWidth, AHeight);
+  OutBorder.ParentBackground := False;
+  OutBorder.ParentColor := False;
+  OutBorder.Color := COLOR_CARD_BORDER;
+  OutBorder.BevelOuter := bvNone;
+
+  OutInner := TPanel.Create(AForm);
+  OutInner.Parent := OutBorder;
+  OutInner.SetBounds(1, 1, AWidth - 2, AHeight - 2);
+  OutInner.ParentBackground := False;
+  OutInner.ParentColor := False;
+  OutInner.Color := COLOR_CARD_SURFACE;
+  OutInner.BevelOuter := bvNone;
+
+  Result := AForm;
+end;
+
+procedure AttachModalKeyHandlers(AForm: TForm; OnDefClick, OnEscClick: TNotifyEvent);
+var
+  DefBtn, EscBtn: TButton;
+begin
+  if OnDefClick <> nil then
+  begin
+    DefBtn := TButton.Create(AForm);
+    DefBtn.Parent := AForm;
+    DefBtn.Default := True;
+    DefBtn.Visible := False;
+    DefBtn.OnClick := OnDefClick;
+  end;
+
+  if OnEscClick <> nil then
+  begin
+    EscBtn := TButton.Create(AForm);
+    EscBtn.Parent := AForm;
+    EscBtn.Cancel := True;
+    EscBtn.Visible := False;
+    EscBtn.OnClick := OnEscClick;
+  end;
+end;
+

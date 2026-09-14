@@ -8,7 +8,7 @@ O projeto foi intencionalmente arquitetado de forma modular para permitir **reut
 
 ## 1. Visão Geral da Arquitetura e Estrutura de Arquivos
 
-O instalador é dividido em 8 módulos Pascal Script (`.iss`) e uma pasta de recursos visuais (`assets/`), separando regras de negócio, interface visual, tokens de design e chamadas Win32 nativas:
+O instalador é dividido em 9 módulos Pascal Script (`.iss`) e uma pasta de recursos visuais (`assets/`), separando regras de negócio, interface visual, tokens de design e chamadas Win32 nativas com forte desacoplamento:
 
 ```
 installer/
@@ -16,10 +16,11 @@ installer/
 ├── installer.iss                  <- Arquivo principal: [Setup], [Files], [Languages], fluxo mestre
 ├── installer_constants.iss        <- Design tokens (cores BGR, dimensões, métricas e APP_NAME_STR)
 ├── installer_utils.iss            <- Chamadas Win32 (GDI, DWM, Registro, detecção de processos e fontes)
-├── installer_components.iss       <- Componentes visuais (botões Fluent, cartões com borda, barra de progresso)
-├── installer_pages.iss            <- Construção individual de cada página do assistente
-├── installer_dialogs.iss          <- Diálogos modais escuros (idioma, aviso de processo aberto, downgrade)
-├── installer_ui.iss               <- Orquestrador da interface, barra lateral CS5 e timers de instalação
+├── installer_components.iss       <- Componentes visuais (botões Fluent, cartões com borda, base para modais)
+├── installer_dialogs.iss          <- Diálogos modais escuros (saída, app em execução, downgrade, desinstalação)
+├── installer_language_dialog.iss  <- Diálogo modal dedicado para seleção e reconfiguração de idioma
+├── installer_pages.iss            <- Construção individual e modular de cada página do assistente
+├── installer_ui.iss               <- Orquestrador da interface, cabeçalhos, barra lateral CS5 e timers
 ├── installer_uninstaller_ui.iss   <- Interface e lógica de desinstalação integrada
 └── assets/
     ├── LICENSE.rtf                <- Termos de licença de uso do software
@@ -68,36 +69,45 @@ installer/
 - `CreateFluentActionCard`: Cartão de ação interativo para a tela de Manutenção com ícone vetorial nativo Fluent UI (`Segoe Fluent Icons` / `Segoe MDL2 Assets`), 100% transparente (sem caixas pretas de bitmaps), título em negrito e subtítulo explicativo perfeitamente centralizados verticalmente, além de borda de seleção ativa (`#0078D4`) e superfície com tonalidade sutil.
 - `CreateFluentProgressBar`: Barra de progresso moderna (trilho escuro + preenchimento em azul accent) substituindo a barra verde clássica do Windows.
 - `CreateFluentCaptionButtons`: Botões nativos de minimizar e fechar estilizados no topo da janela.
+- `CreateFluentModalBase`: Factory padronizado para janelas modais Fluent Dark com borda de 1px e cantos arredondados.
+- `AttachModalKeyHandlers`: Injeção de atalhos nativos (`Enter` para Default/Confirmar e `Esc` para Cancelar/Fechar) em formulários modais.
 
 ### 5. `installer_pages.iss` (Construção das Páginas do Wizard)
 - **Página 1 (Welcome / Manutenção / Atualização)**:
-  - *Instalação Nova*: Layout tradicional limpo com parágrafo introdutório, container de recomendação e aviso, e instruções de navegação.
-  - *Modo de Manutenção*: Badge destacada, cartão de **Reparar Instalação** (com ícone de ferramenta) e cartão de **Desinstalar o Aplicativo** (com ícone de lixeira).
-  - *Modo de Atualização*: Informa versão atual e nova versão detectada, preservando configurações.
+  - Decomposta em sub-procedimentos de responsabilidade única:
+    - `BuildFreshWelcomeView`: Layout tradicional limpo com recomendação e instruções de navegação.
+    - `BuildMaintenanceView`: Cartões interativos de **Reparar Instalação** e **Desinstalar o Aplicativo**.
+    - `BuildUpdateView`: Resumo comparativo entre versão instalada e nova versão a ser instalada.
 - **Página 2 (Software License)**: Apresentação do contrato RTF com seleção via rádio customizada.
 - **Página 3 (Opções / Pasta / Tarefas)**: Seleção de diretório de instalação e atalhos de Área de Trabalho.
 - **Página 4 (Instalando)**: Labels personalizadas com rastreamento por etapas contextuais e barra de progresso escura.
 - **Página 5 (Concluído)**: Checkbox dedicado de alto contraste em branco puro para iniciar o aplicativo ao clicar em Concluir.
 
 ### 6. `installer_dialogs.iss` (Diálogos Modais Escuros)
+- **Aviso de Aplicativo em Execução (`ShowAppRunningModal`)**: Dialog modal escuro instruindo a fechar o aplicativo com opções de tentar novamente ou cancelar.
+- **Aviso de Downgrade (`ShowDowngradeConfirmModal`)**: Alerta explícito com botão de prosseguir ou abortar.
+- **Confirmação de Saída (`ShowExitConfirmModal`)**: Modal escuro substituindo a caixa de mensagem branca padrão do Windows.
+- **Confirmação de Desinstalação (`ShowUninstallConfirmModal`)**: Diálogo modal com opção de limpeza de configurações residuais.
+- Todos os modais reutilizam `CreateFluentModalBase` e `AttachModalKeyHandlers`, garantindo consistência visual e código enxuto.
+
+### 7. `installer_language_dialog.iss` (Módulo Especializado de Idioma)
 - **Seleção de Idioma (`ShowLanguagePickerModal`)**:
   - Detecta o idioma nativo do Windows via `GetUserDefaultUILanguage`.
   - Exibe cartões limpos e sem barras bilíngues (*Português* e *Inglês*).
   - Se o usuário selecionar um idioma diferente do ativo, reinicia o instalador passando `/LANG=...` de forma transparente.
-- **Aviso de Aplicativo em Execução (`ShowAppRunningModal`)**: Dialog modal escuro instruindo a fechar o aplicativo com opções de tentar novamente ou cancelar.
-- **Aviso de Downgrade (`ShowDowngradeConfirmModal`)**: Alerta explícito com botão de prosseguir ou abortar.
-- **Confirmação de Saída (`ShowExitConfirmModal`)**: Modal escuro substituindo a caixa de mensagem branca padrão do Windows.
 
-### 7. `installer_ui.iss` (Orquestrador Mestre da Interface)
+### 8. `installer_ui.iss` (Orquestrador Mestre da Interface)
 - Constrói a janela sem bordas Win32 clássicas, montando a barra lateral CS5 com banner visual contínuo de 224x540.
-- Posiciona o **Pill de Estágio Ativo** (`ActiveStepPanel`) sobre a etapa atual.
+- `SetPageHeader`: Atualiza dinamicamente os títulos e subtítulos de cada estágio de acordo com o idioma e modo detectado.
+- `GetActiveStageIndex`: Mapeia de forma centralizada o número da etapa ativa de acordo com o total de estágios (4 ou 5).
+- `UpdateSidebarStages`: Posiciona o **Pill de Estágio Ativo** (`ActiveStepPanel`) sobre a etapa atual.
 - **Eliminação de "Extraindo arquivos..."**: Oculta os controles legados `StatusLabel` e `FileNameLabel` e executa um timer de 40ms que calcula a porcentagem (`(Position * 100) / Max`) e mapeia as 4 etapas de instalação:
   - 0% - 30%: Dependências e runtime do sistema.
   - 30% - 65%: Motores e bibliotecas centrais.
   - 65% - 85%: Binários do aplicativo.
   - 85% - 100%: Atalhos e finalização do registro.
 
-### 8. `installer_uninstaller_ui.iss` (Desinstalador Integrado)
+### 9. `installer_uninstaller_ui.iss` (Desinstalador Integrado)
 - Modal escuro com checkbox para perguntar se o usuário deseja remover também os dados de configuração e histórico.
 - Execução silenciosa sem janelas brancas legadas.
 

@@ -164,14 +164,11 @@ end;
 
 // --- Page Builders ---
 
-procedure BuildWelcomePage(ContentLeft, ContentWidth: Integer; IsPT: Boolean);
+procedure BuildFreshWelcomeView(ContentLeft, ContentWidth: Integer; IsPT: Boolean);
 var
   NoticePanelBorder, NoticePanelInner: TPanel;
 begin
-  WizardForm.WelcomeLabel1.Visible := False;
-  WizardForm.WelcomeLabel2.Visible := False;
-
-  // 1. Fresh Install Traditional Welcome Card
+  // Fresh Install Traditional Welcome Card
   CreateFluentCard(WizardForm.WelcomePage, ContentLeft, ScaleY(10), ContentWidth, ScaleY(330), 8,
     FreshWelcomeBorder, FreshWelcomePanel);
 
@@ -253,8 +250,11 @@ begin
     FreshWelcomePromptLbl.Caption := 'Clique em Avançar para continuar, ou em Cancelar para sair do assistente de instalação.'
   else
     FreshWelcomePromptLbl.Caption := 'Click Next to continue, or Cancel to exit Setup.';
+end;
 
-  // 2. Maintenance Card (Same Version Reinstall/Repair vs Uninstall)
+procedure BuildMaintenanceView(ContentLeft, ContentWidth: Integer; IsPT: Boolean);
+begin
+  // Maintenance Card (Same Version Reinstall/Repair vs Uninstall)
   CreateFluentCard(WizardForm.WelcomePage, ContentLeft, ScaleY(10), ContentWidth, ScaleY(330), 8,
     MaintCardBorder, MaintCardPanel);
   MaintCardBorder.Visible := False;
@@ -302,8 +302,11 @@ begin
       @MaintCardUninstClick, MaintCardUninstBorder, MaintCardUninst, MaintCardUninstIcon, MaintUninstTitle, MaintUninstSub);
   end;
   UpdateMaintenanceCardSelection();
+end;
 
-  // 3. Update Card (Upgrade or Downgrade Mode)
+procedure BuildUpdateView(ContentLeft, ContentWidth: Integer; IsPT: Boolean);
+begin
+  // Update Card (Upgrade or Downgrade Mode)
   CreateFluentCard(WizardForm.WelcomePage, ContentLeft, ScaleY(10), ContentWidth, ScaleY(330), 8,
     UpdateCardBorder, UpdateCardPanel);
   UpdateCardBorder.Visible := False;
@@ -395,6 +398,16 @@ begin
   else
     UpdateNoticeLabel.Caption := '✓ Your user configurations and preferences will be preserved during the process.';
   UpdateNoticeLabel.Transparent := True;
+end;
+
+procedure BuildWelcomePage(ContentLeft, ContentWidth: Integer; IsPT: Boolean);
+begin
+  WizardForm.WelcomeLabel1.Visible := False;
+  WizardForm.WelcomeLabel2.Visible := False;
+
+  BuildFreshWelcomeView(ContentLeft, ContentWidth, IsPT);
+  BuildMaintenanceView(ContentLeft, ContentWidth, IsPT);
+  BuildUpdateView(ContentLeft, ContentWidth, IsPT);
 end;
 
 procedure BuildLicensePage(ContentLeft, ContentWidth: Integer; IsPT: Boolean);
