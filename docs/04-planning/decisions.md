@@ -156,8 +156,17 @@ providers to use, and for Street Map the answer is Thunderforest - whose tiles a
 watermarked **"API Key Required"** across the whole map. Disabling the providers repository
 does not help: the plugin's built-in fallback is Thunderforest too.
 
-`osm.mapping.custom.host = https://tile.openstreetmap.org/` is the only route to plain OSM
-tiles, and it means selecting the "Custom URL Map" type at startup rather than index 0.
+## Migrate completely from Qt 6 / QML / QWindowKit to Gauderio UI Kit (`guik`) + C++20
+
+Decided after the Qt 6.11 + FluentWinUI3 + QWindowKit deployment reached ~153 MB (~113 MB of Qt/QML/opengl32sw/plugin overhead outside vendored ExifTool) and runtime QML compilation caused silent UI regressions.
+
+- **UI Framework:** Migrated to the in-house C++20 GPU-accelerated SDF framework **Gauderio UI Kit (`guik`)**, linked selectively (`guik::widgets_std` + `guik::platform_extras`, excluding `guik_widgets_music`) from configurable `-DEGE_GUIK_DIR` (default `../gauderio-ui-kit`).
+- **Missing Widgets Promoted to `guik`:** `CollapsibleSection`, interactive `CalendarPicker`, GPU Web Mercator `MapView`, `Filmstrip`, `AboutDialog`, `AppWindowShell`, virtualized `ThumbnailGrid` enhancements, real child-scrolling `ScrollView`, `TitleBar::addTrailingAction`, `Win32WindowChrome::setDarkFrame` / `setTaskbarProgress` / `systemPrefersDark`, and `FileDialogs` were implemented directly inside `gauderio-ui-kit` with showcase demos, Catch2 tests, and docs (Windows 11 Mica/Acrylic window materials were intentionally removed from both repos for a 100% consistent GPU SDF surface).
+- **Typography:** Adopted `guik_core`'s embedded **Jost + Space Mono** fonts (removing `NotoSans-*.ttf`).
+- **Zero Qt in Domain & Imaging:** Replaced `QProcess`/`QXmlStreamReader`/`QSettings`/`QImage`/`QPainter`/`QtLocation` with C++20 STL (`ege::Subprocess`, strict in-house GPX XML parser, atomic `config.json` with automatic `config.ini` migration, `stb_image` + `ExifOrientation` + Win32 Shell/WMF + FreeType/HarfBuzz `WatermarkRenderer`, and native WinHTTP/`NSURLSession`/`libcurl` `OsmTileProvider`).
+- **Installer License:** Kept the existing LGPL screen in `installer/` for now.
+
+*Last verified: 2026-11-21*
 
 The obligation that comes with it: OSM's tile policy asks for an identifying `User-Agent`,
 which `osm.useragent` sets, and discourages bulk use. A desktop tool panning a map a few

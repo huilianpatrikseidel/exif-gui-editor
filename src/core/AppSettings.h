@@ -1,57 +1,66 @@
 #pragma once
-#include <QString>
-#include <QVariantList>
-#include "CoreLibExport.h"
 
-// Persistent user settings, backed by QSettings.
-//
-// Deliberately a thin typed facade rather than raw QSettings calls scattered
-// through the UI: the key strings live in exactly one place, and defaults are
-// stated once.
+#include <mutex>
+#include <string>
+#include <vector>
+
+#include "core/CoreLibExport.h"
+
+struct CORELIB_EXPORT RenamePreset {
+    std::string name;
+    std::string mask;
+};
+
+// Persistent user preferences backed by config.json in appLocalDataDir(),
+// with automatic one-time migration from legacy Qt config.ini.
 class CORELIB_EXPORT AppSettings {
 public:
     static AppSettings& instance();
 
-    // Overrides ExifToolLocator's bundled copy. Empty means "use the bundle".
-    QString exifToolPath() const;
-    void setExifToolPath(const QString& path);
+    // Reloads from disk (useful in tests after changing appLocalDataDirOverride).
+    void reload();
 
-    // Treat QuickTime date/time tags as UTC (-api QuickTimeUTC=1).
-    //
-    // On by default because that is what the format specifies and what EXIF
-    // Date Changer effectively does: mvhd/tkhd/mdhd hold UTC while XMP and
-    // UserData hold local time. See docs/02-architecture/dates-and-timezones.md.
-    bool quickTimeUtc() const;
+    [[nodiscard]] std::string exifToolPath() const;
+    void setExifToolPath(const std::string& path);
+
+    [[nodiscard]] bool quickTimeUtc() const;
     void setQuickTimeUtc(bool enabled);
 
-    // Reverse-geocode positions into place names for the grid (display only -
-    // nothing is ever written into a file).
-    //
-    // On by default: the lookup is offline, cached by rounded coordinate, and
-    // a grid that says "Santa Maria" is the quickest way to catch a track log
-    // matched against the wrong day.
-    bool showPlaceNames() const;
+    [[nodiscard]] bool showPlaceNames() const;
     void setShowPlaceNames(bool enabled);
 
-    QString lastSourceFolder() const;
-    void setLastSourceFolder(const QString& path);
+    [[nodiscard]] bool createBackup() const;
+    void setCreateBackup(bool enabled);
 
-    QString theme() const;
-    void setTheme(const QString& themeName);
+    [[nodiscard]] bool preserveFileModified() const;
+    void setPreserveFileModified(bool enabled);
 
-    // Language code: "system", "pt_BR", or "en".
-    QString language() const;
-    void setLanguage(const QString& lang);
+    [[nodiscard]] std::string lastSourceFolder() const;
+    void setLastSourceFolder(const std::string& path);
 
-    // Backdrop effect: "acrylic", "mica", "mica-alt", or "none".
-    QString backdrop() const;
-    void setBackdrop(const QString& backdrop);
+    [[nodiscard]] std::string theme() const;
+    void setTheme(const std::string& themeName);
 
-    QVariantList userRenamePresets() const;
-    void setUserRenamePresets(const QVariantList& presets);
+    [[nodiscard]] std::string language() const;
+    void setLanguage(const std::string& lang);
+
+    [[nodiscard]] std::vector<RenamePreset> userRenamePresets() const;
+    void setUserRenamePresets(const std::vector<RenamePreset>& presets);
 
 private:
-    AppSettings() = default;
-    AppSettings(const AppSettings&) = delete;
-    AppSettings& operator=(const AppSettings&) = delete;
+    AppSettings();
+    void loadLocked();
+    void saveLocked() const;
+    bool migrateFromLegacyIniLocked(const std::string& iniPath);
+
+    mutable std::mutex m_mutex;
+    std::string m_exifToolPath;
+    bool m_quickTimeUtc = true;
+    bool m_showPlaceNames = true;
+    bool m_createBackup = false;
+    bool m_preserveFileModified = false;
+    std::string m_lastSourceFolder;
+    std::string m_theme = "dark";
+    std::string m_language = "system";
+    std::vector<RenamePreset> m_userRenamePresets;
 };

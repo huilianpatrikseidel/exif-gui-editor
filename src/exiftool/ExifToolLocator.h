@@ -1,32 +1,35 @@
 #pragma once
-#include <QString>
-#include "ExifToolLibExport.h"
 
-// Finds the exiftool binary and reports its version.
+#include <string>
+
+#include "exiftool/ExifToolLibExport.h"
+
+// Finds a usable ExifTool executable.
 //
-// The whole reason this app exists is that EXIF Date Changer never passes
-// -api LargeFileSupport=1, so the exact binary in use matters: shipping our own
-// copy is what makes behaviour reproducible. An explicit user override still
-// wins, because otherwise the setting could never take effect.
+// Search order:
+//   1. An explicit path from Settings (if set).
+//   2. The copy bundled beside the application in exiftool/.
+//   3. Whatever is on PATH.
+//
+// Each candidate is probed with `-ver` and checked against the minimum version
+// that guarantees 64-bit QuickTime support and UTF-8 filename handling.
 class EXIFTOOLLIB_EXPORT ExifToolLocator {
 public:
     struct Result {
-        QString executable;  // empty when nothing usable was found
-        QString version;     // as reported by -ver, e.g. "13.59"
-        QString error;       // why the search failed, when it did
-        bool ok() const { return !executable.isEmpty(); }
+        std::string executable;
+        std::string version;
+        std::string error;
+
+        [[nodiscard]] bool ok() const { return !executable.empty() && error.empty(); }
     };
 
-    // Search order: configured override -> bundled copy -> PATH.
-    static Result locate(const QString& configuredOverride = QString());
+    static Result locate(const std::string& configuredOverride = {});
 
-    // ExifTool has supported 64-bit QuickTime atoms for far longer, but 13.0 is
-    // the floor this project tests against.
+    // Exposed so Settings can validate a user-chosen path directly.
+    static std::string queryVersion(const std::string& executable, std::string* error = nullptr);
+
+    // Where a bundled copy would live relative to the current executable.
+    static std::string bundledPath();
+
     static double minimumVersion();
-
-    // <app dir>/exiftool/exiftool[.exe] - where CMake installs the vendored copy.
-    static QString bundledPath();
-
-private:
-    static QString queryVersion(const QString& executable, QString* error);
 };

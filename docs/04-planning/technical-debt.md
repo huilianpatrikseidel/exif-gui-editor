@@ -77,8 +77,10 @@ Two separate consequences:
 ## A hard kill leaves an ExifTool process behind [RESOLVED]
 
 Fixed on Windows by creating a Job Object configured with
-`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` in `ExifToolSession.cpp`. Any child `exiftool.exe` process
-is assigned to this job object immediately upon startup, guaranteeing that Windows automatically
-terminates all child processes if the parent crashes or is force-killed.
+`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` in `ege::Subprocess` (`src/exiftool/Subprocess.cpp`) and `PR_SET_PDEATHSIG` on Linux. Any child `exiftool` process is automatically terminated if the parent crashes or is force-killed.
 
-*Last verified: 2026-09-12*
+## Non-Windows graphics/chrome/thumbnail backends (macOS & Linux)
+
+The domain, subprocess, HTTP (`HttpClient_mac.mm` / `HttpClient_linux.cpp`), and UI layers compile cross-platform on C++20. Platform-specific `guik` GPU/chrome backends (Metal/Cocoa on macOS, OpenGL/Wayland/X11 on Linux) and `ThumbnailProvider` native macOS/Linux video frame extractors are being delivered in parallel as part of the post-Windows-MVP milestone.
+
+*Last verified: 2026-11-21*

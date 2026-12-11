@@ -1,13 +1,13 @@
-#include "FileFilter.h"
+#include "core/FileFilter.h"
 
-QString FileFilter::cameraOf(const MediaFile& file) {
-    // Cameras repeat the make inside the model constantly - "Canon" plus
-    // "Canon EOS 7D" reads as "Canon Canon EOS 7D" if simply joined.
-    const QString make = file.cameraMake.trimmed();
-    const QString model = file.cameraModel.trimmed();
-    if (make.isEmpty()) return model;
-    if (model.isEmpty()) return make;
-    if (model.startsWith(make, Qt::CaseInsensitive)) return model;
+#include "common/Utf8.h"
+
+std::string FileFilter::cameraOf(const MediaFile& file) {
+    const std::string make = ege::trim(file.cameraMake);
+    const std::string model = ege::trim(file.cameraModel);
+    if (make.empty()) return model;
+    if (model.empty()) return make;
+    if (ege::startsWithIgnoreCase(model, make)) return model;
     return make + " " + model;
 }
 
@@ -23,19 +23,16 @@ bool FileFilter::accepts(const MediaFile& file) const {
             break;
     }
 
-    if (!camera.isEmpty() && cameraOf(file) != camera) return false;
+    if (!camera.empty() && cameraOf(file) != camera) return false;
 
-    if (!nameContains.isEmpty() &&
-        !file.fileName().contains(nameContains, Qt::CaseInsensitive)) {
+    if (!nameContains.empty() &&
+        !ege::containsIgnoreCase(file.fileName(), nameContains)) {
         return false;
     }
 
     if (from.isValid() || to.isValid()) {
-        // A file with no date cannot satisfy a date range. Excluding it is the
-        // honest answer: including it would put files of unknown date into a
-        // batch the user restricted precisely to avoid them.
         if (!file.captureTime.isValid()) return false;
-        const QDate when = file.captureTime.date();
+        const ege::Date when = file.captureTime.toLocalTime().date;
         if (from.isValid() && when < from) return false;
         if (to.isValid() && when > to) return false;
     }

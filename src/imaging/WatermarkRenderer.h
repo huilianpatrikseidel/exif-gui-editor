@@ -1,8 +1,10 @@
 #pragma once
-#include <QColor>
-#include <QDateTime>
-#include <QImage>
-#include <QString>
+
+#include <cstdint>
+#include <string>
+
+#include "common/DateTime.h"
+#include "imaging/ImageBuffer.h"
 #include "imaging/ImagingLibExport.h"
 
 class IMAGINGLIB_EXPORT WatermarkRenderer {
@@ -15,35 +17,37 @@ public:
         Center = 4
     };
 
+    struct ColorRgba {
+        uint8_t r = 255;
+        uint8_t g = 255;
+        uint8_t b = 255;
+        uint8_t a = 255;
+    };
+
     struct Options {
         bool enabled = false;
-        QString text = "{date}";
+        std::string text = "{datetime}";
         Position position = BottomRight;
-        int sizePercent = 3;         // 1% to 10% of image height/width
-        QColor color = Qt::white;
-        qreal opacity = 0.9;
+        int sizePercent = 4;       // 1..15% of image's smaller dimension
+        double opacity = 0.85;     // 0.0..1.0
+        ColorRgba color = {255, 255, 255, 255};
         bool dropShadow = true;
     };
 
-    // Checks whether the given file extension supports watermarking (JPEG photos).
-    static bool isSupported(const QString& filePath);
+    static bool isSupported(const std::string& filePath);
 
-    // Formats text by substituting known tokens:
-    // {date}, {time}, {datetime}, {caption}, {copyright}, {camera}.
-    static QString formatText(const QString& pattern,
-                              const QDateTime& dateTime,
-                              const QString& caption = QString(),
-                              const QString& copyright = QString(),
-                              const QString& camera = QString());
+    static std::string formatText(const std::string& pattern,
+                                  const ege::DateTime& dateTime,
+                                  const std::string& caption,
+                                  const std::string& copyright,
+                                  const std::string& camera);
 
-    // Renders the watermark onto the given QImage. Returns true on success.
-    static bool render(QImage& image, const Options& options, const QString& formattedText);
+    static bool render(ege::ImageBuffer& image, const Options& options,
+                       const std::string& formattedText);
 
-    // Reads sourcePath, applies the watermark, and saves to targetPath as JPEG.
-    // Preserves image dimensions and visual orientation.
-    static bool applyToFile(const QString& sourcePath,
-                            const QString& targetPath,
+    static bool applyToFile(const std::string& sourcePath,
+                            const std::string& targetPath,
                             const Options& options,
-                            const QString& formattedText,
+                            const std::string& formattedText,
                             int quality = 95);
 };

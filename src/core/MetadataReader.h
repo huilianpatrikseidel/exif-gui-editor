@@ -1,73 +1,80 @@
 #pragma once
-#include <QHash>
-#include <QObject>
-#include "CoreLibExport.h"
+
+#include <memory>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+#include "common/DateTime.h"
+#include "core/CoreLibExport.h"
 #include "core/MediaFile.h"
 #include "geo/GeoPlace.h"
+#include "geo/GeoPoint.h"
 
 class ExifToolSession;
 class PlaceLookup;
 
 struct CORELIB_EXPORT MediaMetadata {
-    QDateTime captureTime;
-    QString captureTimeSource;  // e.g. "QuickTime:CreateDate"
+    ege::DateTime captureTime;
+    std::string captureTimeSource;
     GeoPoint position;
-    QString cameraMake;
-    QString cameraModel;
-    QString error;
+    std::string cameraMake;
+    std::string cameraModel;
+
+    int imageWidth = 0;
+    int imageHeight = 0;
+    std::string lensModel;
+    std::string focalLength;
+    std::string aperture;
+    std::string exposureTime;
+    std::string iso;
+
+    std::string copyright;
+    std::string creator;
+    std::string credit;
+    std::string caption;
+    std::vector<std::string> keywords;
+
+    bool hasSidecar = false;
+    std::string sidecarPath;
+    std::string error;
 
     void applyTo(MediaFile& file) const;
 };
 
-// Reads metadata for batches of files through a persistent ExifTool session.
-//
-// read() blocks for as long as ExifTool takes, so it belongs on a worker
-// thread. Files are sent in batches rather than one at a time: one ExifTool
-// command handles a few hundred paths, and the per-command overhead dominates
-// otherwise.
-class CORELIB_EXPORT MetadataReader : public QObject {
-    Q_OBJECT
+// Reads capture time, camera, GPS, and descriptive tags through one persistent
+// ExifToolSession, honoring MWG sidecar precedence.
+class CORELIB_EXPORT MetadataReader {
 public:
-    explicit MetadataReader(QObject* parent = nullptr);
-    ~MetadataReader() override;
+    MetadataReader();
+    ~MetadataReader();
 
-    bool start(const QString& exifToolPath, QString* error = nullptr);
-    bool isRunning() const;
+    MetadataReader(const MetadataReader&) = delete;
+    MetadataReader& operator=(const MetadataReader&) = delete;
+
+    bool start(const std::string& exifToolPath, std::string* error = nullptr);
     void stop();
+    [[nodiscard]] bool isRunning() const;
 
-    // Keyed by the path as given, so callers can match results to their input
-    // without re-normalising.
-    QHash<QString, MediaMetadata> read(const QStringList& paths);
+    std::unordered_map<std::string, MediaMetadata> read(
+        const std::vector<std::string>& paths,
+        const std::unordered_map<std::string, std::string>& sidecars = {});
 
-    // Place names for positions the app worked out itself - interpolated from
-    // neighbours, or read off a track log - which by definition are not in any
-    // file for read() to have found. Keyed by PlaceLookup::cacheKey.
-    //
-    // Shares read()'s cache, so a planned position in a town already on screen
-    // costs nothing.
-    QHash<QString, GeoPlace> resolvePlaces(const QList<GeoPoint>& points);
+    std::unordered_map<std::string, GeoPlace> resolvePlaces(
+        const std::vector<GeoPoint>& points);
 
     static int batchSize();
+    static std::vector<std::string> tagsToRequest();
 
-    // --- exposed for tests ----------------------------------------------------
-
-    // Parses ExifTool's date format, with or without sub-seconds and timezone.
-    // Returns an invalid QDateTime for anything unusable - including the
-    // all-zero "0000:00:00 00:00:00" that cameras leave behind, which would
-    // otherwise become a real date somewhere around year zero.
-    static QDateTime parseDateTime(const QString& value);
-
-    // Picks the capture time from an already-read tag set. Split out because
-    // the priority order is the part worth testing, and it needs no ExifTool.
-    static QDateTime pickCaptureTime(const QHash<QString, QString>& tags,
-                                     MediaFile::Kind kind, QString* sourceTag);
-
-    static QStringList tagsToRequest();
+    static ege::DateTime parseDateTime(const std::string& value);
+    static ege::DateTime pickCaptureTime(
+        const std::unordered_map<std::string, std::string>& tags,
+        MediaFile::Kind kind,
+        std::string* sourceTag = nullptr);
 
 private:
-    // Built on first use, because it needs the session to already be running.
     PlaceLookup* placeLookup();
 
-    ExifToolSession* m_session = nullptr;
-    PlaceLookup* m_placeLookup = nullptr;
+    std::unique_ptr<ExifToolSession> m_session;
+    std::unique_ptr<PlaceLookup> m_placeLookup;
 };

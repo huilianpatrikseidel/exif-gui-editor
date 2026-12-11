@@ -1,55 +1,66 @@
 #pragma once
-#include <QDateTime>
-#include <QString>
-#include <QStringList>
-#include "CoreLibExport.h"
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "common/DateTime.h"
+#include "core/CoreLibExport.h"
 #include "geo/GeoPoint.h"
 
-// Everything the app knows about one file on disk.
-//
-// Populated in two stages: FileScanner fills what the filesystem knows
-// (path, size, kind) immediately, and MetadataReader fills the rest later on a
-// worker thread. The grid renders whatever is available, so a folder of ten
-// thousand files appears at once and fills in as it is read.
 struct CORELIB_EXPORT MediaFile {
     enum class Kind {
-        Unknown,   // not a media file we recognise
-        Photo,     // ExifTool reads and writes
-        Video,     // ExifTool reads and writes: the MP4/MOV family
-        ReadOnly,  // recognised, but ExifTool cannot write it - MKV, AVI, WMV
+        Unknown,
+        Photo,
+        Video,
+        ReadOnly,  // MKV, WebM, AVI, etc. — ExifTool reads them but cannot write them
     };
 
-    QString path;
-    qint64 sizeBytes = 0;
+    std::string path;
+    int64_t sizeBytes = 0;
     Kind kind = Kind::Unknown;
 
-    // Filled by MetadataReader.
-    QDateTime captureTime;      // best available "when was this taken"
-    QString captureTimeSource;  // the tag it came from, shown in the grid
+    ege::DateTime captureTime;
+    std::string captureTimeSource;  // tag name it came from, e.g. "DateTimeOriginal"
     GeoPoint position;
-    QString cameraMake;
-    QString cameraModel;
+    std::string cameraMake;
+    std::string cameraModel;
+
+    // Technical EXIF / media details for inspector
+    int imageWidth = 0;
+    int imageHeight = 0;
+    std::string lensModel;
+    std::string focalLength;
+    std::string aperture;
+    std::string exposureTime;
+    std::string iso;
+
+    // Descriptive fields read from the file or sidecar
+    std::string copyright;
+    std::string creator;
+    std::string credit;
+    std::string caption;
+    std::vector<std::string> keywords;
+
+    // Non-destructive XMP sidecar association
+    bool hasSidecar = false;
+    std::string sidecarPath;
 
     bool metadataLoaded = false;
-    QString error;  // a write that failed, surfaced as a badge
+    std::string error;
 
-    // Why this file cannot be written at all, decided by PreflightCheck before
-    // anything is touched. Empty means it can. Held as text rather than the
-    // enum so the data type does not depend on the checker.
-    QString preflightProblem;
     bool preflightChecked = false;
+    std::string preflightProblem;
 
-    QString fileName() const;
+    [[nodiscard]] bool isWritable() const {
+        return kind == Kind::Photo || kind == Kind::Video;
+    }
 
-    // Whether a write can even be attempted. Pre-flight adds the harder checks
-    // in phase 4; this is only the format question.
-    bool isWritable() const { return kind == Kind::Photo || kind == Kind::Video; }
+    [[nodiscard]] std::string fileName() const;
 
-    static Kind kindForPath(const QString& path);
-
-    // Lower-case extensions, no dot. Used by FileScanner and the file dialog.
-    static QStringList photoExtensions();
-    static QStringList videoExtensions();
-    static QStringList readOnlyExtensions();
-    static QStringList allExtensions();
+    static Kind kindForPath(const std::string& path);
+    static std::vector<std::string> photoExtensions();
+    static std::vector<std::string> videoExtensions();
+    static std::vector<std::string> readOnlyExtensions();
+    static std::vector<std::string> allExtensions();
 };

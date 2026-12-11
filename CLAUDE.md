@@ -1,8 +1,6 @@
 # EXIF GUI Editor — agent and contributor guide
 
-A Qt 6 / C++17 desktop app for editing photo and video metadata in batches: dates, GPS,
-captions, renaming, privacy scrubbing. It drives a bundled ExifTool rather than parsing
-containers itself.
+A **C++20 / Gauderio UI Kit (`guik`)** native GPU-accelerated desktop app (zero Qt dependencies) for editing photo and video metadata in batches: dates, GPS, captions, renaming, privacy scrubbing, and watermarks. It drives a bundled ExifTool rather than parsing containers itself.
 
 **Read this file before searching the source.** It exists so that facts which cost a full
 investigation to rediscover are already in context. If something here is wrong, fixing it
@@ -40,46 +38,27 @@ wrong, and the measurement above is why.
 
 ## Build and test
 
-The toolchain is **MinGW + Ninja + Qt 6.11.1**, driven by CMake. Neither Ninja nor Qt is
-on `PATH` by default on the dev machine.
-
-```bash
-export PATH="/d/Development/Softwares/QT/6.11.1/mingw_64/bin:/d/Development/Softwares/QT/Tools/Ninja:/d/Development/Softwares/QT/Tools/mingw1310_64/bin:$PATH"
-cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build --parallel 8
-```
-
-**Two dependencies are vendored but not committed**, each at a pinned revision, each fetched
-by its own script. Both are third-party trees with their own history and no business in this
-repository's log:
+The toolchain is **LLVM-MinGW Clang + Ninja + C++20** (also supports MSVC, AppleClang, and Linux Clang) via CMake Presets (`CMakePresets.json`) and links **Gauderio UI Kit (`guik`)** from a configurable local path (`-DEGE_GUIK_DIR`, defaulting to sibling `../gauderio-ui-kit`). Zero Qt, zero QWindowKit, zero `windeployqt`.
 
 ```powershell
-.	oolsetch-exiftool.ps1      # vendor/exiftool  - the tool the whole app drives
-.	oolsetch-qwindowkit.ps1    # vendor/qwindowkit - the Mica backdrop and the frameless window
+# Configure, build, and run Catch2 + WCAG + ExifTool integration tests:
+.\scripts\build.ps1 -Preset windows-clang-release -RunTests
+
+# Stage a clean release bundle into Deploy/:
+.\scripts\build.ps1 -Preset windows-clang-release -Install
 ```
 
-CMake detects each and degrades rather than failing: without QWindowKit the window is an
-ordinary framed one, `hasWindowKit` is false in QML, and the app's own title bar is not
-built. Configure prints which of the two it found.
+One third-party binary is vendored (not committed):
 
-Tests need no extra setup — the test binary is built into the build root, beside every DLL
-it links, and `tests/CMakeLists.txt` sets `QT_QPA_PLATFORM=offscreen` as a test property:
+```powershell
+.\tools\fetch-exiftool.ps1      # vendor/exiftool  - the tool the whole app drives
+```
+
+Tests run via Catch2 v3 (`ExifGuiEditorTests.exe`) placed directly in the build root beside every DLL (`ege*.dll`, `guik_*.dll`, `SDL3.dll`, `yoga.dll`, `freetype.dll`, `harfbuzz.dll`, and MinGW runtime DLLs), with `tests/test_ui_golden.cpp` exercising `MainWindow` headless via `guik::OffscreenSdfRenderer`:
 
 ```bash
-ctest --test-dir build --output-on-failure
+ctest --preset windows-clang-release --output-on-failure
 ```
-
-Two build-level details make that work, and removing either brings back a failure that
-looks like a broken test but is not:
-
-- **The test binary lives in the build root, not `build/tests`.** Windows resolves DLLs
-  from the executable's own directory before `PATH`, and all four `ege*.dll` plus the
-  deployed Qt set are in the build root. Left in `build/tests` the process dies during
-  loader init with `STATUS_DLL_INIT_FAILED` (`0xC0000142`) before `main()` runs.
-- **`qoffscreen.dll` is copied explicitly.** `windeployqt` inspects the binary, concludes
-  it needs the `windows` platform plugin, and ships only that. With `QT_QPA_PLATFORM=offscreen`
-  and no offscreen plugin, `QGuiApplication` has no platform to load and startup dies with
-  no diagnostic at all.
 
 > **Note on this machine:** the first execution after a build can take minutes and may fail
 > spuriously while the antivirus scans the newly written binaries. A second run of the same
@@ -89,28 +68,21 @@ looks like a broken test but is not:
 
 ## Repo map
 
-Five shared libraries plus the executable.
+One static foundation library (`egeCommon`), five shared libraries, plus the executable.
 
-| Target | DLL | Owns |
+| Target | Output | Owns |
 |---|---|---|
-| `ExifToolLib` | `egeExifTool.dll` | The ExifTool subprocess: locator, persistent `-stay_open` session, argument building (`src/exiftool`) |
-| `CoreLib` | `egeCore.dll` | Scanning, filters, date planning, tag recipes, renaming, pre-flight, batch runner, settings (`src/core`) |
-| `GeoLib` | `egeGeo.dll` | Track logs, position resolving and interpolation, GPS recipes for photo **and** video, offline reverse geocoding (`src/geo`) |
-| `ImagingLib` | `egeImaging.dll` | Thumbnails and watermark rendering (`src/imaging`) |
-| `AppLib` | `egeApp.dll` | The controller layer QML binds to: `AppController`, `FileGridModel`, `ExportController`, `ThumbnailImageProvider` (`src/ui`) |
-| `ExifGuiEditor` | `.exe` | `main.cpp` and the QML (`src/ui/qml`), and nothing else. `MapPanel.qml` is the one piece behind a `Loader`: it imports QtLocation, which is optional at build *and* run time |
+| `egeCommon` | static lib | UTF-8/path helpers, DST-safe `ege::DateTime`, `PlatformPaths`, embedded JSON `I18n` (`src/common`) |
+| `ExifToolLib` | `ExifToolLib.dll` | Cross-platform `Subprocess` (Win32 Job Object / POSIX `PR_SET_PDEATHSIG`), `ExifToolLocator`, persistent `-stay_open` `ExifToolSession`, `ExifToolCommand` (`src/exiftool`) |
+| `GeoLib` | `GeoLib.dll` | Track logs (`TrackLog`), position resolving and interpolation (`GeoResolver`), GPS recipes for photo **and** video (`GeoTagRecipe`), offline reverse geocoding (`PlaceLookup`) (`src/geo`) |
+| `CoreLib` | `CoreLib.dll` | Scanning, filters, date planning, tag recipes, renaming, pre-flight, batch runner, JSON `AppSettings` with legacy `config.ini` migration (`src/core`) |
+| `ImagingLib` | `ImagingLib.dll` | `ImageBuffer`, `ExifOrientation`, `ThumbnailProvider` (`stb_image` + Win32 Shell/WMF), `WatermarkRenderer` (FreeType + HarfBuzz via `guik::FontManager`) (`src/imaging`) |
+| `AppLib` | `AppLib.dll` | Pure C++20 `AppController`, `FileGridModel`, `ExportController`, `AsyncThumbnailCache`, native HTTP `OsmTileProvider`, and all `guik` UI views (`src/ui`, `src/net`) |
+| `ExifGuiEditor` | `.exe` | `src/main.cpp` bootstrapping `guik::ApplicationContext`, `AppController`, and `MainWindow` |
 
-`AppLib` exists so the controller layer can be **tested**. While it lived in the executable,
-nothing above `CoreLib` could be linked by the test binary, and whole paths - writing to a
-destination folder, deleting originals - could only be checked by driving the UI. Keep
-`main.cpp` the only thing outside it.
+`AppLib` exists so both the controller layer and headless offscreen UI views can be **tested** directly in `ExifGuiEditorTests` without needing a live display or UI automation. Keep `main.cpp` minimal.
 
-The dependency direction is `ExifToolLib` → `GeoLib` → `CoreLib` → `AppLib` → executable, with
-`ImagingLib` standing alone. **`GeoLib` sits below `CoreLib`, not above it**, which is the
-opposite of what the phase plan assumed: `MediaFile` carries a `GeoPoint`, so putting the
-geo code on top would make the two libraries depend on each other. Everything in `GeoLib`
-therefore takes plain coordinates and times rather than a `MediaFile` — including the phase
-5 recipes.
+The dependency direction is `egeCommon` → `ExifToolLib` → `GeoLib` → `CoreLib` → `AppLib` → executable, with `ImagingLib` standing beside `CoreLib` (linking `egeCommon` + `guik::render_sdf`). **`GeoLib` sits below `CoreLib`, not above it**.
 
 ---
 
@@ -246,18 +218,9 @@ survives only in `preview()`, so the grid can show the resulting name before any
 When no date is being written, the name is derived from `MediaFile::captureTimeSource` - the
 exact tag the grid displayed - so the preview and the result cannot disagree.
 
-### A QObject member is not a child, and does not follow moveToThread
+### Worker-thread ownership (Zero Qt `moveToThread` traps)
 
-`MetadataWorker` held its `MetadataReader` by value. `moveToThread` moves an object and its
-**children**; a member is neither, so the reader stayed affiliated with the thread that
-constructed the worker while its `QProcess` was driven from another. Qt says so plainly -
-`QObject: Cannot create children for a parent that is in a different thread` - and nobody
-saw it for two phases, because a GUI-subsystem binary discards `qWarning` unless
-`QT_FORCE_STDERR_LOGGING=1` is set.
-
-Anything that must live on a worker thread is constructed inside the slot that runs there,
-not as a member. And when something behaves oddly around threads, run with that variable
-set before theorising.
+Both `FileGridModel` (`MetadataReader`) and `ExportController` (`BatchRunner`) manage their own `std::thread` task loops and marshal UI-thread callbacks explicitly through `ege::IUiDispatcher` (`GuikUiDispatcher` in production, `ManualUiDispatcher` in headless Catch2 tests). All `ExifToolSession` calls (`start`, `run`, `stop`) stay strictly confined to their worker thread.
 
 ### A reverse-geocode without a distance cap is a confident lie
 
@@ -319,47 +282,17 @@ capture time is rewritten after the `-all=`.
 metadata, so `QuickTime:CreateDate` survives it (measured). The Privacy section says so
 rather than implying the strip is total.
 
-### QML is compiled at run time, so the build cannot vouch for it
+### Compile-time C++20 UI views (Zero QML runtime errors)
 
-`qsTr("one " "two")` is a C++ idiom — adjacent string literals concatenate there. In
-JavaScript they do not, and this shipped in the first commit as a syntax error inside
-`LocationSection.qml`. The build succeeded, `ctest` passed all 75 tests, and the app died
-with exit `-1` and no window. Use explicit `+`.
+All UI views live in typed C++20 under `src/ui/views/` using `guik::widgets_std` (`ThumbnailGrid`, `MapView`, `CollapsibleSection`, `CalendarPicker`, `ScrollView`, `Dialog`, etc.), so widget bindings, signal signatures, and layout trees are verified by the C++20 compiler at build time and exercised offscreen by `tests/test_ui_golden.cpp`.
 
-The wider point is the process failure, not the typo. Phase 5 was verified with a probe,
-which links the libraries directly and never loads a `.qml` file, so nothing exercised the
-QML until a clean-build check happened to launch the binary. **A change under `src/ui/qml`
-is not verified until the app has been launched and the affected section rendered.** ctest
-and probes both bypass the QML engine entirely.
+### Export macros: MinGW vs MSVC
 
-Launching with a folder argument populates the grid without synthesizing a drag, and
-`QT_FORCE_STDERR_LOGGING=1` is what makes the engine's errors visible at all — see
-[testing-and-verification.md](docs/02-architecture/testing-and-verification.md).
-
-The Mica work produced a sharper example: `TitleBar.qml` used `WindowAgent.Minimize` without
-importing `QWindowKit`, so all three `setSystemButton` calls died on a `ReferenceError`. The
-window rendered perfectly, every caption button was drawn in the right place and reported
-itself correctly to UI Automation, and not one of them did anything. **A rendered window is
-not a working one** — an unimported name is a run-time error inside one handler, and the rest
-of the file carries on without it.
-
-### Export macros: one explicit export disables all the implicit ones
-
-Shared libraries rely on `WINDOWS_EXPORT_ALL_SYMBOLS`. On **MinGW**, auto-export applies
-only while *no* symbol is explicitly exported — adding `__declspec(dllexport)` to a single
-class silently unexports everything else in that library. Every public class in a library
-therefore carries its `*_EXPORT` macro, or none of them do. Today all five libraries use
-the explicit form, so a new public class must get the macro.
-
-MSVC has the mirror-image problem: `WINDOWS_EXPORT_ALL_SYMBOLS` never covers **data**
-symbols, so a `Q_OBJECT` class used across a library boundary fails to link on its
-`staticMetaObject`.
+On **MinGW/LLVM-MinGW**, `*_EXPORT` macros expand empty and CMake passes `-Wl,--export-all-symbols` (matching `gauderio-ui-kit`), avoiding the MinGW trap where a single explicit `dllexport` disables auto-export. On **MSVC**, `*_EXPORT` expands to `__declspec(dllexport)` / `__declspec(dllimport)`.
 
 ### MSVC encodes `class` versus `struct`
 
-MSVC puts the class-key in the mangled name; GCC does not. A type defined as
-`struct GeoPoint` but forward-declared `class GeoPoint;` links on MinGW and fails on MSVC
-with `LNK2019`. Forward declarations must match the definition.
+MSVC puts the class-key in the mangled name; GCC/Clang do not. Forward declarations must match the definition.
 
 ---
 
@@ -376,7 +309,7 @@ with `LNK2019`. Forward declarations must match the definition.
 ### Maintenance rules
 
 1. **Cite file paths and symbol names, never line numbers.** Line numbers go stale within a
-   single commit; `GeoTagRecipe::forVideo` stays findable.
+   single commit; `GeoTagRecipe::forFile` stays findable.
 2. **Every document carries a `Last verified:` line** with a date. If you read a document
    while working and it was still accurate, bump it.
 3. **Anything deferred goes into
@@ -391,4 +324,4 @@ with `LNK2019`. Forward declarations must match the definition.
 
 ---
 
-*Last verified: 2026-09-03*
+*Last verified: 2026-11-21*

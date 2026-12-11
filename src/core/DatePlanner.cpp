@@ -1,60 +1,51 @@
-#include "DatePlanner.h"
+#include "core/DatePlanner.h"
 
-#include <QCoreApplication>
-#include <QFileInfo>
-
+#include "common/I18n.h"
+#include "common/Utf8.h"
 #include "core/FilenameDateParser.h"
 
 namespace {
 
-QDateTime targetFor(const MediaFile& file, const DateChange& change, QString* skipReason) {
+ege::DateTime targetFor(const MediaFile& file, const DateChange& change, std::string* skipReason) {
     switch (change.mode) {
         case DateChange::Mode::None:
             return {};
 
         case DateChange::Mode::Shift: {
             if (!file.captureTime.isValid()) {
-                // A shift is relative, so with nothing to shift there is no
-                // sensible answer. Saying so beats inventing "now".
-                *skipReason = QCoreApplication::translate(
-                    "DatePlanner", "no date to shift from");
+                *skipReason = ege::tr("DatePlanner", "no date to shift from");
                 return {};
             }
             return change.shifted(file.captureTime);
         }
 
         case DateChange::Mode::Absolute: {
-            QDate date = change.date;
-            QTime time = change.time;
+            ege::Date date = change.date;
+            ege::Time time = change.time;
 
-            // Either half can be left to the file's own value, which is what the
-            // two checkboxes in the original tool mean.
             if (!change.applyDate) {
                 if (!file.captureTime.isValid()) {
-                    *skipReason = QCoreApplication::translate(
-                        "DatePlanner", "no existing date to keep");
+                    *skipReason = ege::tr("DatePlanner", "no existing date to keep");
                     return {};
                 }
-                date = file.captureTime.date();
+                date = file.captureTime.toLocalTime().date;
             }
             if (!change.applyTime) {
                 if (!file.captureTime.isValid()) {
-                    *skipReason = QCoreApplication::translate(
-                        "DatePlanner", "no existing time to keep");
+                    *skipReason = ege::tr("DatePlanner", "no existing time to keep");
                     return {};
                 }
-                time = file.captureTime.time();
+                time = file.captureTime.toLocalTime().time;
             }
             if (!date.isValid() || !time.isValid()) return {};
-            return QDateTime(date, time);
+            return ege::DateTime(date, time, ege::TimeSpec::Local);
         }
 
         case DateChange::Mode::FromFilename: {
             const FilenameDateParser::Result parsed =
-                FilenameDateParser::parse(QFileInfo(file.path).fileName());
+                FilenameDateParser::parse(ege::fileNameOf(file.path));
             if (!parsed.ok()) {
-                *skipReason = QCoreApplication::translate(
-                    "DatePlanner", "no date in the filename");
+                *skipReason = ege::tr("DatePlanner", "no date in the filename");
                 return {};
             }
             return parsed.dateTime;
@@ -65,9 +56,9 @@ QDateTime targetFor(const MediaFile& file, const DateChange& change, QString* sk
 
 }  // namespace
 
-QList<DatePlanner::Plan> DatePlanner::plan(const QList<MediaFile>& files,
-                                           const DateChange& change) {
-    QList<Plan> plans;
+std::vector<DatePlanner::Plan> DatePlanner::plan(const std::vector<MediaFile>& files,
+                                                 const DateChange& change) {
+    std::vector<Plan> plans;
     plans.reserve(files.size());
 
     int changedSoFar = 0;
@@ -78,47 +69,40 @@ QList<DatePlanner::Plan> DatePlanner::plan(const QList<MediaFile>& files,
         entry.currentTime = file.captureTime;
 
         if (!file.isWritable()) {
-            entry.skipReason =
-                QCoreApplication::translate("DatePlanner", "format cannot be written");
-            plans.append(entry);
+            entry.skipReason = ege::tr("DatePlanner", "format cannot be written");
+            plans.push_back(std::move(entry));
             continue;
         }
-        if (!file.preflightProblem.isEmpty()) {
-            // Pre-flight already decided this one is impossible; offering a new
-            // date for it would promise something the batch cannot deliver.
+        if (!file.preflightProblem.empty()) {
             entry.skipReason = file.preflightProblem;
-            plans.append(entry);
+            plans.push_back(std::move(entry));
             continue;
         }
         if (change.isNoop()) {
-            plans.append(entry);
+            plans.push_back(std::move(entry));
             continue;
         }
 
-        QString skipReason;
-        QDateTime target = targetFor(file, change, &skipReason);
+        std::string skipReason;
+        ege::DateTime target = targetFor(file, change, &skipReason);
         if (!target.isValid()) {
-            entry.skipReason = skipReason;
-            plans.append(entry);
+            entry.skipReason = std::move(skipReason);
+            plans.push_back(std::move(entry));
             continue;
         }
 
-        // The increment counts changed files only. Counting skipped ones would
-        // leave gaps in a sequence that is supposed to be contiguous.
         if (change.incrementSeconds != 0) {
-            target = target.addSecs(static_cast<qint64>(change.incrementSeconds) *
-                                    changedSoFar);
+            target = target.addSecs(static_cast<int64_t>(change.incrementSeconds) * changedSoFar);
         }
 
         entry.newTime = target;
         entry.willChange = (target != file.captureTime);
         if (!entry.willChange) {
-            entry.skipReason =
-                QCoreApplication::translate("DatePlanner", "already at this date");
+            entry.skipReason = ege::tr("DatePlanner", "already at this date");
         } else {
             ++changedSoFar;
         }
-        plans.append(entry);
+        plans.push_back(std::move(entry));
     }
 
     return plans;

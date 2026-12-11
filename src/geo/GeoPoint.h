@@ -1,29 +1,30 @@
 #pragma once
-#include <QDateTime>
-#include <QString>
-#include "GeoLibExport.h"
 
-// A single position, optionally stamped with the time it was recorded.
+#include <limits>
+#include <string>
+
+#include "common/DateTime.h"
+#include "geo/GeoLibExport.h"
+
+// One point on the Earth, optionally at a known time and elevation.
 //
-// Coordinates stay in decimal degrees everywhere in this project. ExifTool
-// converts to and from ISO-6709 itself when writing QuickTime GPSCoordinates
-// (ConvInvISO6709 in QuickTime.pm), so nothing here should ever build that
-// string by hand.
+// Plain value type so both the EXIF reader and the GPX parser speak the same
+// language without dragging Qt Position or anything heavier into the library.
 struct GEOLIB_EXPORT GeoPoint {
-    double latitude = 0.0;    // degrees, positive north
-    double longitude = 0.0;   // degrees, positive east
-    double altitude = 0.0;    // metres above sea level
+    double latitude  = std::numeric_limits<double>::quiet_NaN();
+    double longitude = std::numeric_limits<double>::quiet_NaN();
+    double altitude  = 0.0;
     bool hasAltitude = false;
-    QDateTime timestamp;      // UTC; invalid for a position with no time
+    ege::DateTime timestamp;
 
-    bool isValid() const;
+    [[nodiscard]] bool isValid() const;
 
-    // Human-readable form for the file grid, e.g. "-29.68472, -53.80694".
-    QString toDisplayString(int precision = 5) const;
+    // Readable coordinates for tiles and tooltips.
+    [[nodiscard]] std::string toDisplayString(int precision = 5) const;
 
-    // Linear interpolation between two anchors at the given moment. Used to
-    // seed the synthetic GPX that drives ExifTool's own geotag interpolation,
-    // and to preview the result before anything is written.
+    // Linear interpolation between two timed fixes. Good enough for cameras
+    // spaced minutes apart; great-circle math would not move the needle by a
+    // pixel on any normal trip.
     static GeoPoint interpolate(const GeoPoint& before, const GeoPoint& after,
-                                const QDateTime& at);
+                                const ege::DateTime& at);
 };

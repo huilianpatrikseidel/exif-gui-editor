@@ -1,192 +1,193 @@
 #pragma once
-#include <QAbstractListModel>
-#include <QHash>
-#include <QSet>
-#include <QVariantList>
+
 #include <atomic>
+#include <condition_variable>
+#include <cstdint>
+#include <deque>
+#include <functional>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <unordered_map>
+#include <unordered_set>
+#include <vector>
+
+#include <guik/core/signal.hpp>
 
 #include "core/BatchRunner.h"
 #include "core/DateChange.h"
+#include "core/DatePlanner.h"
 #include "core/FileFilter.h"
 #include "core/GeoChange.h"
-#include "core/MetadataChange.h"
-#include "core/PrivacyChange.h"
-#include "core/DatePlanner.h"
 #include "core/MediaFile.h"
+#include "core/MetadataChange.h"
 #include "core/MetadataReader.h"
+#include "core/PrivacyChange.h"
 #include "core/RenameMask.h"
+#include "core/TagRecipe.h"
 #include "geo/GeoResolver.h"
 #include "imaging/WatermarkRenderer.h"
 #include "ui/AppLibExport.h"
-#include "core/TagRecipe.h"
+#include "ui/UiDispatcher.h"
 
-class QThread;
-class MetadataWorker;
+struct APPLIB_EXPORT MapMarkerCluster {
+    double latitude = 0.0;
+    double longitude = 0.0;
+    int files = 0;
+    bool pending = false;
+    std::string place;
+};
 
-// The grid's data source.
-//
-// The scan walks the filesystem on one thread and metadata is read in batches
-// through a persistent ExifTool session on another, so the window never blocks.
-// Rows appear as soon as the scan finds them and fill in afterwards, which is
-// what lets a folder of ten thousand files show something immediately.
-//
-// Thumbnails are not held here: QML asks ThumbnailImageProvider for them, and
-// only for the tiles actually on screen.
-//
-// It also holds the pending DatePlanner result. The preview QML draws and the
-// commands buildBatch() produces come from that same plan, so what the user
-// reads is by construction what gets written.
-class APPLIB_EXPORT FileGridModel : public QAbstractListModel {
-    Q_OBJECT
+class APPLIB_EXPORT FileGridModel {
 public:
-    enum Roles {
-        PathRole = Qt::UserRole + 1,
-        FileNameRole,
-        KindRole,
-        SizeRole,
-        CaptureTimeRole,
-        SecondaryTextRole,  // what the tile shows under the name
-        BadgeRole,          // short kind/status marker
-        BadgeKindRole,      // so QML can colour it without matching on text
-        ThumbnailUrlRole,
-        ErrorRole,
-        HasPositionRole,
-        MetadataLoadedRole,
-        WillChangeRole,
-        TooltipRole,
-        NewFileNameRole,
-        GeoTextRole,
-        PendingGeoRole,
-        PlaceRole,          // reverse-geocoded name for the tile's third line
-        FilteredOutRole,    // excluded by the Filters section
+    enum BadgeKind { NoBadge = 0, VideoBadge, ReadOnlyBadge, ErrorBadge, BlockedBadge };
+
+    struct TileViewData {
+        uint64_t id = 0;  // 1-based stable row id within current load
+        std::string path;
+        std::string fileName;
+        std::string extUpper;
+        MediaFile::Kind kind = MediaFile::Kind::Unknown;
+        int64_t sizeBytes = 0;
+        ege::DateTime captureTime;
+        std::string secondaryText;
+        std::string badge;
+        BadgeKind badgeKind = NoBadge;
+        std::string errorText;
+        std::string newFileName;
+        std::string geoText;
+        std::string place;
+        std::string tooltip;
+        bool hasPosition = false;
+        bool pendingGeo = false;
+        bool metadataLoaded = false;
+        bool willChange = false;
+        bool secondaryChanged = false;
+        bool filteredOut = false;
+        bool hasSidecar = false;
+        std::string sidecarPath;
     };
-    Q_ENUM(Roles)
 
-    // Kept parallel to BadgeRole so the delegate never has to compare strings,
-    // which would break the moment the UI is translated.
-    enum BadgeKind { NoBadge, VideoBadge, ReadOnlyBadge, ErrorBadge, BlockedBadge };
-    Q_ENUM(BadgeKind)
+    struct ReviewRow {
+        uint64_t id = 0;
+        std::string fileName;
+        std::string targetFileName;
+        std::string dateSummary;
+        std::string geoSummary;
+        std::string extraSummary;
+        std::string statusText;
+        bool willChange = false;
+        bool blocked = false;
+    };
 
-    explicit FileGridModel(QObject* parent = nullptr);
-    ~FileGridModel() override;
+    explicit FileGridModel(ege::IUiDispatcher* dispatcher);
+    ~FileGridModel();
 
-    int rowCount(const QModelIndex& parent = QModelIndex()) const override;
-    QVariant data(const QModelIndex& index, int role) const override;
-    QHash<int, QByteArray> roleNames() const override;
+    FileGridModel(const FileGridModel&) = delete;
+    FileGridModel& operator=(const FileGridModel&) = delete;
 
-    void load(const QStringList& paths, bool recursive);
+    // --- Rows & Filtered View (Invariant #9: uses exact same m_filter.accepts() as buildBatch) ---
+    [[nodiscard]] size_t rowCount() const noexcept { return m_files.size(); }
+    [[nodiscard]] size_t visibleRowCount() const noexcept { return m_visibleRows.size(); }
+    [[nodiscard]] size_t sourceRowForVisible(size_t visibleIdx) const noexcept {
+        return (visibleIdx < m_visibleRows.size()) ? m_visibleRows[visibleIdx] : 0;
+    }
+    [[nodiscard]] TileViewData tileAtRow(size_t row) const;
+    [[nodiscard]] TileViewData tileAtVisibleRow(size_t visibleIdx) const;
+    [[nodiscard]] const MediaFile* fileById(uint64_t id) const noexcept;
+    [[nodiscard]] std::optional<GeoPoint> effectivePositionForId(uint64_t id) const;
+    [[nodiscard]] std::vector<ReviewRow> buildReviewRows() const;
+    [[nodiscard]] const std::vector<MediaFile>& files() const noexcept { return m_files; }
+
+    void load(const std::vector<std::string>& paths, bool recursive);
+    void append(const std::vector<std::string>& paths, bool recursive);
     void clear();
     void cancelScan();
 
     void setDateChange(const DateChange& change);
-    DateChange dateChange() const { return m_dateChange; }
+    [[nodiscard]] DateChange dateChange() const { return m_dateChange; }
 
-    // Empty disables renaming. An invalid mask is kept so the UI can show why.
-    void setRenameMask(const QString& mask);
-    QString renameMaskError() const;
+    void setRenameMask(const std::string& mask);
+    [[nodiscard]] std::string renameMaskError() const;
 
     void setMetadataChange(const MetadataChange& change);
-    MetadataChange metadataChange() const { return m_metadata; }
+    [[nodiscard]] MetadataChange metadataChange() const { return m_metadata; }
 
     void setPrivacyChange(const PrivacyChange& change);
-    PrivacyChange privacyChange() const { return m_privacy; }
+    [[nodiscard]] PrivacyChange privacyChange() const { return m_privacy; }
 
     void setWatermarkOptions(const WatermarkRenderer::Options& options);
-    WatermarkRenderer::Options watermarkOptions() const { return m_watermark; }
+    [[nodiscard]] WatermarkRenderer::Options watermarkOptions() const { return m_watermark; }
 
-    // Narrows what the grid shows and what buildBatch produces. Both consult
-    // this one object, so a file hidden by a filter can never be written.
     void setFilter(const FileFilter& filter);
-    FileFilter filter() const { return m_filter; }
-    int filteredOutCount() const;
+    [[nodiscard]] FileFilter filter() const { return m_filter; }
+    [[nodiscard]] int filteredOutCount() const;
 
-    // Every distinct camera in the batch, sorted, for the filter's dropdown.
-    // Built from what is loaded rather than from a fixed list, so it names the
-    // cameras this user actually has.
-    QStringList camerasPresent() const;
+    [[nodiscard]] std::vector<std::string> camerasPresent() const;
 
     void setGeoChange(const GeoChange& change);
-    // Re-reads place names for everything on screen, or drops them when the
-    // setting is off. No file is touched: the positions are already held.
     void refreshPlaces();
 
-    // Markers for the map: one per distinct position rather than one per file.
-    //
-    // A folder shot in one town is thousands of files within a few hundred
-    // metres; a MapItemView delegate for each would build thousands of items to
-    // draw one dot. Positions are grouped on the same rounded key the place
-    // cache uses (~1.1 km) and carry how many files fall in each, so the map
-    // stays a fixed cost no matter how large the batch.
-    //
-    // Includes positions the files already carry and positions they are about
-    // to be given, which is what makes the map a preview rather than a report.
-    QVariantList positionMarkers(int limit = 500) const;
+    [[nodiscard]] std::vector<MapMarkerCluster> positionMarkers(int limit = 500) const;
+    [[nodiscard]] std::string placeNameFor(const GeoPoint& point) const;
+    [[nodiscard]] std::string trackError() const { return m_trackError; }
+    [[nodiscard]] int pendingGeoCount() const;
 
-    // The name already resolved for a position, or empty while the lookup is
-    // still in flight. Never blocks: the grid and the map both redraw when
-    // placesReady arrives.
-    QString placeNameFor(const GeoPoint& point) const;
-    // Empty when the track loaded, or when there is no track to load.
-    QString trackError() const { return m_trackError; }
-    int pendingGeoCount() const;
+    [[nodiscard]] bool isLoading() const { return m_loading; }
+    [[nodiscard]] int fileCount() const { return static_cast<int>(m_files.size()); }
+    [[nodiscard]] int writableCount() const;
+    [[nodiscard]] int unsupportedCount() const;
+    [[nodiscard]] int plannedChangeCount() const;
+    [[nodiscard]] int plannedChangeAlreadyWrittenCount() const;
+    [[nodiscard]] int64_t totalBytes() const;
+    [[nodiscard]] int64_t plannedBytes() const;
 
-    bool isLoading() const { return m_loading; }
-    int fileCount() const { return m_files.size(); }
-    int writableCount() const;
-    int unsupportedCount() const;
-    int plannedChangeCount() const;
+    [[nodiscard]] std::vector<BatchRunner::Item> buildBatch(const TagRecipe::Options& options) const;
+    [[nodiscard]] std::vector<MediaFile> filesToWrite() const;
 
-    // How many files in the pending batch this session has already written
-    // once. Only meaningful for a relative change; see DateChange::isRelative.
-    int plannedChangeAlreadyWrittenCount() const;
-    qint64 totalBytes() const;
-    qint64 plannedBytes() const;
-
-    // One item per file that will actually change. Files with nothing to do are
-    // left out rather than sent as empty commands, so the progress count means
-    // what it says.
-    QList<BatchRunner::Item> buildBatch(const TagRecipe::Options& options) const;
-
-    // The files the pending batch would touch, for the space check.
-    QList<MediaFile> filesToWrite() const;
-
-    // Records what happened to one file and queues a re-read, so the grid shows
-    // what is now on disk rather than what was intended.
     void applyOutcome(const BatchRunner::Outcome& outcome);
     void refreshWritten();
 
-signals:
-    void loadingChanged(bool loading);
-    void summaryChanged();
-    void sessionProblem(const QString& message);
+    // Signals (always emitted on the UI dispatcher thread)
+    guik::Signal<> onModelChanged;
+    guik::Signal<bool> onLoadingChanged;
+    guik::Signal<> onSummaryChanged;
+    guik::Signal<const std::string&> onSessionProblem;
 
 private:
-    void applyScanResults(const QList<MediaFile>& files);
-    void applyMetadata(const QHash<QString, MediaMetadata>& metadata);
-    void applyPlaces(const QHash<QString, GeoPlace>& places);
-    // Asks the worker to name any position on screen it has not named yet -
-    // read from a file or worked out for one. Cheap to call repeatedly: it
-    // sends only the coordinates missing from m_places.
+    void workerLoop();
+    void enqueueWorker(std::function<void()> task);
+    void postToUi(std::function<void()> fn);
+
+    void applyScanResults(uint64_t generation, std::vector<MediaFile> files);
+    void applyAppendResults(uint64_t generation, std::vector<MediaFile> files);
+    void applyMetadata(uint64_t generation, const std::unordered_map<std::string, MediaMetadata>& metadata);
+    void applyPlaces(uint64_t generation, const std::unordered_map<std::string, GeoPlace>& places);
+    void applyPreflight(uint64_t generation, const std::unordered_map<std::string, std::string>& problems);
+
     void requestPlaces();
-    void applyPreflight(const QHash<QString, QString>& problems);
     void requestNextMetadataBatch();
+    void rebuildVisibleRows();
     void recomputePlans();
     void recomputeAnchors();
     void recomputeGeo();
-    // A file is worth writing when its date moves or its name does.
-    bool rowWillChange(int row) const;
-    // The position a row's place name describes: its own if it has one, else
-    // the one it is about to be given. Invalid when it has neither.
-    GeoPoint placeAnchorFor(int row) const;
+
+    [[nodiscard]] bool rowWillChange(size_t row) const;
+    [[nodiscard]] GeoPoint placeAnchorFor(size_t row) const;
     void setLoading(bool loading);
 
-    QList<MediaFile> m_files;
-    QList<DatePlanner::Plan> m_plans;  // aligned with m_files
-    QHash<QString, int> m_rowByPath;
+    ege::IUiDispatcher* m_dispatcher = nullptr;
+
+    std::vector<MediaFile> m_files;
+    std::vector<DatePlanner::Plan> m_plans;
+    std::unordered_map<std::string, size_t> m_rowByPath;
+    std::vector<size_t> m_visibleRows;
+
     DateChange m_dateChange;
-    QString m_renameMaskText;
-    RenameMask m_renameMask{QString()};
-    QStringList m_newNames;  // aligned with m_files; empty entry means no rename
+    std::string m_renameMaskText;
+    RenameMask m_renameMask{std::string{}};
+    std::vector<std::string> m_newNames;
 
     MetadataChange m_metadata;
     PrivacyChange m_privacy;
@@ -194,21 +195,28 @@ private:
     FileFilter m_filter;
 
     GeoChange m_geoChange;
-    QList<GeoPoint> m_anchors;               // from the track, or from the files
-    QList<GeoResolver::Result> m_geoResults; // aligned with m_files
-    // Every place name on screen, keyed by PlaceLookup::cacheKey - one cache
-    // for positions read from files and positions the app worked out, because
-    // a file about to join its neighbours should read the same as they do.
-    QHash<QString, GeoPlace> m_places;
-    QString m_trackError;
+    std::vector<GeoPoint> m_anchors;
+    std::vector<GeoResolver::Result> m_geoResults;
+    std::unordered_map<std::string, GeoPlace> m_places;
+    std::string m_trackError;
 
-    QThread* m_metadataThread = nullptr;
-    MetadataWorker* m_metadataWorker = nullptr;
-    int m_nextMetadataRow = 0;
-    bool m_metadataBusy = false;
-    QStringList m_pendingRefresh;
-    QSet<QString> m_writtenThisSession;
+    // Background MetadataReader worker thread
+    std::unique_ptr<MetadataReader> m_reader;
+    std::thread m_workerThread;
+    std::mutex m_workerMutex;
+    std::condition_variable m_workerCv;
+    std::deque<std::function<void()>> m_workerTasks;
+    bool m_workerStopping = false;
+    bool m_readerReady = false;
 
-    bool m_loading = false;
+    // Background scan thread (joined cleanly on next load or destructor)
+    std::thread m_scanThread;
     std::atomic_bool m_scanCancelled{false};
+    uint64_t m_generation = 0;
+
+    size_t m_nextMetadataRow = 0;
+    bool m_metadataBusy = false;
+    std::vector<std::string> m_pendingRefresh;
+    std::unordered_set<std::string> m_writtenThisSession;
+    bool m_loading = false;
 };

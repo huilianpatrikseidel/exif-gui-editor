@@ -1,33 +1,34 @@
-#include "GeoPlace.h"
+#include "geo/GeoPlace.h"
 
-#include <QCoreApplication>
-#include <QStringList>
+#include "common/I18n.h"
+#include "common/Utf8.h"
+
+#include <algorithm>
+#include <vector>
 
 bool GeoPlace::isValid() const {
-    return !city.isEmpty() || !region.isEmpty() || !country.isEmpty();
+    return !city.empty() || !region.empty() || !country.empty();
 }
 
-QString GeoPlace::shortName() const {
-    // The most specific name available, not a joined list: the tile has one
-    // line, and eliding "Santa Maria, Rio Grande do..." loses the only part
-    // that identifies the photo.
-    QString name = city;
-    if (name.isEmpty()) name = region;
-    if (name.isEmpty()) name = country;
-    if (name.isEmpty()) return {};
+std::string GeoPlace::shortName() const {
+    std::string name = city;
+    if (name.empty()) name = region;
+    if (name.empty()) name = country;
+    if (name.empty()) return {};
 
     if (distanceKm >= nearThresholdKm) {
-        return QCoreApplication::translate("GeoPlace", "near %1").arg(name);
+        return ege::arg1(ege::tr("GeoPlace", "near %1"), name);
     }
     return name;
 }
 
-QString GeoPlace::displayName() const {
-    // Subregion is skipped: it repeats the city more often than not
-    // ("Santa Maria / Santa Maria"), and the tooltip is already dense.
-    QStringList parts;
-    for (const QString& part : {city, region, country}) {
-        if (!part.isEmpty() && !parts.contains(part)) parts << part;
+std::string GeoPlace::displayName() const {
+    std::vector<std::string> parts;
+    for (const std::string* part : {&city, &region, &country}) {
+        if (!part->empty() &&
+            std::find(parts.begin(), parts.end(), *part) == parts.end()) {
+            parts.push_back(*part);
+        }
     }
-    return parts.join(", ");
+    return ege::join(parts, ", ");
 }

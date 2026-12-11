@@ -1,61 +1,38 @@
-#include "ExifToolSession.h"
+#include "exiftool/ExifToolSession.h"
 
-#include <QDeadlineTimer>
-#include <QJsonDocument>
-#include <QJsonParseError>
-#include <QProcess>
+#include "common/I18n.h"
+#include "common/Utf8.h"
+#include "exiftool/Subprocess.h"
 
-#ifdef Q_OS_WIN
-#include <windows.h>
-
-namespace {
-HANDLE getSessionJobObject() {
-    static HANDLE s_job = []() {
-        HANDLE job = CreateJobObjectW(nullptr, nullptr);
-        if (job) {
-            JOBOBJECT_EXTENDED_LIMIT_INFORMATION info = {};
-            info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
-            SetInformationJobObject(job, JobObjectExtendedLimitInformation, &info, sizeof(info));
-        }
-        return job;
-    }();
-    return s_job;
-}
-}  // namespace
-#endif
+#include <chrono>
 
 namespace {
 
-// How long to wait for the process itself to appear or go away.
 constexpr int kProcessControlTimeoutMs = 10000;
-
-// Poll interval while waiting for a reply. Short enough to stay responsive,
-// long enough not to spin.
 constexpr int kPollIntervalMs = 50;
 
-QString readySentinel(int sequence) {
-    return QString("{ready%1}").arg(sequence);
+std::string readySentinel(int sequence) {
+    return "{ready" + std::to_string(sequence) + "}";
 }
 
-QString errorSentinel(int sequence) {
-    return QString("{readyerr%1}").arg(sequence);
+std::string errorSentinel(int sequence) {
+    return "{readyerr" + std::to_string(sequence) + "}";
 }
 
 }  // namespace
 
 bool ExifToolResult::hasSevereWarnings() const {
-    for (const QString& warning : warnings) {
-        if (!warning.contains("[minor]")) return true;
+    for (const std::string& warning : warnings) {
+        if (warning.find("[minor]") == std::string::npos) return true;
     }
     return false;
 }
 
-QString ExifToolResult::firstError() const {
-    const QStringList lines = stdErr.split('\n', Qt::SkipEmptyParts);
-    for (const QString& line : lines) {
-        const QString trimmed = line.trimmed();
-        if (trimmed.isEmpty()) continue;
-        if (trimmed.startsWith("{readyerr")) continue;
+std::string ExifToolResult::firstError() const {
+    for (const std::string& line : ege::split(stdErr, '\n', true)) {
+        const std::string trimmed = ege::trim(line);
+        if (trimmed.empty()) continue;
+        if (trimmed.starts_with("{readyerr")) continue;
         return trimmed;
     }
     return transportError;
@@ -65,74 +42,43 @@ int ExifToolSession::defaultTimeoutMs() {
     return 600000;
 }
 
-ExifToolSession::ExifToolSession(QObject* parent) : QObject(parent) {}
+ExifToolSession::ExifToolSession() = default;
 
 ExifToolSession::~ExifToolSession() {
     stop();
 }
 
 bool ExifToolSession::isRunning() const {
-    return m_process && m_process->state() == QProcess::Running;
+    return m_process && m_process->isRunning();
 }
 
-bool ExifToolSession::start(const QString& executable, QString* error) {
+bool ExifToolSession::start(const std::string& executable, std::string* error) {
     if (isRunning()) return true;
 
-    delete m_process;
-    m_process = new QProcess(this);
-    m_process->setProgram(executable);
-    m_process->setArguments({"-stay_open", "True", "-@", "-"});
-    m_process->setProcessChannelMode(QProcess::SeparateChannels);
-
-    connect(m_process, &QProcess::finished, this,
-            [this](int exitCode, QProcess::ExitStatus exitStatus) {
-                // stop() clears m_process before waiting, so reaching here means
-                // ExifTool went away on its own.
-                if (!m_process) return;
-                emit crashed(exitStatus == QProcess::CrashExit
-                                 ? tr("ExifTool crashed.")
-                                 : tr("ExifTool exited unexpectedly with code %1.")
-                                       .arg(exitCode));
-            });
-
-    m_process->start();
-    if (!m_process->waitForStarted(kProcessControlTimeoutMs)) {
+    m_process = std::make_unique<ege::Subprocess>();
+    std::string startErr;
+    if (!m_process->start(executable, {"-stay_open", "True", "-@", "-"}, &startErr)) {
         if (error) {
-            *error = tr("Could not start '%1': %2")
-                         .arg(executable, m_process->errorString());
+            *error = ege::arg2(ege::tr("ExifToolSession", "Could not start '%1': %2"),
+                               executable, startErr);
         }
-        delete m_process;
-        m_process = nullptr;
+        m_process.reset();
         return false;
     }
-
-#ifdef Q_OS_WIN
-    // Bind to the Job Object so the OS guarantees child termination even on hard crash/kill.
-    HANDLE job = getSessionJobObject();
-    if (job && m_process->processId() > 0) {
-        HANDLE hProcess = OpenProcess(PROCESS_SET_QUOTA | PROCESS_TERMINATE, FALSE,
-                                      static_cast<DWORD>(m_process->processId()));
-        if (hProcess) {
-            AssignProcessToJobObject(job, hProcess);
-            CloseHandle(hProcess);
-        }
-    }
-#endif
 
     m_executable = executable;
     m_sequence = 0;
 
-    // Prove the pipe works before anyone depends on it. A process that starts
-    // but never answers is worse than one that fails to start.
+    // Prove the pipe works before anyone depends on it.
     ExifToolCommand probe;
     probe.add("-ver");
     const ExifToolResult result = run(probe, kProcessControlTimeoutMs);
     if (!result.ok) {
         if (error) {
-            *error = tr("'%1' started but did not answer: %2")
-                         .arg(executable, result.transportError.isEmpty()
-                                              ? result.firstError()
-                                              : result.transportError);
+            *error = ege::arg2(
+                ege::tr("ExifToolSession", "'%1' started but did not answer: %2"),
+                executable,
+                result.transportError.empty() ? result.firstError() : result.transportError);
         }
         stop();
         return false;
@@ -144,24 +90,19 @@ bool ExifToolSession::start(const QString& executable, QString* error) {
 void ExifToolSession::stop() {
     if (!m_process) return;
 
-    QProcess* process = m_process;
-    m_process = nullptr;  // stops the finished handler reporting a crash
-
-    if (process->state() == QProcess::Running) {
-        // The documented shutdown: ExifTool finishes what it has and exits.
-        process->write("-stay_open\nFalse\n");
-        process->closeWriteChannel();
+    auto process = std::move(m_process);
+    if (process->isRunning()) {
+        process->writeStdin("-stay_open\nFalse\n");
+        process->closeStdin();
         if (!process->waitForFinished(kProcessControlTimeoutMs)) {
             process->kill();
             process->waitForFinished(kProcessControlTimeoutMs);
         }
     }
-
-    delete process;
     m_executable.clear();
 }
 
-ExifToolResult ExifToolSession::transportFailure(const QString& reason) {
+ExifToolResult ExifToolSession::transportFailure(const std::string& reason) {
     ExifToolResult result;
     result.transportError = reason;
     return result;
@@ -169,90 +110,106 @@ ExifToolResult ExifToolSession::transportFailure(const QString& reason) {
 
 ExifToolResult ExifToolSession::run(const ExifToolCommand& command, int timeoutMs) {
     if (!isRunning()) {
-        return transportFailure(tr("The ExifTool session is not running."));
+        return transportFailure(ege::tr("ExifToolSession", "The ExifTool session is not running."));
     }
     if (timeoutMs <= 0) timeoutMs = defaultTimeoutMs();
 
     const int sequence = ++m_sequence;
-    const QString ready = readySentinel(sequence);
-    const QString readyErr = errorSentinel(sequence);
+    const std::string ready = readySentinel(sequence);
+    const std::string readyErr = errorSentinel(sequence);
 
-    QStringList lines = command.arguments();
-    // -echo4 prints to stderr *after* processing, and ${status} carries the exit
-    // status of this command. Without it there is no way to tell an empty stderr
-    // from a stderr that has not arrived yet.
-    lines << "-echo4" << QString("%1 ${status}").arg(readyErr);
-    lines << QString("-execute%1").arg(sequence);
+    std::vector<std::string> lines = command.arguments();
+    lines.push_back("-echo4");
+    lines.push_back(readyErr + " ${status}");
+    lines.push_back("-execute" + std::to_string(sequence));
 
-    QByteArray payload;
-    for (const QString& line : lines) {
-        payload += line.toUtf8();  // never toLocal8Bit - see CLAUDE.md
+    std::string payload;
+    for (const std::string& line : lines) {
+        payload += line;  // Strictly UTF-8 — never local8Bit
         payload += '\n';
     }
 
-    if (m_process->write(payload) != payload.size()) {
-        return transportFailure(tr("Could not write to ExifTool's stdin."));
+    if (!m_process->writeStdin(payload)) {
+        return transportFailure(ege::tr("ExifToolSession", "Could not write to ExifTool's stdin."));
     }
 
-    // Accumulate bytes, not QStrings. A read can split a multi-byte UTF-8
-    // sequence, and decoding each chunk separately turns every accented path in
-    // the output into replacement characters. Decode once, at the end.
-    QByteArray out;
-    QByteArray err;
-    const QByteArray readyBytes = ready.toUtf8();
-    const QByteArray readyErrBytes = readyErr.toUtf8();
-    QDeadlineTimer deadline(timeoutMs);
+    // Accumulate raw UTF-8 bytes from both channels before splitting/decoding
+    std::string out;
+    std::string err;
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeoutMs);
 
-    // Both channels have to be drained every pass: waitForReadyRead only reports
-    // the current read channel, and a reply can complete on either one first.
-    forever {
-        out += m_process->readAllStandardOutput();
-        err += m_process->readAllStandardError();
+    for (;;) {
+        m_process->readAvailable(out, err);
 
-        if (out.contains(readyBytes) && err.contains(readyErrBytes)) break;
-
-        if (m_process->state() != QProcess::Running) {
-            return transportFailure(tr("ExifTool exited while handling the command."));
+        const size_t outPos = out.find(ready);
+        const size_t errPos = err.find(readyErr);
+        // Ensure the status line after "{readyerrN}" has finished arriving (newline or EOF)
+        if (outPos != std::string::npos && errPos != std::string::npos &&
+            err.find('\n', errPos) != std::string::npos) {
+            break;
         }
-        if (deadline.hasExpired()) {
+
+        if (!m_process->isRunning()) {
+            m_process->readAvailable(out, err);
+            const bool doneNow = (out.find(ready) != std::string::npos &&
+                                  err.find(readyErr) != std::string::npos);
+            if (doneNow) break;
+
+            const std::string crashMsg = !m_process->exitedNormally()
+                ? ege::tr("ExifToolSession", "ExifTool crashed.")
+                : ege::arg1(ege::tr("ExifToolSession", "ExifTool exited unexpectedly with code %1."),
+                            std::to_string(m_process->exitCode()));
+            if (onCrashed) onCrashed(crashMsg);
             return transportFailure(
-                tr("ExifTool did not answer within %1 s.").arg(timeoutMs / 1000));
+                ege::tr("ExifToolSession", "ExifTool exited while handling the command."));
         }
 
-        m_process->waitForReadyRead(kPollIntervalMs);
+        const auto now = std::chrono::steady_clock::now();
+        if (now >= deadline) {
+            return transportFailure(
+                ege::arg1(ege::tr("ExifToolSession", "ExifTool did not answer within %1 s."),
+                          std::to_string(timeoutMs / 1000)));
+        }
+
+        const int remMs = static_cast<int>(
+            std::chrono::duration_cast<std::chrono::milliseconds>(deadline - now).count());
+        m_process->waitForActivity(std::min(remMs, kPollIntervalMs), out, err);
     }
 
     ExifToolResult result;
 
-    // "{readyerr7} 0" - everything before the sentinel is the real stderr.
-    const qsizetype errIndex = err.indexOf(readyErrBytes);
-    const QString statusText =
-        QString::fromUtf8(err.mid(errIndex + readyErrBytes.size())).trimmed();
+    // "{readyerr7} 0\n" — everything before the sentinel is the real stderr.
+    const size_t errIndex = err.find(readyErr);
+    const std::string afterSentinel = ege::trim(std::string_view(err).substr(errIndex + readyErr.size()));
+    const auto statusParts = ege::split(afterSentinel, ' ', true);
     bool parsed = false;
-    const int status = statusText.section(' ', 0, 0).toInt(&parsed);
+    const int status = statusParts.empty() ? -1 : ege::parseInt(statusParts[0], &parsed);
     result.status = parsed ? status : -1;
-    result.stdErr = QString::fromUtf8(err.left(errIndex)).trimmed();
+    result.stdErr = ege::trim(std::string_view(err).substr(0, errIndex));
 
-    result.stdOut = QString::fromUtf8(out.left(out.indexOf(readyBytes))).trimmed();
+    const size_t outIndex = out.find(ready);
+    result.stdOut = ege::trim(std::string_view(out).substr(0, outIndex));
 
-    const QStringList errLines = result.stdErr.split('\n', Qt::SkipEmptyParts);
-    for (const QString& line : errLines) {
-        const QString trimmed = line.trimmed();
-        if (trimmed.startsWith("Warning:", Qt::CaseInsensitive)) result.warnings << trimmed;
+    for (const std::string& line : ege::split(result.stdErr, '\n', true)) {
+        const std::string trimmed = ege::trim(line);
+        if (ege::startsWithIgnoreCase(trimmed, "Warning:")) {
+            result.warnings.push_back(trimmed);
+        }
     }
 
     result.ok = (result.status == 0) && !result.hasSevereWarnings();
 
-    if (command.wantsJson() && !result.stdOut.isEmpty()) {
-        QJsonParseError parseError;
-        const QJsonDocument document =
-            QJsonDocument::fromJson(result.stdOut.toUtf8(), &parseError);
-        if (parseError.error != QJsonParseError::NoError) {
+    if (command.wantsJson() && !result.stdOut.empty()) {
+        auto parsedJson = nlohmann::json::parse(result.stdOut, nullptr, false);
+        if (parsedJson.is_discarded()) {
             result.ok = false;
-            result.transportError =
-                tr("ExifTool returned malformed JSON: %1").arg(parseError.errorString());
+            result.transportError = ege::arg1(
+                ege::tr("ExifToolSession", "ExifTool returned malformed JSON: %1"),
+                "parse error");
+        } else if (parsedJson.is_array()) {
+            result.json = std::move(parsedJson);
         } else {
-            result.json = document.array();
+            result.json = nlohmann::json::array();
         }
     }
 

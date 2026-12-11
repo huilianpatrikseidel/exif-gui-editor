@@ -1,11 +1,16 @@
 build/
-build-asan/
+build-*/
 .vscode/
 .idea/
 .vs/
 .cache/
 *.exe
 *.dll
+*.so
+*.so.*
+*.dylib
+*.a
+*.o
 *.pdb
 *.ilk
 *.lib
@@ -21,8 +26,9 @@ Makefile
 Deploy/
 dist/
 *.log
-
-build-nowk/
+.DS_Store
+Thumbs.db
+tests/golden_output/
 
 # Vendored third-party dependencies are fetched by scripts in tools/
 vendor/

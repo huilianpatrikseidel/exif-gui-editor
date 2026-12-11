@@ -1,28 +1,29 @@
-#include "AppSettings.h"
+#include "core/AppSettings.h"
 
-#include <QDir>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
-#include <QSettings>
-#include <QStandardPaths>
+#include "common/PlatformPaths.h"
+#include "common/Utf8.h"
+#include "core/FileUtils.h"
+
+#include <fstream>
+#include <nlohmann/json.hpp>
 
 namespace {
 
-constexpr const char* kExifToolPath    = "exiftool/path";
-constexpr const char* kQuickTimeUtc    = "dates/quickTimeUtc";
-constexpr const char* kShowPlaceNames   = "geo/showPlaceNames";
-constexpr const char* kLastSourceFolder = "paths/lastSource";
-constexpr const char* kTheme           = "ui/theme";
-constexpr const char* kLanguage        = "ui/language";
-constexpr const char* kBackdrop        = "ui/backdrop";
-constexpr const char* kRenamePresets   = "rename/userPresets";
+bool parseBoolStr(std::string_view v, bool fallback) {
+    const std::string s = ege::toLowerAscii(ege::trim(v));
+    if (s == "true" || s == "1" || s == "yes") return true;
+    if (s == "false" || s == "0" || s == "no") return false;
+    return fallback;
+}
 
-QSettings& settings() {
-    const QString localAppDir = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
-    QDir().mkpath(localAppDir);
-    static QSettings s_settings(localAppDir + "/config.ini", QSettings::IniFormat);
-    return s_settings;
+std::string unquoteIniValue(std::string s) {
+    s = ege::trim(s);
+    if (s.size() >= 2 && s.front() == '"' && s.back() == '"') {
+        s = s.substr(1, s.size() - 2);
+        s = ege::replaceAll(s, "\\\"", "\"");
+        s = ege::replaceAll(s, "\\\\", "\\");
+    }
+    return s;
 }
 
 }  // namespace
@@ -32,72 +33,244 @@ AppSettings& AppSettings::instance() {
     return singleton;
 }
 
-QString AppSettings::exifToolPath() const {
-    return settings().value(kExifToolPath, QString()).toString();
+AppSettings::AppSettings() {
+    std::lock_guard lock(m_mutex);
+    loadLocked();
 }
 
-void AppSettings::setExifToolPath(const QString& path) {
-    settings().setValue(kExifToolPath, path);
+void AppSettings::reload() {
+    std::lock_guard lock(m_mutex);
+    m_exifToolPath.clear();
+    m_quickTimeUtc = true;
+    m_showPlaceNames = true;
+    m_createBackup = false;
+    m_preserveFileModified = false;
+    m_lastSourceFolder.clear();
+    m_theme = "dark";
+    m_language = "system";
+    m_userRenamePresets.clear();
+    loadLocked();
+}
+
+bool AppSettings::migrateFromLegacyIniLocked(const std::string& iniPath) {
+    std::ifstream in(ege::pathFromUtf8(iniPath));
+    if (!in.is_open()) return false;
+
+    std::string section;
+    std::string line;
+    bool loadedAny = false;
+    while (std::getline(in, line)) {
+        line = ege::trim(line);
+        if (line.empty() || line[0] == ';' || line[0] == '#') continue;
+        if (line.front() == '[' && line.back() == ']') {
+            section = ege::toLowerAscii(line.substr(1, line.size() - 2));
+            continue;
+        }
+        const size_t eq = line.find('=');
+        if (eq == std::string::npos) continue;
+        const std::string key = ege::toLowerAscii(ege::trim(line.substr(0, eq)));
+        const std::string fullKey = section.empty() ? key : (section + "/" + key);
+        const std::string val = unquoteIniValue(line.substr(eq + 1));
+        loadedAny = true;
+
+        if (fullKey == "exiftool/path") m_exifToolPath = val;
+        else if (fullKey == "dates/quicktimeutc") m_quickTimeUtc = parseBoolStr(val, true);
+        else if (fullKey == "geo/showplacenames") m_showPlaceNames = parseBoolStr(val, true);
+        else if (fullKey == "output/createbackup") m_createBackup = parseBoolStr(val, false);
+        else if (fullKey == "output/preservefilemodified") m_preserveFileModified = parseBoolStr(val, false);
+        else if (fullKey == "paths/lastsource") m_lastSourceFolder = val;
+        else if (fullKey == "ui/theme") m_theme = val.empty() ? "dark" : val;
+        else if (fullKey == "ui/language") m_language = val.empty() ? "system" : val;
+        else if (fullKey == "rename/userpresets" && !val.empty()) {
+            const auto arr = nlohmann::json::parse(val, nullptr, false);
+            if (arr.is_array()) {
+                m_userRenamePresets.clear();
+                for (const auto& item : arr) {
+                    if (item.is_object()) {
+                        RenamePreset p;
+                        p.name = item.value("name", "");
+                        p.mask = item.value("mask", "");
+                        if (!p.name.empty() && !p.mask.empty()) {
+                            m_userRenamePresets.push_back(std::move(p));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return loadedAny;
+}
+
+void AppSettings::loadLocked() {
+    const std::string dir = ege::appLocalDataDir();
+    const std::string jsonPath = ege::joinPath(dir, "config.json");
+    const std::string iniPath = ege::joinPath(dir, "config.ini");
+
+    if (!ege::fileExists(jsonPath)) {
+        if (ege::fileExists(iniPath) && migrateFromLegacyIniLocked(iniPath)) {
+            saveLocked();
+        }
+        return;
+    }
+
+    std::ifstream in(ege::pathFromUtf8(jsonPath), std::ios::binary);
+    if (!in.is_open()) return;
+
+    const auto doc = nlohmann::json::parse(in, nullptr, false);
+    if (!doc.is_object()) return;
+
+    m_exifToolPath = doc.value("exiftool_path", std::string{});
+    m_quickTimeUtc = doc.value("quicktime_utc", true);
+    m_showPlaceNames = doc.value("show_place_names", true);
+    m_createBackup = doc.value("create_backup", false);
+    m_preserveFileModified = doc.value("preserve_file_modified", false);
+    m_lastSourceFolder = doc.value("last_source_folder", std::string{});
+    m_theme = doc.value("theme", std::string{"dark"});
+    m_language = doc.value("language", std::string{"system"});
+
+    m_userRenamePresets.clear();
+    if (doc.contains("user_rename_presets") && doc["user_rename_presets"].is_array()) {
+        for (const auto& item : doc["user_rename_presets"]) {
+            if (!item.is_object()) continue;
+            RenamePreset p;
+            p.name = item.value("name", "");
+            p.mask = item.value("mask", "");
+            if (!p.name.empty() && !p.mask.empty()) {
+                m_userRenamePresets.push_back(std::move(p));
+            }
+        }
+    }
+}
+
+void AppSettings::saveLocked() const {
+    const std::string dir = ege::appLocalDataDir();
+    ege::createDirectories(dir);
+    const std::string jsonPath = ege::joinPath(dir, "config.json");
+    const std::string tmpPath = jsonPath + ".tmp";
+
+    nlohmann::json presets = nlohmann::json::array();
+    for (const auto& p : m_userRenamePresets) {
+        presets.push_back({{"name", p.name}, {"mask", p.mask}});
+    }
+
+    const nlohmann::json doc = {
+        {"exiftool_path", m_exifToolPath},
+        {"quicktime_utc", m_quickTimeUtc},
+        {"show_place_names", m_showPlaceNames},
+        {"create_backup", m_createBackup},
+        {"preserve_file_modified", m_preserveFileModified},
+        {"last_source_folder", m_lastSourceFolder},
+        {"theme", m_theme},
+        {"language", m_language},
+        {"user_rename_presets", presets},
+    };
+
+    {
+        std::ofstream out(ege::pathFromUtf8(tmpPath), std::ios::binary | std::ios::trunc);
+        if (!out.is_open()) return;
+        const std::string serialized = doc.dump(2);
+        out.write(serialized.data(), static_cast<std::streamsize>(serialized.size()));
+        out.flush();
+        if (!out.good()) return;
+    }
+
+    FileUtils::atomicReplaceFile(tmpPath, jsonPath);
+}
+
+std::string AppSettings::exifToolPath() const {
+    std::lock_guard lock(m_mutex);
+    return m_exifToolPath;
+}
+void AppSettings::setExifToolPath(const std::string& path) {
+    std::lock_guard lock(m_mutex);
+    if (m_exifToolPath == path) return;
+    m_exifToolPath = path;
+    saveLocked();
 }
 
 bool AppSettings::quickTimeUtc() const {
-    return settings().value(kQuickTimeUtc, true).toBool();
+    std::lock_guard lock(m_mutex);
+    return m_quickTimeUtc;
 }
-
 void AppSettings::setQuickTimeUtc(bool enabled) {
-    settings().setValue(kQuickTimeUtc, enabled);
+    std::lock_guard lock(m_mutex);
+    if (m_quickTimeUtc == enabled) return;
+    m_quickTimeUtc = enabled;
+    saveLocked();
 }
 
 bool AppSettings::showPlaceNames() const {
-    return settings().value(kShowPlaceNames, true).toBool();
+    std::lock_guard lock(m_mutex);
+    return m_showPlaceNames;
 }
-
 void AppSettings::setShowPlaceNames(bool enabled) {
-    settings().setValue(kShowPlaceNames, enabled);
+    std::lock_guard lock(m_mutex);
+    if (m_showPlaceNames == enabled) return;
+    m_showPlaceNames = enabled;
+    saveLocked();
 }
 
-QString AppSettings::lastSourceFolder() const {
-    return settings().value(kLastSourceFolder, QString()).toString();
+bool AppSettings::createBackup() const {
+    std::lock_guard lock(m_mutex);
+    return m_createBackup;
+}
+void AppSettings::setCreateBackup(bool enabled) {
+    std::lock_guard lock(m_mutex);
+    if (m_createBackup == enabled) return;
+    m_createBackup = enabled;
+    saveLocked();
 }
 
-void AppSettings::setLastSourceFolder(const QString& path) {
-    settings().setValue(kLastSourceFolder, path);
+bool AppSettings::preserveFileModified() const {
+    std::lock_guard lock(m_mutex);
+    return m_preserveFileModified;
+}
+void AppSettings::setPreserveFileModified(bool enabled) {
+    std::lock_guard lock(m_mutex);
+    if (m_preserveFileModified == enabled) return;
+    m_preserveFileModified = enabled;
+    saveLocked();
 }
 
-QString AppSettings::theme() const {
-    return settings().value(kTheme, "dark").toString();
+std::string AppSettings::lastSourceFolder() const {
+    std::lock_guard lock(m_mutex);
+    return m_lastSourceFolder;
+}
+void AppSettings::setLastSourceFolder(const std::string& path) {
+    std::lock_guard lock(m_mutex);
+    if (m_lastSourceFolder == path) return;
+    m_lastSourceFolder = path;
+    saveLocked();
 }
 
-void AppSettings::setTheme(const QString& themeName) {
-    settings().setValue(kTheme, themeName);
+std::string AppSettings::theme() const {
+    std::lock_guard lock(m_mutex);
+    return m_theme;
+}
+void AppSettings::setTheme(const std::string& themeName) {
+    std::lock_guard lock(m_mutex);
+    if (m_theme == themeName) return;
+    m_theme = themeName;
+    saveLocked();
 }
 
-QString AppSettings::language() const {
-    return settings().value(kLanguage, "system").toString();
+std::string AppSettings::language() const {
+    std::lock_guard lock(m_mutex);
+    return m_language;
+}
+void AppSettings::setLanguage(const std::string& lang) {
+    std::lock_guard lock(m_mutex);
+    if (m_language == lang) return;
+    m_language = lang;
+    saveLocked();
 }
 
-void AppSettings::setLanguage(const QString& lang) {
-    settings().setValue(kLanguage, lang);
+std::vector<RenamePreset> AppSettings::userRenamePresets() const {
+    std::lock_guard lock(m_mutex);
+    return m_userRenamePresets;
 }
-
-QString AppSettings::backdrop() const {
-    return settings().value(kBackdrop, "mica-alt").toString();
-}
-
-void AppSettings::setBackdrop(const QString& backdrop) {
-    settings().setValue(kBackdrop, backdrop);
-}
-
-QVariantList AppSettings::userRenamePresets() const {
-    const QString json = settings().value(kRenamePresets, QString()).toString();
-    if (json.trimmed().isEmpty()) return {};
-    const QJsonDocument doc = QJsonDocument::fromJson(json.toUtf8());
-    if (!doc.isArray()) return {};
-    return doc.array().toVariantList();
-}
-
-void AppSettings::setUserRenamePresets(const QVariantList& presets) {
-    const QJsonArray arr = QJsonArray::fromVariantList(presets);
-    const QJsonDocument doc(arr);
-    settings().setValue(kRenamePresets, QString::fromUtf8(doc.toJson(QJsonDocument::Compact)));
+void AppSettings::setUserRenamePresets(const std::vector<RenamePreset>& presets) {
+    std::lock_guard lock(m_mutex);
+    m_userRenamePresets = presets;
+    saveLocked();
 }

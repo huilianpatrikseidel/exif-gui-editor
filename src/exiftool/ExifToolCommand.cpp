@@ -1,16 +1,12 @@
-#include "ExifToolCommand.h"
+#include "exiftool/ExifToolCommand.h"
 
-QStringList ExifToolCommand::mandatoryOptions() {
+std::vector<std::string> ExifToolCommand::mandatoryOptions() {
     return {
-        // Paths in the target library look like
-        // "Galeria Samsung/huilian-patrik/concertos/carnavalia". Both charsets
-        // must be UTF-8, and the session writes its stdin as UTF-8 to match.
+        // Both charsets must be UTF-8, and the session writes its stdin as UTF-8 to match.
         "-charset", "filename=UTF8",
         "-charset", "exiftool=UTF8",
 
-        // Already the default in 13.59, and pinned anyway: it was 0 through the
-        // 12.x series, and Settings lets a user point at their own ExifTool. One
-        // argument removes a whole class of silent, size-dependent failure.
+        // Pinned to 1 so 64-bit offsets work even if the user points Settings at an older ExifTool.
         "-api", "LargeFileSupport=1",
 
         // Enables WindowsWideFile as a side effect, so paths that are long or
@@ -20,48 +16,49 @@ QStringList ExifToolCommand::mandatoryOptions() {
     };
 }
 
-ExifToolCommand& ExifToolCommand::add(const QString& argument) {
-    m_arguments << argument;
+ExifToolCommand& ExifToolCommand::add(const std::string& argument) {
+    m_arguments.push_back(argument);
     return *this;
 }
 
-ExifToolCommand& ExifToolCommand::add(const QStringList& arguments) {
-    m_arguments << arguments;
+ExifToolCommand& ExifToolCommand::add(const std::vector<std::string>& arguments) {
+    m_arguments.insert(m_arguments.end(), arguments.begin(), arguments.end());
     return *this;
 }
 
-ExifToolCommand& ExifToolCommand::api(const QString& key, const QString& value) {
-    return option("-api", QString("%1=%2").arg(key, value));
+ExifToolCommand& ExifToolCommand::api(const std::string& key, const std::string& value) {
+    return option("-api", key + "=" + value);
 }
 
-ExifToolCommand& ExifToolCommand::option(const QString& name, const QString& value) {
-    m_arguments << name << value;
+ExifToolCommand& ExifToolCommand::option(const std::string& name, const std::string& value) {
+    m_arguments.push_back(name);
+    m_arguments.push_back(value);
     return *this;
 }
 
-ExifToolCommand& ExifToolCommand::tag(const QString& tag) {
-    m_arguments << (tag.startsWith('-') ? tag : '-' + tag);
+ExifToolCommand& ExifToolCommand::tag(const std::string& tag) {
+    m_arguments.push_back((!tag.empty() && tag[0] == '-') ? tag : ("-" + tag));
     return *this;
 }
 
-ExifToolCommand& ExifToolCommand::tags(const QStringList& tags) {
-    for (const QString& t : tags) tag(t);
+ExifToolCommand& ExifToolCommand::tags(const std::vector<std::string>& tags) {
+    for (const std::string& t : tags) tag(t);
     return *this;
 }
 
-ExifToolCommand& ExifToolCommand::setTag(const QString& tag, const QString& value) {
-    m_arguments << QString("-%1=%2").arg(tag, value);
+ExifToolCommand& ExifToolCommand::setTag(const std::string& tag, const std::string& value) {
+    m_arguments.push_back("-" + tag + "=" + value);
     return *this;
 }
 
-ExifToolCommand& ExifToolCommand::shiftTag(const QString& tag, const QString& shift,
+ExifToolCommand& ExifToolCommand::shiftTag(const std::string& tag, const std::string& shift,
                                            bool forward) {
-    m_arguments << QString("-%1%2=%3").arg(tag, forward ? "+" : "-", shift);
+    m_arguments.push_back("-" + tag + (forward ? "+=" : "-=") + shift);
     return *this;
 }
 
-ExifToolCommand& ExifToolCommand::copyTag(const QString& destination, const QString& source) {
-    m_arguments << QString("-%1<%2").arg(destination, source);
+ExifToolCommand& ExifToolCommand::copyTag(const std::string& destination, const std::string& source) {
+    m_arguments.push_back("-" + destination + "<" + source);
     return *this;
 }
 
@@ -75,21 +72,21 @@ ExifToolCommand& ExifToolCommand::numeric(bool enabled) {
     return *this;
 }
 
-ExifToolCommand& ExifToolCommand::addFile(const QString& path) {
-    m_files << path;
+ExifToolCommand& ExifToolCommand::addFile(const std::string& path) {
+    m_files.push_back(path);
     return *this;
 }
 
-ExifToolCommand& ExifToolCommand::addFiles(const QStringList& paths) {
-    m_files << paths;
+ExifToolCommand& ExifToolCommand::addFiles(const std::vector<std::string>& paths) {
+    m_files.insert(m_files.end(), paths.begin(), paths.end());
     return *this;
 }
 
-QStringList ExifToolCommand::arguments() const {
-    QStringList all = mandatoryOptions();
-    if (m_json) all << "-json";
-    if (m_numeric) all << "-n";
-    all << m_arguments;
-    all << m_files;  // files last, as on a normal command line
+std::vector<std::string> ExifToolCommand::arguments() const {
+    std::vector<std::string> all = mandatoryOptions();
+    if (m_json) all.push_back("-json");
+    if (m_numeric) all.push_back("-n");
+    all.insert(all.end(), m_arguments.begin(), m_arguments.end());
+    all.insert(all.end(), m_files.begin(), m_files.end());  // files last
     return all;
 }

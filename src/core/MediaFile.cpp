@@ -1,54 +1,52 @@
-#include "MediaFile.h"
+#include "core/MediaFile.h"
 
-#include <QFileInfo>
-#include <QSet>
+#include "common/Utf8.h"
+
+#include <unordered_set>
 
 namespace {
 
-// ExifTool's own read/write matrix decides these lists, not guesswork. See
-// docs/03-exiftool-reference/large-files-and-quicktime.md.
-const QStringList& photos() {
-    static const QStringList list = {
+const std::vector<std::string>& photos() {
+    static const std::vector<std::string> list = {
         "jpg", "jpeg", "jpe", "tif", "tiff", "png", "heic", "heif", "avif", "webp",
-        // Raw formats ExifTool writes.
         "dng", "cr2", "cr3", "nef", "nrw", "arw", "srf", "sr2", "orf", "ori",
         "rw2", "raf", "srw", "pef", "erf", "3fr", "iiq", "mrw",
     };
     return list;
 }
 
-const QStringList& videos() {
-    static const QStringList list = {"mp4", "mov", "m4v", "3gp", "3g2", "m4a", "qt"};
+const std::vector<std::string>& videos() {
+    static const std::vector<std::string> list = {
+        "mp4", "mov", "m4v", "3gp", "3g2", "m4a", "qt"
+    };
     return list;
 }
 
-// Recognised so the grid can say *why* they are skipped, rather than letting a
-// batch discover it halfway through.
-const QStringList& readOnly() {
-    static const QStringList list = {
+const std::vector<std::string>& readOnly() {
+    static const std::vector<std::string> list = {
         "mkv", "webm", "avi", "wmv", "asf", "flv", "mts", "m2ts", "mpg", "mpeg",
         "vob", "rm", "ogv", "divx",
     };
     return list;
 }
 
-QSet<QString> toSet(const QStringList& list) {
-    return QSet<QString>(list.begin(), list.end());
+std::unordered_set<std::string> toSet(const std::vector<std::string>& list) {
+    return std::unordered_set<std::string>(list.begin(), list.end());
 }
 
 }  // namespace
 
-QString MediaFile::fileName() const {
-    return QFileInfo(path).fileName();
+std::string MediaFile::fileName() const {
+    return ege::fileNameOf(path);
 }
 
-MediaFile::Kind MediaFile::kindForPath(const QString& path) {
-    const QString suffix = QFileInfo(path).suffix().toLower();
-    if (suffix.isEmpty()) return Kind::Unknown;
+MediaFile::Kind MediaFile::kindForPath(const std::string& path) {
+    const std::string suffix = ege::extensionLowerOf(path);
+    if (suffix.empty()) return Kind::Unknown;
 
-    static const QSet<QString> photoSet = toSet(photos());
-    static const QSet<QString> videoSet = toSet(videos());
-    static const QSet<QString> readOnlySet = toSet(readOnly());
+    static const auto photoSet = toSet(photos());
+    static const auto videoSet = toSet(videos());
+    static const auto readOnlySet = toSet(readOnly());
 
     if (photoSet.contains(suffix)) return Kind::Photo;
     if (videoSet.contains(suffix)) return Kind::Video;
@@ -56,10 +54,15 @@ MediaFile::Kind MediaFile::kindForPath(const QString& path) {
     return Kind::Unknown;
 }
 
-QStringList MediaFile::photoExtensions() { return photos(); }
-QStringList MediaFile::videoExtensions() { return videos(); }
-QStringList MediaFile::readOnlyExtensions() { return readOnly(); }
+std::vector<std::string> MediaFile::photoExtensions() { return photos(); }
+std::vector<std::string> MediaFile::videoExtensions() { return videos(); }
+std::vector<std::string> MediaFile::readOnlyExtensions() { return readOnly(); }
 
-QStringList MediaFile::allExtensions() {
-    return photos() + videos() + readOnly();
+std::vector<std::string> MediaFile::allExtensions() {
+    std::vector<std::string> all = photos();
+    const auto& v = videos();
+    const auto& r = readOnly();
+    all.insert(all.end(), v.begin(), v.end());
+    all.insert(all.end(), r.begin(), r.end());
+    return all;
 }

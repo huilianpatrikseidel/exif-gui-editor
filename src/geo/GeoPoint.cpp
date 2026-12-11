@@ -1,4 +1,5 @@
-#include "GeoPoint.h"
+#include "geo/GeoPoint.h"
+#include "common/Utf8.h"
 
 #include <cmath>
 
@@ -8,21 +9,19 @@ bool GeoPoint::isValid() const {
     if (longitude < -180.0 || longitude > 180.0) return false;
     // Exactly (0, 0) is in the Gulf of Guinea and is almost always a zeroed
     // field rather than a real fix, so it is rejected along with the rest.
-    return !(qFuzzyIsNull(latitude) && qFuzzyIsNull(longitude));
+    return !(std::abs(latitude) <= 1e-12 && std::abs(longitude) <= 1e-12);
 }
 
-QString GeoPoint::toDisplayString(int precision) const {
+std::string GeoPoint::toDisplayString(int precision) const {
     if (!isValid()) return {};
-    return QString("%1, %2")
-        .arg(latitude, 0, 'f', precision)
-        .arg(longitude, 0, 'f', precision);
+    return ege::formatDouble(latitude, precision) + ", " + ege::formatDouble(longitude, precision);
 }
 
 GeoPoint GeoPoint::interpolate(const GeoPoint& before, const GeoPoint& after,
-                               const QDateTime& at) {
+                               const ege::DateTime& at) {
     if (!before.timestamp.isValid() || !after.timestamp.isValid()) return {};
 
-    const qint64 span = before.timestamp.msecsTo(after.timestamp);
+    const int64_t span = before.timestamp.msecsTo(after.timestamp);
     if (span == 0) return before;
 
     const double t = static_cast<double>(before.timestamp.msecsTo(at)) /

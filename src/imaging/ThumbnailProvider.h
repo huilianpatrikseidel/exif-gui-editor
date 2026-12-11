@@ -1,42 +1,35 @@
 #pragma once
-#include <QImage>
-#include <QSize>
-#include <QString>
-#include "ImagingLibExport.h"
 
-// Produces grid thumbnails for photos and videos.
+#include <string>
+
+#include "imaging/ImageBuffer.h"
+#include "imaging/ImagingLibExport.h"
+
+// Produces RGBA8 thumbnails for photos, RAW files, and videos.
 //
-// Photos are decoded through QImageReader, which scales during decode and so
-// never materialises a full-size frame.
-//
-// Videos cannot be handled that way, and decoding a frame out of a 9.8 GB MP4
-// to fill a 160 px tile would be absurd. On Windows the shell is asked instead
-// (IShellItemImageFactory), which returns the thumbnail Explorer has usually
-// already cached and costs nothing when it has.
-//
-// Thread-safe: intended to be called from QThreadPool workers. The Windows path
-// initialises COM per call on whatever thread it lands on.
+// Strategy:
+//   1. Fast direct decode via stb_image + EXIF orientation (JPEG/PNG/BMP/GIF/TGA).
+//   2. OS shell / video decoders:
+//      - Windows: IShellItemImageFactory -> Windows Media Foundation (IMFSourceReader) -> Shell icon.
+//      - macOS: ImageIO / AVFoundation (platform bridge).
+//      - Linux: direct decode fallback.
 class IMAGINGLIB_EXPORT ThumbnailProvider {
 public:
     enum class Source {
-        None,       // nothing could be produced
-        Decoded,    // read from the image itself
-        Shell,      // the platform's own thumbnail
-        ShellIcon,  // a generic per-type icon, not a picture of the content
+        None,
+        Decoded,
+        Shell,
+        ShellIcon,
     };
 
     struct Result {
-        QImage image;
+        ege::ImageBuffer image;
         Source source = Source::None;
-        bool isNull() const { return image.isNull(); }
+
+        [[nodiscard]] bool ok() const { return image.isValid(); }
     };
 
-    // Never larger than `size`; aspect ratio preserved.
-    static Result thumbnailFor(const QString& filePath, const QSize& size);
-
-    // True when Qt can decode the file itself, i.e. it is a still image.
-    static bool canDecodeDirectly(const QString& filePath);
-
-    // Whether the platform thumbnail path is compiled in at all.
+    static Result thumbnailFor(const std::string& filePath, int maxWidth, int maxHeight);
+    static bool canDecodeDirectly(const std::string& filePath);
     static bool platformThumbnailsAvailable();
 };

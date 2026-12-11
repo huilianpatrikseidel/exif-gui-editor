@@ -1,62 +1,85 @@
-#include "ExportController.h"
+#include "ui/ExportController.h"
 
-#include <QThread>
-
-ExportController::ExportController(QObject* parent) : QObject(parent) {
-    qRegisterMetaType<BatchRunner::Item>("BatchRunner::Item");
-    qRegisterMetaType<BatchRunner::Outcome>("BatchRunner::Outcome");
-    qRegisterMetaType<QList<BatchRunner::Item>>("QList<BatchRunner::Item>");
-
-    m_thread = new QThread(this);
-    m_runner = new BatchRunner;
-    m_runner->moveToThread(m_thread);
-    connect(m_thread, &QThread::finished, m_runner, &QObject::deleteLater);
-
-    connect(m_runner, &BatchRunner::fileStarted, this,
-            [this](const QString& path, int index, int total) {
-                emit progress(index, total, path);
-            });
-    connect(m_runner, &BatchRunner::fileFinished, this,
-            &ExportController::fileFinished);
-    connect(m_runner, &BatchRunner::batchFinished, this,
-            [this](int succeeded, int failed, bool cancelled) {
-                m_busy.store(false);
-                emit progress(m_total, m_total, QString());
-                emit finished(succeeded, failed, cancelled);
-            });
-
-    m_thread->start();
+ExportController::ExportController(ege::IUiDispatcher* dispatcher)
+    : m_dispatcher(dispatcher)
+    , m_runner(std::make_unique<BatchRunner>()) {
+    m_thread = std::thread([this]() { workerLoop(); });
 }
 
 ExportController::~ExportController() {
-    if (!m_thread) return;
     cancel();
-    // Functor form, not the string form: BatchRunner::stop() is a plain method
-    // and the name lookup failed silently, leaving exiftool running until the
-    // thread died with it.
-    QMetaObject::invokeMethod(
-        m_runner, [this]() { m_runner->stop(); }, Qt::BlockingQueuedConnection);
-    m_thread->quit();
-    m_thread->wait();
+    {
+        std::lock_guard lock(m_mutex);
+        m_stopping = true;
+    }
+    m_cv.notify_all();
+    if (m_thread.joinable()) m_thread.join();
 }
 
-void ExportController::start(const QString& exifToolPath,
-                             const QList<BatchRunner::Item>& items) {
-    if (m_busy.load() || items.isEmpty()) return;
+void ExportController::postToUi(std::function<void()> fn) {
+    if (m_dispatcher) {
+        m_dispatcher->post(std::move(fn));
+    } else if (fn) {
+        fn();
+    }
+}
+
+void ExportController::workerLoop() {
+    for (;;) {
+        std::function<void()> task;
+        {
+            std::unique_lock lock(m_mutex);
+            m_cv.wait(lock, [this]() { return m_stopping || !m_tasks.empty(); });
+            if (m_stopping && m_tasks.empty()) break;
+            task = std::move(m_tasks.front());
+            m_tasks.pop_front();
+        }
+        if (task) task();
+    }
+    if (m_runner) m_runner->stop();
+}
+
+void ExportController::start(const std::string& exifToolPath,
+                             std::vector<BatchRunner::Item> items) {
+    if (m_busy.load() || items.empty()) return;
 
     m_busy.store(true);
-    m_total = items.size();
+    m_total = static_cast<int>(items.size());
 
-    // Starting the session is itself blocking, so it happens on the worker too.
-    QMetaObject::invokeMethod(m_runner, [this, exifToolPath, items]() {
-        QString error;
-        if (!m_runner->start(exifToolPath, &error)) {
-            m_busy.store(false);
-            emit failedToStart(error);
-            return;
-        }
-        m_runner->run(items);
-    });
+    {
+        std::lock_guard lock(m_mutex);
+        m_tasks.push_back([this, exifToolPath, items = std::move(items)]() mutable {
+            std::string error;
+            if (!m_runner->start(exifToolPath, &error)) {
+                m_busy.store(false);
+                postToUi([this, error]() { onFailedToStart.emit(error); });
+                return;
+            }
+
+            BatchRunner::Callbacks cbs;
+            cbs.onFileStarted = [this](const std::string& path, int index, int total) {
+                postToUi([this, path, index, total]() {
+                    onProgress.emit(index, total, path);
+                });
+            };
+            cbs.onFileFinished = [this](const BatchRunner::Outcome& outcome) {
+                postToUi([this, outcome]() {
+                    onFileFinished.emit(outcome);
+                });
+            };
+            cbs.onBatchFinished = [this](int succeeded, int failed, bool cancelled) {
+                m_busy.store(false);
+                const int total = m_total;
+                postToUi([this, total, succeeded, failed, cancelled]() {
+                    onProgress.emit(total, total, std::string{});
+                    onFinished.emit(succeeded, failed, cancelled);
+                });
+            };
+
+            m_runner->run(items, cbs);
+        });
+    }
+    m_cv.notify_one();
 }
 
 void ExportController::cancel() {

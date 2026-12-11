@@ -1,26 +1,22 @@
 #pragma once
-#include <QList>
-#include <QString>
-#include "GeoLibExport.h"
+
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "geo/GeoLibExport.h"
 #include "geo/GeoPoint.h"
 
-// Reads a GPS track file into anchors.
+// Reads a GPS track log into a sorted list of timed positions.
 //
-// **For the preview only.** The writing is done by ExifTool's `-geotag`, which
-// understands GPX, NMEA, KML, IGC, Garmin XML and TCX, Magellan, Honeywell,
-// Winplus, Bramor, Google Takeout JSON and CSV. Reimplementing that would be
-// absurd; reimplementing GPX so the grid can say what will happen is not.
-//
-// Same split as RenameMask: C++ computes the preview, ExifTool does the write.
-// Where the two could disagree, the UI says the preview is unavailable rather
-// than guessing.
+// Only GPX is parsed here; ExifTool's -geotag understands a dozen more formats
+// (KML, NMEA, TCX, Google Takeout JSON, ...), and those still work when
+// writing - they just cannot be previewed in the grid beforehand.
 class GEOLIB_EXPORT TrackLog {
 public:
-    // Sorted by timestamp. Empty on failure, with `error` set.
-    static QList<GeoPoint> load(const QString& path, QString* error = nullptr);
-    static QList<GeoPoint> parseGpx(const QByteArray& xml, QString* error = nullptr);
+    static std::vector<GeoPoint> load(const std::string& path, std::string* error = nullptr);
+    static std::vector<GeoPoint> parseGpx(std::string_view xml, std::string* error = nullptr);
 
-    // Whether this class can read the file well enough to preview it. False for
-    // the formats only ExifTool understands - those still write correctly.
-    static bool canPreview(const QString& path);
+    // True for formats load() can parse locally.
+    static bool canPreview(const std::string& path);
 };

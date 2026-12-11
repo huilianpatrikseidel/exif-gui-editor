@@ -1,13 +1,10 @@
-#include "DateChange.h"
+#include "core/DateChange.h"
 
 bool DateChange::isNoop() const {
-    if (setFileModified || setFileCreated) return false;
-
     switch (mode) {
         case Mode::None:
             return true;
         case Mode::Shift:
-            // A zero offset with a per-file increment still changes things.
             return !hasShift() && incrementSeconds == 0;
         case Mode::Absolute:
             if (!applyDate && !applyTime) return true;
@@ -20,13 +17,13 @@ bool DateChange::isNoop() const {
     return true;
 }
 
-QDateTime DateChange::shifted(const QDateTime& from) const {
+ege::DateTime DateChange::shifted(const ege::DateTime& from) const {
     if (!from.isValid()) return {};
 
     // Days are applied as calendar days so the wall-clock time survives a
     // daylight-saving transition; the rest is plain duration.
-    QDateTime result = from.addDays(days);
-    result = result.addSecs(static_cast<qint64>(hours) * 3600 +
-                            static_cast<qint64>(minutes) * 60 + seconds);
+    ege::DateTime result = from.addDays(days);
+    result = result.addSecs(static_cast<int64_t>(hours) * 3600 +
+                            static_cast<int64_t>(minutes) * 60 + seconds);
     return result;
 }

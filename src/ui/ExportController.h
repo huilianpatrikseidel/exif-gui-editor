@@ -1,38 +1,51 @@
 #pragma once
-#include <QObject>
-#include <QStringList>
+
 #include <atomic>
+#include <condition_variable>
+#include <deque>
+#include <functional>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
+
+#include <guik/core/signal.hpp>
 
 #include "core/BatchRunner.h"
 #include "ui/AppLibExport.h"
+#include "ui/UiDispatcher.h"
 
-class QThread;
-
-// Owns the worker thread that writes.
-//
-// The batch has to be off the GUI thread for the same reason reading is: one
-// multi-gigabyte file takes tens of seconds, and a frozen window during a
-// destructive operation is the worst possible moment to look crashed.
-class APPLIB_EXPORT ExportController : public QObject {
-    Q_OBJECT
+class APPLIB_EXPORT ExportController {
 public:
-    explicit ExportController(QObject* parent = nullptr);
-    ~ExportController() override;
+    explicit ExportController(ege::IUiDispatcher* dispatcher);
+    ~ExportController();
 
-    void start(const QString& exifToolPath, const QList<BatchRunner::Item>& items);
+    ExportController(const ExportController&) = delete;
+    ExportController& operator=(const ExportController&) = delete;
+
+    [[nodiscard]] bool isBusy() const { return m_busy.load(); }
+
+    void start(const std::string& exifToolPath, std::vector<BatchRunner::Item> items);
     void cancel();
-    bool isBusy() const { return m_busy.load(); }
 
-signals:
-    void progress(int done, int total, const QString& currentFile);
-    void fileFinished(const BatchRunner::Outcome& outcome);
-    void finished(int succeeded, int failed, bool cancelled);
-    void failedToStart(const QString& message);
+    guik::Signal<int, int, const std::string&> onProgress;
+    guik::Signal<const BatchRunner::Outcome&> onFileFinished;
+    guik::Signal<int, int, bool> onFinished;
+    guik::Signal<const std::string&> onFailedToStart;
 
 private:
-    QThread* m_thread = nullptr;
-    BatchRunner* m_runner = nullptr;
-    // Written on the worker thread, read on the GUI thread.
+    void workerLoop();
+    void postToUi(std::function<void()> fn);
+
+    ege::IUiDispatcher* m_dispatcher = nullptr;
+    std::unique_ptr<BatchRunner> m_runner;
+    std::thread m_thread;
+    std::mutex m_mutex;
+    std::condition_variable m_cv;
+    std::deque<std::function<void()>> m_tasks;
+    bool m_stopping = false;
+
     std::atomic_bool m_busy{false};
     int m_total = 0;
 };

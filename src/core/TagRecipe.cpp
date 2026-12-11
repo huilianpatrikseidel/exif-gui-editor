@@ -1,16 +1,13 @@
-#include "TagRecipe.h"
+#include "core/TagRecipe.h"
 
-#include <QDir>
+#include "common/Utf8.h"
+#include "geo/GeoTagRecipe.h"
 
-QStringList TagRecipe::photoDateTags() {
+std::vector<std::string> TagRecipe::photoDateTags() {
     return {
-        // The EXIF trio. Spelled out rather than using the AllDates shortcut so
-        // the group is explicit and the set is visible at a glance.
         "EXIF:DateTimeOriginal",
         "EXIF:CreateDate",
         "EXIF:ModifyDate",
-
-        // XMP is what most cataloguing and DAM software read.
         "XMP:DateTimeOriginal",
         "XMP:CreateDate",
         "XMP:ModifyDate",
@@ -18,41 +15,23 @@ QStringList TagRecipe::photoDateTags() {
     };
 }
 
-QStringList TagRecipe::videoDateTags() {
+std::vector<std::string> TagRecipe::videoDateTags() {
     return {
-        // mvhd. UTC per the specification.
         "QuickTime:CreateDate",
         "QuickTime:ModifyDate",
-        // tkhd and mdhd, for every track.
         "QuickTime:TrackCreateDate",
         "QuickTime:TrackModifyDate",
         "QuickTime:MediaCreateDate",
         "QuickTime:MediaModifyDate",
-
-        // Local time with an explicit offset; what Android writes.
         "UserData:DateTimeOriginal",
-
-        // com.apple.quicktime.creationdate - what Apple Photos reads, and Google
-        // Photos honours it too. Verified to write without warnings on a plain
-        // Android MP4, which matters because a warning now fails the whole file.
         "Keys:CreationDate",
-
         "XMP:CreateDate",
         "XMP:ModifyDate",
         "XMP:DateTimeOriginal",
     };
 }
 
-
-// --- descriptive fields ------------------------------------------------------
-//
-// Every list below was measured against ExifTool 13.59 by writing the tag to a
-// real file of that kind and reading it back. The video groups are the reason
-// this is split: Keywords exists in Keys and QuickTime but *not* in UserData or
-// ItemList, and asking for one that does not exist is a severe warning that
-// fails the whole file.
-
-QStringList TagRecipe::copyrightTags(bool isVideo) {
+std::vector<std::string> TagRecipe::copyrightTags(bool isVideo) {
     if (isVideo) {
         return {"UserData:Copyright", "Keys:Copyright", "ItemList:Copyright",
                 "XMP-dc:Rights"};
@@ -60,21 +39,19 @@ QStringList TagRecipe::copyrightTags(bool isVideo) {
     return {"EXIF:Copyright", "XMP-dc:Rights", "IPTC:CopyrightNotice"};
 }
 
-QStringList TagRecipe::creatorTags(bool isVideo) {
+std::vector<std::string> TagRecipe::creatorTags(bool isVideo) {
     if (isVideo) {
         return {"UserData:Artist", "Keys:Artist", "ItemList:Artist", "XMP-dc:Creator"};
     }
     return {"EXIF:Artist", "XMP-dc:Creator", "IPTC:By-line"};
 }
 
-QStringList TagRecipe::creditTags(bool isVideo) {
-    // No QuickTime equivalent worth the risk; XMP travels with the file and is
-    // what cataloguing software reads anyway.
+std::vector<std::string> TagRecipe::creditTags(bool isVideo) {
     if (isVideo) return {"XMP-photoshop:Credit"};
     return {"IPTC:Credit", "XMP-photoshop:Credit"};
 }
 
-QStringList TagRecipe::captionTags(bool isVideo) {
+std::vector<std::string> TagRecipe::captionTags(bool isVideo) {
     if (isVideo) {
         return {"UserData:Description", "Keys:Description", "ItemList:Description",
                 "XMP-dc:Description"};
@@ -82,20 +59,12 @@ QStringList TagRecipe::captionTags(bool isVideo) {
     return {"EXIF:ImageDescription", "XMP-dc:Description", "IPTC:Caption-Abstract"};
 }
 
-QStringList TagRecipe::keywordTags(bool isVideo) {
-    // Keys only. UserData:Keywords and ItemList:Keywords do not exist, and
-    // naming either one costs the file - measured.
+std::vector<std::string> TagRecipe::keywordTags(bool isVideo) {
     if (isVideo) return {"Keys:Keywords", "XMP-dc:Subject"};
     return {"IPTC:Keywords", "XMP-dc:Subject"};
 }
 
-QStringList TagRecipe::cameraIdentityTags(bool isVideo) {
-    // Every entry below was checked by deleting it on its own from a real file
-    // of that kind. Five plausible-looking names did not survive that check -
-    // EXIF:BodySerialNumber, EXIF:CameraOwnerName, ItemList:Make,
-    // ItemList:Model and UserData:Software - and each would have failed the
-    // whole file, because "doesn't exist or isn't writable" carries no [minor]
-    // prefix. Do not add to this list from memory.
+std::vector<std::string> TagRecipe::cameraIdentityTags(bool isVideo) {
     if (isVideo) {
         return {"UserData:Make", "UserData:Model",
                 "Keys:Make", "Keys:Model", "Keys:Software",
@@ -104,75 +73,147 @@ QStringList TagRecipe::cameraIdentityTags(bool isVideo) {
     }
     return {
         "EXIF:Make", "EXIF:Model",
-        // The serials are what still tie a set of photos to one physical body
-        // and lens after the make and model are gone.
         "EXIF:SerialNumber", "EXIF:CameraSerialNumber", "EXIF:LensSerialNumber",
         "EXIF:LensModel", "EXIF:LensInfo", "EXIF:LensMake",
         "EXIF:Software", "EXIF:HostComputer",
         "XMP:Make", "XMP:Model", "XMP:Lens",
         "XMP:SerialNumber", "XMP:CameraSerialNumber", "XMP:LensSerialNumber",
         "XMP:CreatorTool",
-        // Maker notes carry the body serial and shutter count on their own, in
-        // a vendor block nothing above touches.
         "MakerNotes:all",
     };
 }
 
-QStringList TagRecipe::gpsRemovalArguments(bool isVideo) {
+std::vector<std::string> TagRecipe::gpsRemovalArguments(bool isVideo) {
     if (isVideo) {
-        // -gps:all= updates nothing here: measured, 0 files updated with all
-        // three atoms still in place. Each group has to be named.
-        //
-        // GPSCoordinates and nothing else. `UserData:GPSLatitude` looks as
-        // though it should exist and does not - naming it costs the whole file,
-        // because "doesn't exist or isn't writable" carries no [minor] prefix.
-        // A removal list is exactly as dangerous as a write list, and has to be
-        // measured the same way.
         return {"-UserData:GPSCoordinates=", "-Keys:GPSCoordinates=",
                 "-ItemList:GPSCoordinates=", "-XMP:GPS*="};
     }
-    // -gps:all= clears the EXIF GPS IFD but leaves XMP-exif untouched, which
-    // still carries a full position - measured.
     return {"-gps:all=", "-XMP:GPS*="};
 }
 
-QString TagRecipe::formatDateTime(const QDateTime& when) {
-    // Local time, no offset suffix. With QuickTimeUTC set, ExifTool converts to
-    // UTC for the QuickTime atoms and leaves XMP and UserData local - which is
-    // exactly the split the format calls for.
-    return when.toLocalTime().toString("yyyy:MM:dd HH:mm:ss");
+std::string TagRecipe::formatDateTime(const ege::DateTime& when) {
+    return when.toExifString();
 }
 
-ExifToolCommand TagRecipe::forFile(const MediaFile& file, const QDateTime& when,
+ExifToolCommand TagRecipe::forFile(const MediaFile& file, const ege::DateTime& when,
                                    const Options& options) {
     ExifToolCommand command;
-    if (!file.isWritable()) return command;
-    // A rename with no date change is still work worth doing; a command with
-    // neither is not.
+    if (!file.isWritable() && !options.writeToSidecar) return command;
+    if (file.kind == MediaFile::Kind::Unknown) return command;
+
     const bool renaming =
-        !options.renameMask.isEmpty() && !options.renameSourceTag.isEmpty();
+        !options.renameMask.empty() && !options.renameSourceTag.empty();
     const bool geotagging =
-        !options.geoTrackFile.isEmpty() || options.geoPosition.isValid();
+        !options.geoTrackFile.empty() || options.geoPosition.isValid();
     const bool describing = !options.metadata.isNoop();
     const bool stripping = !options.privacy.isNoop();
-    const bool copyingTags = !options.copyTagsFromFile.isEmpty();
+    const bool copyingTags = !options.copyTagsFromFile.empty();
     if (!when.isValid() && !renaming && !geotagging && !describing && !stripping && !copyingTags) {
         return command;
     }
 
-    const QString value = when.isValid() ? formatDateTime(when) : QString();
+    const std::string value = when.isValid() ? formatDateTime(when) : std::string{};
 
-    if (options.destinationDirectory.isEmpty()) {
+    // Non-destructive write mode to .xmp sidecar
+    if (options.writeToSidecar) {
+        std::string existingSidecar;
+        if (file.hasSidecar && !file.sidecarPath.empty() && ege::fileExists(file.sidecarPath)) {
+            existingSidecar = file.sidecarPath;
+        } else if (ege::fileExists(file.path + ".xmp")) {
+            existingSidecar = file.path + ".xmp";
+        } else {
+            const std::string classic = ege::joinPath(
+                ege::parentDirOf(file.path),
+                ege::completeBaseNameOf(file.path) + ".xmp");
+            if (ege::fileExists(classic)) {
+                existingSidecar = classic;
+            }
+        }
+
+        command.add(options.overwriteInPlace ? "-overwrite_original_in_place"
+                                             : "-overwrite_original");
+
+        if (existingSidecar.empty()) {
+            command.option("-tagsFromFile", file.path);
+            command.option("-srcfile", "%d%f.xmp");
+        }
+
+        if (options.preserveFileModified && !options.setFileModified) {
+            command.add("-P");
+        }
+
+        const bool isVideo = (file.kind == MediaFile::Kind::Video);
+        if (stripping) {
+            if (options.privacy.stripAll) {
+                command.add("-all=");
+            }
+            if (options.privacy.stripCameraIdentity) {
+                for (const std::string& tag : cameraIdentityTags(isVideo)) {
+                    command.setTag(tag, "");
+                }
+            }
+            if (options.privacy.stripGps) {
+                command.add(gpsRemovalArguments(isVideo));
+            }
+        }
+
+        ege::DateTime effective = when;
+        if (!effective.isValid() && options.privacy.stripAll && options.privacy.keepDates) {
+            effective = file.captureTime;
+        }
+        const std::string effectiveValue =
+            effective.isValid() ? formatDateTime(effective) : std::string{};
+
+        if (effective.isValid()) {
+            command.setTag("XMP:DateTimeOriginal", effectiveValue);
+            command.setTag("XMP:CreateDate", effectiveValue);
+            command.setTag("XMP:ModifyDate", effectiveValue);
+        }
+
+        if (when.isValid()) {
+            if (options.setFileModified) command.setTag("FileModifyDate", value);
+            if (options.setFileCreated) command.setTag("FileCreateDate", value);
+        }
+
+        if (describing) {
+            const MetadataChange& meta = options.metadata;
+            if (!meta.copyright.empty()) command.setTag("XMP-dc:Rights", meta.copyright);
+            if (!meta.creator.empty()) command.setTag("XMP-dc:Creator", meta.creator);
+            if (!meta.credit.empty()) command.setTag("XMP-photoshop:Credit", meta.credit);
+            if (!meta.caption.empty()) command.setTag("XMP-dc:Description", meta.caption);
+            for (const std::string& keyword : meta.keywords) {
+                command.setTag("XMP-dc:Subject", keyword);
+            }
+        }
+
+        if (geotagging) {
+            GeoTagRecipe::Options geo;
+            geo.trackFile = options.geoTrackFile;
+            geo.quickTimeUtc = options.quickTimeUtc;
+            geo.maxInterpolationSecs = options.geoMaxInterpolationSecs;
+            geo.maxExtrapolationSecs = options.geoMaxExtrapolationSecs;
+            GeoTagRecipe::appendTo(command, false, options.geoPosition, geo);
+        }
+
+        command.addFile(!existingSidecar.empty() ? existingSidecar : file.path);
+        return command;
+    }
+
+    if (options.destinationDirectory.empty()) {
         command.add(options.overwriteInPlace ? "-overwrite_original_in_place"
                                              : "-overwrite_original");
     } else {
-        // A trailing separator makes ExifTool keep the original file name.
-        QString destination = QDir::toNativeSeparators(options.destinationDirectory);
-        if (!destination.endsWith(QDir::separator())) destination += QDir::separator();
+        std::string destination = ege::toNativeSeparators(options.destinationDirectory);
+#if defined(_WIN32)
+        constexpr char kSep = '\\';
+#else
+        constexpr char kSep = '/';
+#endif
+        if (!destination.empty() && destination.back() != kSep) destination.push_back(kSep);
         command.option("-o", destination);
     }
 
-    if (!options.copyTagsFromFile.isEmpty()) {
+    if (!options.copyTagsFromFile.empty()) {
         command.option("-tagsFromFile", options.copyTagsFromFile)
                .add("-all:all")
                .add("-Orientation#=1");
@@ -187,20 +228,14 @@ ExifToolCommand TagRecipe::forFile(const MediaFile& file, const QDateTime& when,
         command.api("QuickTimeUTC", "1");
     }
 
-    // --- deletions first -----------------------------------------------------
-    //
-    // ExifTool applies assignments in the order it receives them, so anything
-    // emitted before a `-all=` is discarded by it. Measured: `-Copyright=kept
-    // -all=` leaves nothing, `-all= -Copyright=kept` keeps the copyright. Every
-    // write below therefore comes after this block, and nothing may be moved
-    // above it. See PrivacyChange.
+    // Deletions FIRST (CLAUDE.md invariant #8).
     if (stripping) {
         if (options.privacy.stripAll) {
             command.add("-all=");
         }
         if (options.privacy.stripCameraIdentity) {
-            for (const QString& tag : cameraIdentityTags(isVideo)) {
-                command.setTag(tag, QString());
+            for (const std::string& tag : cameraIdentityTags(isVideo)) {
+                command.setTag(tag, "");
             }
         }
         if (options.privacy.stripGps) {
@@ -208,60 +243,45 @@ ExifToolCommand TagRecipe::forFile(const MediaFile& file, const QDateTime& when,
         }
     }
 
-    // A strip that removes the dates and puts nothing back leaves a file that
-    // no longer knows when it was taken. When the Date section is not already
-    // supplying one, the file's own capture time is rewritten here - after the
-    // deletion, so it survives.
-    QDateTime effective = when;
+    ege::DateTime effective = when;
     if (!effective.isValid() && options.privacy.stripAll && options.privacy.keepDates) {
         effective = file.captureTime;
     }
-    const QString effectiveValue =
-        effective.isValid() ? formatDateTime(effective) : QString();
+    const std::string effectiveValue =
+        effective.isValid() ? formatDateTime(effective) : std::string{};
 
     if (effective.isValid()) {
-        const QStringList tags = isVideo ? videoDateTags() : photoDateTags();
-        for (const QString& tag : tags) {
+        const auto tags = isVideo ? videoDateTags() : photoDateTags();
+        for (const std::string& tag : tags) {
             command.setTag(tag, effectiveValue);
         }
     }
 
-    // Filesystem stamps take the same value, so a file's own three dates cannot
-    // disagree with each other. FileCreateDate is Windows-only and ExifTool
-    // simply ignores it elsewhere.
     if (when.isValid()) {
         if (options.setFileModified) command.setTag("FileModifyDate", value);
         if (options.setFileCreated) command.setTag("FileCreateDate", value);
     }
 
-    // --- descriptive fields --------------------------------------------------
     if (describing) {
         const MetadataChange& meta = options.metadata;
-        const auto writeAll = [&](const QStringList& tags, const QString& text) {
-            if (text.isEmpty()) return;   // empty means "leave alone", never "clear"
-            for (const QString& tag : tags) command.setTag(tag, text);
+        const auto writeAll = [&](const std::vector<std::string>& tags, const std::string& text) {
+            if (text.empty()) return;
+            for (const std::string& tag : tags) command.setTag(tag, text);
         };
         writeAll(copyrightTags(isVideo), meta.copyright);
         writeAll(creatorTags(isVideo), meta.creator);
         writeAll(creditTags(isVideo), meta.credit);
         writeAll(captionTags(isVideo), meta.caption);
 
-        // One assignment per keyword. Several within a single command build up
-        // the list, while the command as a whole replaces whatever the file
-        // carried - both measured, and together they are exactly "set the
-        // keywords to this".
-        if (!meta.keywords.isEmpty()) {
-            for (const QString& tag : keywordTags(isVideo)) {
-                for (const QString& keyword : meta.keywords) {
+        if (!meta.keywords.empty()) {
+            for (const std::string& tag : keywordTags(isVideo)) {
+                for (const std::string& keyword : meta.keywords) {
                     command.setTag(tag, keyword);
                 }
             }
         }
     }
 
-    // Renaming rides along with the tag writes rather than being a second pass:
-    // one rewrite of a multi-gigabyte file is enough. A rename on its own does
-    // not rewrite the file at all - ExifTool just moves it.
     if (renaming) {
         command.option("-d", options.renameMask);
         command.copyTag("FileName", options.renameSourceTag);
@@ -273,10 +293,7 @@ ExifToolCommand TagRecipe::forFile(const MediaFile& file, const QDateTime& when,
         geo.quickTimeUtc = options.quickTimeUtc;
         geo.maxInterpolationSecs = options.geoMaxInterpolationSecs;
         geo.maxExtrapolationSecs = options.geoMaxExtrapolationSecs;
-        // The output mode was already decided above; appendTo adds only the geo
-        // arguments so it cannot contradict it.
-        GeoTagRecipe::appendTo(command, file.kind == MediaFile::Kind::Video,
-                               options.geoPosition, geo);
+        GeoTagRecipe::appendTo(command, isVideo, options.geoPosition, geo);
     }
 
     command.addFile(file.path);

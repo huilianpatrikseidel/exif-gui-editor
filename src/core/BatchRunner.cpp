@@ -1,25 +1,25 @@
-#include "BatchRunner.h"
+#include "core/BatchRunner.h"
 
+#include "common/I18n.h"
 #include "exiftool/ExifToolSession.h"
 
-BatchRunner::BatchRunner(QObject* parent) : QObject(parent) {}
+#include <algorithm>
+
+BatchRunner::BatchRunner() = default;
 
 BatchRunner::~BatchRunner() {
     stop();
 }
 
-int BatchRunner::timeoutForSize(qint64 bytes) {
-    // One minute of headroom plus an allowance of 10 MB/s, which is several
-    // times slower than the 9.8 GB file actually rewrote at. Slow enough to
-    // cover a network drive, bounded enough that a hung ExifTool is noticed.
-    constexpr qint64 kBytesPerSecond = 10 * 1024 * 1024;
-    const qint64 allowance = (bytes / kBytesPerSecond) * 1000;
+int BatchRunner::timeoutForSize(int64_t bytes) {
+    constexpr int64_t kBytesPerSecond = 10LL * 1024 * 1024;
+    const int64_t allowance = (bytes / kBytesPerSecond) * 1000LL;
     return static_cast<int>(
-        qBound<qint64>(qint64(60000), qint64(60000) + allowance, qint64(3600000)));
+        std::clamp<int64_t>(60000LL + allowance, 60000LL, 3600000LL));
 }
 
-bool BatchRunner::start(const QString& exifToolPath, QString* error) {
-    if (!m_session) m_session = new ExifToolSession(this);
+bool BatchRunner::start(const std::string& exifToolPath, std::string* error) {
+    if (!m_session) m_session = std::make_unique<ExifToolSession>();
     return m_session->start(exifToolPath, error);
 }
 
@@ -35,84 +35,114 @@ void BatchRunner::requestCancel() {
     m_cancelRequested.store(true);
 }
 
-void BatchRunner::run(const QList<Item>& items) {
+void BatchRunner::run(const std::vector<Item>& items, const Callbacks& callbacks) {
     m_cancelRequested.store(false);
 
     int succeeded = 0;
     int failed = 0;
     bool cancelled = false;
+    const int total = static_cast<int>(items.size());
 
-    for (int index = 0; index < items.size(); ++index) {
+    for (int index = 0; index < total; ++index) {
         if (m_cancelRequested.load()) {
             cancelled = true;
             break;
         }
 
-        const Item& item = items.at(index);
-        emit fileStarted(item.path, index, items.size());
+        const Item& item = items[static_cast<size_t>(index)];
+        if (callbacks.onFileStarted) callbacks.onFileStarted(item.path, index, total);
+
+        struct ScopedCleanup {
+            const std::function<void()>& fn;
+            ~ScopedCleanup() {
+                if (fn) fn();
+            }
+        } scopedCleanup{item.cleanupAction};
 
         Outcome outcome;
         outcome.path = item.path;
 
         if (item.preAction) {
-            QString preError;
+            std::string preError;
             if (!item.preAction(&preError)) {
                 outcome.ok = false;
-                outcome.message = preError.isEmpty() ? tr("Pre-processing action failed.") : preError;
+                outcome.message = preError.empty()
+                    ? ege::tr("BatchRunner", "Pre-processing action failed.")
+                    : preError;
                 ++failed;
-                emit fileFinished(outcome);
+                if (callbacks.onFileFinished) callbacks.onFileFinished(outcome);
                 continue;
             }
         }
 
+        if (m_cancelRequested.load()) {
+            outcome.ok = false;
+            outcome.message = ege::tr("BatchRunner", "Operation cancelled.");
+            ++failed;
+            if (callbacks.onFileFinished) callbacks.onFileFinished(outcome);
+            cancelled = true;
+            break;
+        }
+
         if (item.command.isEmpty()) {
             if (item.postAction) {
-                QString postError;
+                std::string postError;
                 if (!item.postAction(&postError)) {
                     outcome.ok = false;
-                    outcome.message = postError.isEmpty() ? tr("Post-processing action failed.") : postError;
+                    outcome.message = postError.empty()
+                        ? ege::tr("BatchRunner", "Post-processing action failed.")
+                        : postError;
                     ++failed;
-                    emit fileFinished(outcome);
+                    if (callbacks.onFileFinished) callbacks.onFileFinished(outcome);
                     continue;
                 }
             }
             outcome.ok = true;
             ++succeeded;
-            emit fileFinished(outcome);
+            if (callbacks.onFileFinished) callbacks.onFileFinished(outcome);
             continue;
         }
 
         if (!isRunning()) {
-            outcome.message = tr("The ExifTool session is not running.");
+            outcome.message = ege::tr("BatchRunner", "The ExifTool session is not running.");
             ++failed;
-            emit fileFinished(outcome);
+            if (callbacks.onFileFinished) callbacks.onFileFinished(outcome);
             continue;
         }
 
         const ExifToolResult result =
             m_session->run(item.command, timeoutForSize(item.sizeBytes));
 
+        if (m_cancelRequested.load()) {
+            outcome.ok = false;
+            outcome.message = ege::tr("BatchRunner", "Operation cancelled.");
+            ++failed;
+            if (callbacks.onFileFinished) callbacks.onFileFinished(outcome);
+            cancelled = true;
+            break;
+        }
+
         outcome.ok = result.ok;
         if (!result.ok) {
-            // firstError() already prefers a real message over the transport
-            // one, which is what the grid should show next to the file.
             outcome.message = result.firstError();
             ++failed;
         } else {
             if (item.postAction) {
-                QString postError;
+                std::string postError;
                 if (!item.postAction(&postError)) {
                     outcome.ok = false;
-                    outcome.message = postError.isEmpty() ? tr("Post-processing action failed.") : postError;
+                    outcome.message = postError.empty()
+                        ? ege::tr("BatchRunner", "Post-processing action failed.")
+                        : postError;
                     ++failed;
-                    emit fileFinished(outcome);
+                    if (callbacks.onFileFinished) callbacks.onFileFinished(outcome);
                     continue;
                 }
             }
             ++succeeded;
         }
-        emit fileFinished(outcome);
+        if (callbacks.onFileFinished) callbacks.onFileFinished(outcome);
     }
 
-    emit batchFinished(succeeded, failed, cancelled);
+    if (callbacks.onBatchFinished) callbacks.onBatchFinished(succeeded, failed, cancelled);
 }

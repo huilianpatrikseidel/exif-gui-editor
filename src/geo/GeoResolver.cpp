@@ -1,62 +1,60 @@
-#include "GeoResolver.h"
+#include "geo/GeoResolver.h"
 
-#include <QCoreApplication>
+#include "common/I18n.h"
+#include "common/Utf8.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace {
 
-QString tr(const char* text) {
-    return QCoreApplication::translate("GeoResolver", text);
+std::string tr(const char* text) {
+    return ege::tr("GeoResolver", text);
 }
 
-QString describeGap(qint64 seconds) {
-    if (seconds < 120) return QCoreApplication::translate("GeoResolver", "%1 s").arg(seconds);
-    if (seconds < 7200) {
-        return QCoreApplication::translate("GeoResolver", "%1 min").arg(seconds / 60);
+std::string describeGap(int64_t seconds) {
+    if (seconds < 120) {
+        return ege::arg1(tr("%1 s"), std::to_string(seconds));
     }
-    return QCoreApplication::translate("GeoResolver", "%1 h").arg(seconds / 3600);
+    if (seconds < 7200) {
+        return ege::arg1(tr("%1 min"), std::to_string(seconds / 60));
+    }
+    return ege::arg1(tr("%1 h"), std::to_string(seconds / 3600));
 }
 
 }  // namespace
 
-GeoResolver::Result GeoResolver::resolve(const QList<GeoPoint>& anchors,
-                                         const QDateTime& when) {
+GeoResolver::Result GeoResolver::resolve(const std::vector<GeoPoint>& anchors,
+                                         const ege::DateTime& when) {
     return resolve(anchors, when, Options());
 }
 
-GeoResolver::Result GeoResolver::resolve(const QList<GeoPoint>& anchors,
-                                         const QDateTime& when,
+GeoResolver::Result GeoResolver::resolve(const std::vector<GeoPoint>& anchors,
+                                         const ege::DateTime& when,
                                          const Options& options) {
     Result result;
 
-    if (anchors.isEmpty()) {
+    if (anchors.empty()) {
         result.reason = tr("no positions to work from");
         return result;
     }
     if (!when.isValid()) {
-        // Without a time there is nothing to match against, whatever the track
-        // contains.
         result.reason = tr("no date to match against the track");
         return result;
     }
 
-    // First anchor at or after `when`. Comparing QDateTime handles the offsets:
-    // GPX times are UTC, capture times are usually local, and both know it.
     const auto after = std::lower_bound(
         anchors.begin(), anchors.end(), when,
-        [](const GeoPoint& point, const QDateTime& moment) {
+        [](const GeoPoint& point, const ege::DateTime& moment) {
             return point.timestamp < moment;
         });
 
-    // Before the track starts, or after it ends: extrapolation, and only within
-    // the allowance.
     if (after == anchors.begin() || after == anchors.end()) {
-        const GeoPoint& nearest = (after == anchors.begin()) ? anchors.first()
-                                                             : anchors.last();
-        const qint64 gap = qAbs(nearest.timestamp.secsTo(when));
+        const GeoPoint& nearest = (after == anchors.begin()) ? anchors.front()
+                                                             : anchors.back();
+        const int64_t gap = std::abs(nearest.timestamp.secsTo(when));
         if (gap > options.maxExtrapolationSecs) {
-            result.reason = tr("%1 outside the track").arg(describeGap(gap));
+            result.reason = ege::arg1(tr("%1 outside the track"), describeGap(gap));
             return result;
         }
         result.position = nearest;
@@ -68,18 +66,15 @@ GeoResolver::Result GeoResolver::resolve(const QList<GeoPoint>& anchors,
     const GeoPoint& before = *(after - 1);
     const GeoPoint& next = *after;
 
-    // An exact hit needs no interpolation and no tolerance check.
     if (next.timestamp == when) {
         result.position = next;
         result.interpolated = true;
         return result;
     }
 
-    const qint64 span = before.timestamp.secsTo(next.timestamp);
+    const int64_t span = before.timestamp.secsTo(next.timestamp);
     if (span > options.maxInterpolationSecs) {
-        // The two fixes are real but too far apart to claim anything about the
-        // middle - the device was off, or out of sky.
-        result.reason = tr("gap of %1 between fixes").arg(describeGap(span));
+        result.reason = ege::arg1(tr("gap of %1 between fixes"), describeGap(span));
         return result;
     }
 

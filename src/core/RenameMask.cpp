@@ -1,150 +1,240 @@
-#include "RenameMask.h"
+#include "core/RenameMask.h"
 
-#include <QCoreApplication>
-#include <QFileInfo>
+#include "common/I18n.h"
+#include "common/Utf8.h"
+
+#include <cstdio>
 
 namespace {
 
-// The strftime-style subset the original tool documents. Anything outside it is
-// rejected rather than passed through: a silently ignored token produces a batch
-// of files all named the same thing.
-QString formatDateToken(QChar token, const QDateTime& when, bool* known) {
+std::string pad2(int v) {
+    char buf[8];
+    std::snprintf(buf, sizeof(buf), "%02d", v);
+    return buf;
+}
+
+std::string pad3(int v) {
+    char buf[8];
+    std::snprintf(buf, sizeof(buf), "%03d", v);
+    return buf;
+}
+
+std::string pad4(int v) {
+    char buf[16];
+    std::snprintf(buf, sizeof(buf), "%04d", v);
+    return buf;
+}
+
+std::string formatDateToken(char token, const ege::DateTime& when, bool* known) {
     *known = true;
-    switch (token.unicode()) {
-        case 'Y': return when.toString("yyyy");
-        case 'y': return when.toString("yy");
-        case 'm': return when.toString("MM");
-        case 'd': return when.toString("dd");
-        case 'H': return when.toString("HH");
-        case 'M': return when.toString("mm");
-        case 'S': return when.toString("ss");
-        case 'j': return QString("%1").arg(when.date().dayOfYear(), 3, 10, QChar('0'));
-        case 'b': return when.toString("MMM");
+    const ege::DateTime local = when.toLocalTime();
+    switch (token) {
+        case 'Y': return pad4(local.date.year);
+        case 'y': return pad2(local.date.year % 100);
+        case 'm': return pad2(local.date.month);
+        case 'd': return pad2(local.date.day);
+        case 'H': return pad2(local.time.hour);
+        case 'M': return pad2(local.time.minute);
+        case 'S': return pad2(local.time.second);
+        case 'j': return pad3(local.date.dayOfYear());
+        case 'b': return local.monthAbbrev();
         default: break;
     }
     *known = false;
     return {};
 }
 
-// Characters Windows will not accept in a filename. ExifTool would pass them
-// straight through and the rename would fail per file, halfway through a batch.
-bool isForbidden(QChar c) {
-    static const QString forbidden = R"(<>:"/\|?*)";
-    return forbidden.contains(c) || c.unicode() < 32;
+bool isForbidden(char c) {
+    static constexpr std::string_view kForbidden = R"(<>:"/\|?*)";
+    return kForbidden.find(c) != std::string_view::npos ||
+           static_cast<unsigned char>(c) < 32;
 }
 
 }  // namespace
 
-QString RenameMask::defaultMask() {
-    return "%Y-%m-%d %H-%M-%S - %%f%%-c.%%e";
+std::string RenameMask::defaultMask() {
+    return "%Y-%m-%d %H-%M-%S - %f%-c.%e";
 }
 
-RenameMask::RenameMask(const QString& mask) : m_mask(mask) {
-    if (mask.trimmed().isEmpty()) {
-        m_error = QCoreApplication::translate("RenameMask", "the mask is empty");
+namespace {
+
+bool isFilenameTokenChar(char c) noexcept {
+    return c == 'f' || c == 'e' || c == 'c';
+}
+
+}  // namespace
+
+RenameMask::RenameMask(const std::string& mask) : m_mask(mask) {
+    if (ege::trim(mask).empty()) {
+        m_error = ege::tr("RenameMask", "the mask is empty");
         return;
     }
 
-    // Validate once, here, so the UI can refuse before a batch starts rather
-    // than discovering it per file.
     bool sawExtension = false;
-    for (int i = 0; i < mask.size(); ++i) {
-        const QChar c = mask.at(i);
+    for (size_t i = 0; i < mask.size(); ++i) {
+        const char c = mask[i];
         if (c != '%') {
             if (isForbidden(c)) {
-                m_error = QCoreApplication::translate(
-                    "RenameMask", "'%1' cannot appear in a filename").arg(c);
+                m_error = ege::arg1(
+                    ege::tr("RenameMask", "'%1' cannot appear in a filename"),
+                    std::string(1, c));
                 return;
             }
             continue;
         }
         if (i + 1 >= mask.size()) {
-            m_error = QCoreApplication::translate("RenameMask",
-                                                  "the mask ends with a stray '%'");
+            m_error = ege::tr("RenameMask", "the mask ends with a stray '%'");
             return;
         }
-        if (mask.at(i + 1) == '%') {
-            // An ExifTool token: %%f, %%e, %%c, %%-c.
-            int cursor = i + 2;
-            if (cursor < mask.size() && mask.at(cursor) == '-') ++cursor;
-            if (cursor >= mask.size()) {
-                m_error = QCoreApplication::translate(
-                    "RenameMask", "'%%' must be followed by an ExifTool token");
+        // Legacy double-percent filename tokens: %%f, %%e, %%c, %%-c
+        if (mask[i + 1] == '%') {
+            size_t cursor = i + 2;
+            if (cursor < mask.size() && mask[cursor] == '-') ++cursor;
+            if (cursor >= mask.size() || !isFilenameTokenChar(mask[cursor])) {
+                m_error = ege::tr("RenameMask", "'%%' must be followed by an ExifTool token");
                 return;
             }
-            if (mask.at(cursor) == 'e') sawExtension = true;
+            if (mask[cursor] == 'e') sawExtension = true;
             i = cursor;
             continue;
         }
-        bool known = false;
-        formatDateToken(mask.at(i + 1), QDateTime::currentDateTime(), &known);
-        if (!known) {
-            m_error = QCoreApplication::translate("RenameMask", "unknown token '%%1'")
-                          .arg(mask.at(i + 1));
+        // Single-percent filename tokens: %f, %e, %c, %-c
+        if (mask[i + 1] == '-') {
+            if (i + 2 < mask.size() && mask[i + 2] == 'c') {
+                i += 2;
+                continue;
+            }
+            m_error = ege::arg1(
+                ege::tr("RenameMask", "unknown token '%%1'"),
+                std::string(1, mask[i + 1]));
             return;
         }
-        ++i;
-    }
-
-    // Dropping the extension is the kind of mistake that is obvious afterwards
-    // and invisible before.
-    if (!sawExtension && !mask.contains('.')) {
-        m_error = QCoreApplication::translate(
-            "RenameMask", "the mask would remove the file extension — add %%e");
-    }
-}
-
-// Only for preview(): the command uses the mask verbatim.
-QString RenameMask::substituteDates(const QDateTime& when) const {
-    if (!isValid()) return {};
-
-    QString out;
-    out.reserve(m_mask.size() + 16);
-
-    for (int i = 0; i < m_mask.size(); ++i) {
-        const QChar c = m_mask.at(i);
-        if (c != '%') {
-            out.append(c);
-            continue;
-        }
-        if (m_mask.at(i + 1) == '%') {
-            // %%f becomes %f: ExifTool expands it, we do not.
-            out.append('%');
+        if (isFilenameTokenChar(mask[i + 1])) {
+            if (mask[i + 1] == 'e') sawExtension = true;
             ++i;
             continue;
         }
         bool known = false;
-        out.append(formatDateToken(m_mask.at(i + 1), when, &known));
+        formatDateToken(mask[i + 1], ege::DateTime::currentDateTime(), &known);
+        if (!known) {
+            m_error = ege::arg1(
+                ege::tr("RenameMask", "unknown token '%%1'"),
+                std::string(1, mask[i + 1]));
+            return;
+        }
+        ++i;
+    }
+
+    if (!sawExtension && mask.find('.') == std::string::npos) {
+        m_error = ege::tr("RenameMask", "the mask would remove the file extension — add %e");
+    }
+}
+
+std::string RenameMask::exifToolDateFormat() const {
+    if (!isValid()) return {};
+    std::string out;
+    out.reserve(m_mask.size() + 8);
+    for (size_t i = 0; i < m_mask.size(); ++i) {
+        const char c = m_mask[i];
+        if (c != '%' || i + 1 >= m_mask.size()) {
+            out.push_back(c);
+            continue;
+        }
+        if (m_mask[i + 1] == '%') {
+            size_t cursor = i + 2;
+            if (cursor < m_mask.size() && m_mask[cursor] == '-') ++cursor;
+            if (cursor < m_mask.size()) {
+                out.append(m_mask, i, cursor - i + 1);
+                i = cursor;
+                continue;
+            }
+        }
+        if (m_mask[i + 1] == '-' && i + 2 < m_mask.size() && m_mask[i + 2] == 'c') {
+            out.append("%%-c");
+            i += 2;
+            continue;
+        }
+        if (isFilenameTokenChar(m_mask[i + 1])) {
+            out.append("%%");
+            out.push_back(m_mask[i + 1]);
+            ++i;
+            continue;
+        }
+        out.push_back('%');
+        out.push_back(m_mask[i + 1]);
         ++i;
     }
     return out;
 }
 
-QString RenameMask::preview(const QDateTime& when, const QString& originalFileName) const {
+std::string RenameMask::substituteDates(const ege::DateTime& when) const {
     if (!isValid()) return {};
 
-    const QFileInfo info(originalFileName);
-    QString out = substituteDates(when);
+    std::string out;
+    out.reserve(m_mask.size() + 16);
 
-    // Expand what can be known without touching the destination directory.
-    out.replace("%f", info.completeBaseName());
-    out.replace("%e", info.suffix());
-    out.replace("%-c", QString());
-    out.replace("%c", QString());
+    for (size_t i = 0; i < m_mask.size(); ++i) {
+        const char c = m_mask[i];
+        if (c != '%') {
+            out.push_back(c);
+            continue;
+        }
+        if (m_mask[i + 1] == '%') {
+            out.push_back('%');
+            ++i;
+            continue;
+        }
+        if (m_mask[i + 1] == '-' && i + 2 < m_mask.size() && m_mask[i + 2] == 'c') {
+            out.append("%-c");
+            i += 2;
+            continue;
+        }
+        if (isFilenameTokenChar(m_mask[i + 1])) {
+            out.push_back('%');
+            out.push_back(m_mask[i + 1]);
+            ++i;
+            continue;
+        }
+        bool known = false;
+        out.append(formatDateToken(m_mask[i + 1], when, &known));
+        ++i;
+    }
     return out;
 }
 
-QStringList RenameMask::describeTokens() {
+std::string RenameMask::preview(const ege::DateTime& when,
+                                const std::string& originalFileName) const {
+    if (!isValid() || !when.isValid()) return {};
+
+    std::string out = substituteDates(when);
+    out = ege::replaceAll(out, "%f", ege::completeBaseNameOf(originalFileName));
+    out = ege::replaceAll(out, "%e", ege::extensionLowerOf(originalFileName));
+    // Preserve exact case of extension from originalFileName (matching QFileInfo::suffix())
+    {
+        const std::string fname = ege::fileNameOf(originalFileName);
+        const size_t dot = fname.find_last_of('.');
+        const std::string exactExt = (dot != std::string::npos && dot > 0 && dot + 1 < fname.size())
+            ? fname.substr(dot + 1) : std::string{};
+        out = substituteDates(when);
+        out = ege::replaceAll(out, "%f", ege::completeBaseNameOf(originalFileName));
+        out = ege::replaceAll(out, "%e", exactExt);
+    }
+    out = ege::replaceAll(out, "%-c", "");
+    out = ege::replaceAll(out, "%c", "");
+    return out;
+}
+
+std::vector<std::string> RenameMask::describeTokens() {
     return {
-        QCoreApplication::translate("RenameMask", "%Y — year (2026)"),
-        QCoreApplication::translate("RenameMask", "%y — year (26)"),
-        QCoreApplication::translate("RenameMask", "%m — month"),
-        QCoreApplication::translate("RenameMask", "%d — day"),
-        QCoreApplication::translate("RenameMask", "%H — hour"),
-        QCoreApplication::translate("RenameMask", "%M — minute"),
-        QCoreApplication::translate("RenameMask", "%S — second"),
-        QCoreApplication::translate("RenameMask", "%%f — original name"),
-        QCoreApplication::translate("RenameMask", "%%e — extension"),
-        QCoreApplication::translate("RenameMask", "%%-c — number, if a name repeats"),
+        ege::tr("RenameMask", "%Y — year (2026)"),
+        ege::tr("RenameMask", "%y — year (26)"),
+        ege::tr("RenameMask", "%m — month"),
+        ege::tr("RenameMask", "%d — day"),
+        ege::tr("RenameMask", "%H — hour"),
+        ege::tr("RenameMask", "%M — minute"),
+        ege::tr("RenameMask", "%S — second"),
+        ege::tr("RenameMask", "%f — original name"),
+        ege::tr("RenameMask", "%e — extension"),
+        ege::tr("RenameMask", "%-c — number, if a name repeats"),
     };
 }

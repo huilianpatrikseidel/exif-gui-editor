@@ -1,70 +1,53 @@
 #pragma once
-#include <QString>
-#include <QStringList>
-#include "ExifToolLibExport.h"
 
-// Builds an ExifTool argument list.
+#include <string>
+#include <vector>
+
+#include "exiftool/ExifToolLibExport.h"
+
+// Builds the argument list for one ExifTool invocation.
 //
-// This type exists so the options that must never be omitted cannot be. Chief
-// among them is `-api LargeFileSupport=1`, which gates writing any QuickTime
-// file with 64-bit atoms (see CLAUDE.md); a call site assembling its own
-// QStringList would be one refactor away from dropping it. Every command goes
-// through here, and mandatoryOptions() is prepended to all of them.
-//
-// Note on argument shape: ExifTool reads one argument per line from its argfile,
-// and options such as `-api` take their value as a *separate* argument. Writing
-// "-api LargeFileSupport=1" on one line is silently ignored, so api() and
-// option() split them and callers should not hand-roll the pair.
+// Everything goes through here so the options that prevent silent corruption
+// (UTF-8 filenames, 64-bit offsets, long Windows paths) cannot be forgotten by
+// a caller. Pure data: it never touches a process or the filesystem.
 class EXIFTOOLLIB_EXPORT ExifToolCommand {
 public:
-    ExifToolCommand() = default;
+    ExifToolCommand& add(const std::string& argument);
+    ExifToolCommand& add(const std::vector<std::string>& arguments);
+    ExifToolCommand& api(const std::string& key, const std::string& value);
+    ExifToolCommand& option(const std::string& name, const std::string& value);
 
-    // A verbatim argument - one argfile line.
-    ExifToolCommand& add(const QString& argument);
-    ExifToolCommand& add(const QStringList& arguments);
+    // Read a tag: "-DateTimeOriginal"
+    ExifToolCommand& tag(const std::string& tag);
+    ExifToolCommand& tags(const std::vector<std::string>& tags);
 
-    // Two-argument options: `-api` `KEY=VALUE`, `-charset` `KEY=VALUE`, etc.
-    ExifToolCommand& api(const QString& key, const QString& value);
-    ExifToolCommand& option(const QString& name, const QString& value);
+    // Write a tag: "-DateTimeOriginal=2025:01:02 03:04:05"
+    ExifToolCommand& setTag(const std::string& tag, const std::string& value);
 
-    // Read a tag: `-TAG`. Group prefixes work as usual, e.g. "QuickTime:CreateDate".
-    ExifToolCommand& tag(const QString& tag);
-    ExifToolCommand& tags(const QStringList& tags);
+    // Shift a tag: "-DateTimeOriginal+=0:0:0 3:0:0" or "-="
+    ExifToolCommand& shiftTag(const std::string& tag, const std::string& shift, bool forward);
 
-    // Write a tag: `-TAG=VALUE`. An empty value deletes the tag, which is what
-    // the Privacy section relies on.
-    ExifToolCommand& setTag(const QString& tag, const QString& value);
+    // Copy/derive: "-FileName<CreateDate"
+    ExifToolCommand& copyTag(const std::string& destination, const std::string& source);
 
-    // Shift a date tag: `-TAG+=VALUE` or `-TAG-=VALUE`.
-    ExifToolCommand& shiftTag(const QString& tag, const QString& shift, bool forward);
-
-    // Copy from another tag: `-DST<SRC`.
-    ExifToolCommand& copyTag(const QString& destination, const QString& source);
-
-    // Ask for JSON output. The session parses the reply when this is set.
     ExifToolCommand& json(bool enabled = true);
-
-    // Numeric values rather than human-readable ones (-n). Needed wherever a
-    // value is going to be parsed - GPS coordinates above all.
     ExifToolCommand& numeric(bool enabled = true);
 
-    ExifToolCommand& addFile(const QString& path);
-    ExifToolCommand& addFiles(const QStringList& paths);
+    ExifToolCommand& addFile(const std::string& path);
+    ExifToolCommand& addFiles(const std::vector<std::string>& paths);
 
-    // mandatoryOptions(), then everything added, then the files.
-    QStringList arguments() const;
+    [[nodiscard]] bool isEmpty() const { return m_arguments.empty() && m_files.empty(); }
+    [[nodiscard]] bool wantsJson() const { return m_json; }
 
-    bool wantsJson() const { return m_json; }
-    QStringList files() const { return m_files; }
-    bool isEmpty() const { return m_arguments.isEmpty() && m_files.isEmpty(); }
+    // The complete argument list, including the mandatory options.
+    [[nodiscard]] std::vector<std::string> arguments() const;
 
-    // The options every single invocation carries. Public so a test can assert
-    // they are present rather than trusting that they are.
-    static QStringList mandatoryOptions();
+    // Options prepended to every command; exposed for tests.
+    [[nodiscard]] static std::vector<std::string> mandatoryOptions();
 
 private:
-    QStringList m_arguments;
-    QStringList m_files;
+    std::vector<std::string> m_arguments;
+    std::vector<std::string> m_files;
     bool m_json = false;
     bool m_numeric = false;
 };

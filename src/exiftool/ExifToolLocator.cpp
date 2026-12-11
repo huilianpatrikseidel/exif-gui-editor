@@ -1,21 +1,21 @@
-#include "ExifToolLocator.h"
+#include "exiftool/ExifToolLocator.h"
 
-#include <QCoreApplication>
-#include <QDir>
-#include <QFileInfo>
-#include <QProcess>
-#include <QStandardPaths>
+#include "common/I18n.h"
+#include "common/PlatformPaths.h"
+#include "common/Utf8.h"
+#include "exiftool/Subprocess.h"
+
+#include <chrono>
+#include <vector>
 
 namespace {
 
-#ifdef Q_OS_WIN
+#if defined(_WIN32)
 constexpr const char* kExecutableName = "exiftool.exe";
 #else
 constexpr const char* kExecutableName = "exiftool";
 #endif
 
-// -ver is the cheapest possible liveness check: no file is opened, and a
-// mismatched or broken install fails here instead of mid-batch.
 constexpr int kVersionProbeTimeoutMs = 10000;
 
 }  // namespace
@@ -24,86 +24,108 @@ double ExifToolLocator::minimumVersion() {
     return 13.0;
 }
 
-QString ExifToolLocator::bundledPath() {
-    const QDir appDir(QCoreApplication::applicationDirPath());
-    return QDir::toNativeSeparators(appDir.filePath(QString("exiftool/") + kExecutableName));
+std::string ExifToolLocator::bundledPath() {
+    return ege::toNativeSeparators(
+        ege::joinPath(ege::joinPath(ege::executableDir(), "exiftool"), kExecutableName));
 }
 
-QString ExifToolLocator::queryVersion(const QString& executable, QString* error) {
-    QProcess process;
-    process.start(executable, {"-ver"});
+std::string ExifToolLocator::queryVersion(const std::string& executable, std::string* error) {
+    ege::Subprocess proc;
+    std::string startErr;
+    if (!proc.start(executable, {"-ver"}, &startErr)) {
+        if (error) {
+            *error = ege::arg2(ege::tr("QObject", "Could not start '%1': %2"),
+                               executable, startErr);
+        }
+        return {};
+    }
+    proc.closeStdin();
 
-    if (!process.waitForStarted(kVersionProbeTimeoutMs)) {
-        if (error) *error = QObject::tr("Could not start '%1': %2")
-                                .arg(executable, process.errorString());
-        return {};
+    std::string out, err;
+    const auto deadline = std::chrono::steady_clock::now() +
+                          std::chrono::milliseconds(kVersionProbeTimeoutMs);
+    while (proc.isRunning()) {
+        const auto now = std::chrono::steady_clock::now();
+        if (now >= deadline) {
+            proc.kill();
+            proc.waitForFinished(2000);
+            if (error) {
+                *error = ege::arg1(ege::tr("QObject", "'%1' did not answer -ver in time."),
+                                   executable);
+            }
+            return {};
+        }
+        const int rem = static_cast<int>(
+            std::chrono::duration_cast<std::chrono::milliseconds>(deadline - now).count());
+        proc.waitForActivity(std::min(rem, 50), out, err);
     }
-    if (!process.waitForFinished(kVersionProbeTimeoutMs)) {
-        process.kill();
-        process.waitForFinished();
-        if (error) *error = QObject::tr("'%1' did not answer -ver in time.").arg(executable);
-        return {};
-    }
-    if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
-        if (error) *error = QObject::tr("'%1 -ver' exited with code %2.")
-                                .arg(executable).arg(process.exitCode());
+    proc.readAvailable(out, err);
+
+    if (!proc.exitedNormally() || proc.exitCode() != 0) {
+        if (error) {
+            *error = ege::arg2(ege::tr("QObject", "'%1 -ver' exited with code %2."),
+                               executable, std::to_string(proc.exitCode()));
+        }
         return {};
     }
 
-    const QString version = QString::fromUtf8(process.readAllStandardOutput()).trimmed();
-    if (version.isEmpty()) {
-        if (error) *error = QObject::tr("'%1 -ver' produced no output.").arg(executable);
+    const std::string version = ege::trim(out);
+    if (version.empty()) {
+        if (error) {
+            *error = ege::arg1(ege::tr("QObject", "'%1 -ver' produced no output."),
+                               executable);
+        }
         return {};
     }
     return version;
 }
 
-ExifToolLocator::Result ExifToolLocator::locate(const QString& configuredOverride) {
+ExifToolLocator::Result ExifToolLocator::locate(const std::string& configuredOverride) {
     struct Candidate {
-        QString path;
-        QString label;
+        std::string path;
+        std::string label;
     };
 
-    QList<Candidate> candidates;
-    if (!configuredOverride.isEmpty()) {
-        candidates.append({configuredOverride, QObject::tr("configured path")});
+    std::vector<Candidate> candidates;
+    if (!configuredOverride.empty()) {
+        candidates.push_back({configuredOverride, ege::tr("QObject", "configured path")});
     }
-    candidates.append({bundledPath(), QObject::tr("bundled copy")});
+    candidates.push_back({bundledPath(), ege::tr("QObject", "bundled copy")});
 
-    const QString onPath = QStandardPaths::findExecutable(QString::fromLatin1(kExecutableName));
-    if (!onPath.isEmpty()) {
-        candidates.append({onPath, QObject::tr("PATH")});
+    const std::string onPath = ege::findExecutableInPath(kExecutableName);
+    if (!onPath.empty()) {
+        candidates.push_back({onPath, ege::tr("QObject", "PATH")});
     }
 
-    QStringList failures;
+    std::vector<std::string> failures;
     for (const Candidate& candidate : candidates) {
-        if (!QFileInfo::exists(candidate.path)) {
-            failures << QObject::tr("%1: '%2' does not exist")
-                            .arg(candidate.label, candidate.path);
+        if (!ege::fileExists(candidate.path)) {
+            failures.push_back(ege::arg2(
+                ege::tr("QObject", "%1: '%2' does not exist"),
+                candidate.label, candidate.path));
             continue;
         }
 
-        QString probeError;
-        const QString version = queryVersion(candidate.path, &probeError);
-        if (version.isEmpty()) {
-            failures << QObject::tr("%1: %2").arg(candidate.label, probeError);
+        std::string probeError;
+        const std::string version = queryVersion(candidate.path, &probeError);
+        if (version.empty()) {
+            failures.push_back(ege::arg2(
+                ege::tr("QObject", "%1: %2"), candidate.label, probeError));
             continue;
         }
 
-        // "13.59" parses straight to a double; a suffixed build such as
-        // "13.59.1" would not, so fall back to the major.minor prefix.
         bool numeric = false;
-        double numericVersion = version.toDouble(&numeric);
+        double numericVersion = ege::parseDouble(version, &numeric);
         if (!numeric) {
-            const QStringList parts = version.split('.');
+            const auto parts = ege::split(version, '.', false);
             if (parts.size() >= 2) {
-                numericVersion = QString("%1.%2").arg(parts[0], parts[1]).toDouble(&numeric);
+                numericVersion = ege::parseDouble(parts[0] + "." + parts[1], &numeric);
             }
         }
         if (numeric && numericVersion < minimumVersion()) {
-            failures << QObject::tr("%1: version %2 is older than the required %3")
-                            .arg(candidate.label, version)
-                            .arg(minimumVersion(), 0, 'f', 1);
+            failures.push_back(ege::arg3(
+                ege::tr("QObject", "%1: version %2 is older than the required %3"),
+                candidate.label, version, ege::formatDouble(minimumVersion(), 1)));
             continue;
         }
 
@@ -111,9 +133,9 @@ ExifToolLocator::Result ExifToolLocator::locate(const QString& configuredOverrid
     }
 
     Result result;
-    result.error = failures.isEmpty()
-                       ? QObject::tr("No exiftool binary was found.")
-                       : QObject::tr("No usable exiftool binary was found:\n%1")
-                             .arg(failures.join('\n'));
+    result.error = failures.empty()
+        ? ege::tr("QObject", "No exiftool binary was found.")
+        : ege::arg1(ege::tr("QObject", "No usable exiftool binary was found:\n%1"),
+                    ege::join(failures, "\n"));
     return result;
 }

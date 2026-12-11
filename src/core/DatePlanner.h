@@ -1,27 +1,23 @@
 #pragma once
-#include <QList>
-#include "CoreLibExport.h"
+
+#include <string>
+#include <vector>
+
+#include "common/DateTime.h"
+#include "core/CoreLibExport.h"
 #include "core/DateChange.h"
 #include "core/MediaFile.h"
 
-// Works out the target capture time for each file.
-//
-// This is what the grid previews and what TagRecipe writes - the same
-// computation, run once. Nothing here touches the disk, so the preview cannot
-// drift from the result.
 class CORELIB_EXPORT DatePlanner {
 public:
     struct Plan {
-        QString path;
-        QDateTime currentTime;
-        QDateTime newTime;
+        std::string path;
+        ege::DateTime currentTime;
+        ege::DateTime newTime;
         bool willChange = false;
-        // Why this file is being left alone. Shown in the grid, so it has to
-        // read as an explanation rather than an error code.
-        QString skipReason;
+        std::string skipReason;
     };
 
-    // Files in grid order; `incrementSeconds` accumulates across that order,
-    // counting only files that actually get a new time.
-    static QList<Plan> plan(const QList<MediaFile>& files, const DateChange& change);
+    static std::vector<Plan> plan(const std::vector<MediaFile>& files,
+                                  const DateChange& change);
 };
