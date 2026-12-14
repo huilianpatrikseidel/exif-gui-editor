@@ -51,7 +51,7 @@ The toolchain is **LLVM-MinGW Clang + Ninja + C++20** (also supports MSVC, Apple
 One third-party binary is vendored (not committed):
 
 ```powershell
-.\tools\fetch-exiftool.ps1      # vendor/exiftool  - the tool the whole app drives
+.\scripts\update-exiftool.ps1   # vendor/exiftool  - the tool the whole app drives
 ```
 
 Tests run via Catch2 v3 (`ExifGuiEditorTests.exe`) placed directly in the build root beside every DLL (`ege*.dll`, `guik_*.dll`, `SDL3.dll`, `yoga.dll`, `freetype.dll`, `harfbuzz.dll`, and MinGW runtime DLLs), with `tests/test_ui_golden.cpp` exercising `MainWindow` headless via `guik::OffscreenSdfRenderer`:
@@ -304,7 +304,6 @@ MSVC puts the class-key in the mangled name; GCC/Clang do not. Forward declarati
 | How it is built, threads, data model | [docs/02-architecture/](docs/02-architecture/) |
 | How to test and verify, including UI automation | [docs/02-architecture/testing-and-verification.md](docs/02-architecture/testing-and-verification.md) |
 | ExifTool behaviour this project depends on | [docs/03-exiftool-reference/](docs/03-exiftool-reference/) |
-| What is open, planned or deferred | [docs/04-planning/](docs/04-planning/) |
 
 ### Maintenance rules
 
@@ -312,15 +311,10 @@ MSVC puts the class-key in the mangled name; GCC/Clang do not. Forward declarati
    single commit; `GeoTagRecipe::forFile` stays findable.
 2. **Every document carries a `Last verified:` line** with a date. If you read a document
    while working and it was still accurate, bump it.
-3. **Anything deferred goes into
-   [docs/04-planning/technical-debt.md](docs/04-planning/technical-debt.md) in the same
-   change that defers it**, with the reason.
-4. **A change that alters an invariant above must update this file in the same commit.**
+3. **A change that alters an invariant above must update this file in the same commit.**
    The invariants list is a contract, not a summary.
-5. **Mark unverified claims** with `> **To confirm**` instead of asserting them. A confident
+4. **Mark unverified claims** with `> **To confirm**` instead of asserting them. A confident
    wrong statement costs more than an admitted gap.
-6. **Record decisions, not just outcomes**, in
-   [docs/04-planning/decisions.md](docs/04-planning/decisions.md).
 
 ---
 

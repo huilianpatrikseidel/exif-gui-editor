@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.24)
 
-# Read persistent build number (auto-incremented per build via increment_build.cmake)
+# Read persistent build number from build_number.txt
 set(BUILD_NUMBER_FILE "${CMAKE_CURRENT_SOURCE_DIR}/build_number.txt")
 if(EXISTS "${BUILD_NUMBER_FILE}")
     file(READ "${BUILD_NUMBER_FILE}" BUILD_NUMBER)
@@ -53,7 +53,6 @@ set(GUIK_BUILD_SHARED ${EGE_BUILD_SHARED} CACHE BOOL "" FORCE)
 set(GUIK_BUILD_MUSIC_WIDGETS OFF CACHE BOOL "" FORCE)
 set(GUIK_BUILD_SHOWCASE OFF CACHE BOOL "" FORCE)
 set(GUIK_BUILD_TESTS OFF CACHE BOOL "" FORCE)
-set(GUIK_BUILD_SPIKES OFF CACHE BOOL "" FORCE)
 add_subdirectory("${EGE_GUIK_DIR}" "${CMAKE_BINARY_DIR}/_deps/guik" EXCLUDE_FROM_ALL)
 
 # Helper for clean MinGW/MSVC DLL exports + dead-code stripping in Release
