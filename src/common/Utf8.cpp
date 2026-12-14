@@ -164,6 +164,38 @@ int64_t fileSize(std::string_view path) {
     return ec ? 0 : static_cast<int64_t>(sz);
 }
 
+int64_t activeFileWrittenBytes(std::string_view path) {
+    if (path.empty()) return 0;
+#if defined(_WIN32)
+    const std::wstring wPath = toWide(toNativeSeparators(path));
+    HANDLE h = CreateFileW(
+        wPath.c_str(),
+        FILE_READ_ATTRIBUTES,
+        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+        nullptr,
+        OPEN_EXISTING,
+        FILE_ATTRIBUTE_NORMAL,
+        nullptr);
+    if (h != INVALID_HANDLE_VALUE) {
+        FILE_STANDARD_INFO info{};
+        int64_t bytes = 0;
+        if (GetFileInformationByHandleEx(h, FileStandardInfo, &info, sizeof(info))) {
+            bytes = static_cast<int64_t>(info.EndOfFile.QuadPart);
+        } else {
+            LARGE_INTEGER sz{};
+            if (GetFileSizeEx(h, &sz)) {
+                bytes = static_cast<int64_t>(sz.QuadPart);
+            }
+        }
+        CloseHandle(h);
+        if (bytes > 0) return bytes;
+    }
+    return fileSize(path);
+#else
+    return fileSize(path);
+#endif
+}
+
 bool removeFile(std::string_view path) {
     if (path.empty()) return false;
     std::error_code ec;

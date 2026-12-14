@@ -55,7 +55,7 @@ procedure OnLangModalHoverTick(hwnd: HWND; uMsg: UINT; idEvent: UINT_PTR; dwTime
 begin
   if (LangPickerForm = nil) or (LangHoverTimerId = 0) then Exit;
   try
-    CheckControlHover(LangBtnConfirm, LangBtnConfirmLbl, COLOR_PRIMARY_HOVER, COLOR_PRIMARY_BLUE);
+    CheckControlHover(LangBtnConfirm, LangBtnConfirmLbl, COLOR_PRIMARY_HOVER, COLOR_PRIMARY_ACCENT);
     CheckControlHover(LangBtnCancel, LangBtnCancelLbl, COLOR_SEC_HOVER, COLOR_SEC_BTN);
     if SelectedLangChoice <> 'brazilianportuguese' then
       CheckControlHover(LangCardPT, nil, COLOR_STAGE_ACTIVE_BG, COLOR_CARD_SURFACE);
@@ -221,7 +221,7 @@ begin
     BtnConfirm.SetBounds(CardPanel.Width - ScaleX(28) - ScaleX(150), CardPanel.Height - ScaleY(20) - ScaleY(36), ScaleX(150), ScaleY(36));
     BtnConfirm.ParentBackground := False;
     BtnConfirm.ParentColor := False;
-    BtnConfirm.Color := COLOR_PRIMARY_BLUE;
+    BtnConfirm.Color := COLOR_PRIMARY_ACCENT;
     BtnConfirm.BevelOuter := bvNone;
     BtnConfirm.Cursor := crHand;
     BtnConfirm.OnClick := @LangConfirmClick;

@@ -34,11 +34,13 @@ if ($Clean -and (Test-Path $BuildDir)) {
 
 $ConfigArgs = @("--preset", $Preset)
 
-# Reuse pre-fetched guik-deps cache if present (saves ~30s and works offline!)
-$DepsCache = Join-Path $env:USERPROFILE ".local\guik-deps"
-if (Test-Path $DepsCache) {
-    $DepsCacheFwd = $DepsCache -replace '\\', '/'
-    $ConfigArgs += "-DFETCHCONTENT_BASE_DIR=$DepsCacheFwd"
+# Reuse pre-fetched guik-deps cache if present (workspace .guik-deps first, then ~/.local/guik-deps)
+$WorkspaceDeps = Join-Path (Split-Path -Parent $RepoRoot) ".guik-deps"
+$UserDeps = Join-Path $env:USERPROFILE ".local\guik-deps"
+if (Test-Path (Join-Path $WorkspaceDeps "sdl3-src")) {
+    $ConfigArgs += "-DGUIK_DEPS_DIR=$($WorkspaceDeps -replace '\\', '/')"
+} elseif (Test-Path (Join-Path $UserDeps "sdl3-src")) {
+    $ConfigArgs += "-DGUIK_DEPS_DIR=$($UserDeps -replace '\\', '/')"
 }
 
 if (-not [string]::IsNullOrWhiteSpace($GuikDir)) {
@@ -51,6 +53,18 @@ try {
     Write-Host "[ege] Configuring preset: $Preset"
     & cmake @ConfigArgs
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+    # Seed workspace .guik-deps from first configure so future -Clean builds stay offline
+    $LocalDepsDir = Join-Path $BuildDir "_deps"
+    if (Test-Path $LocalDepsDir) {
+        foreach ($srcDir in (Get-ChildItem $LocalDepsDir -Directory -Filter "*-src" -ErrorAction SilentlyContinue)) {
+            $target = Join-Path $WorkspaceDeps $srcDir.Name
+            if (-not (Test-Path $target)) {
+                New-Item -ItemType Directory -Force -Path $WorkspaceDeps | Out-Null
+                Copy-Item -Path $srcDir.FullName -Destination $target -Recurse
+            }
+        }
+    }
 
     Write-Host "[ege] Building preset: $Preset"
     & cmake --build --preset $Preset -j

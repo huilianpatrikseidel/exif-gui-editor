@@ -1,4 +1,5 @@
 #include "ui/views/WatermarkWorkspaceView.h"
+#include "ui/views/UiConstants.h"
 
 #include "common/I18n.h"
 #include "common/Utf8.h"
@@ -26,17 +27,22 @@ WatermarkWorkspaceView::WatermarkWorkspaceView(guik::ApplicationContext& app,
     , m_onRequestOpenExport(std::move(onRequestOpenExport)) {
     m_root = parent->emplaceChild<guik::Widget>(&app);
     m_root->style().flex_grow = 1.0f;
+    m_root->style().min_height = 0.0f;
+    m_root->style().min_width = 0.0f;
     m_root->style().direction = guik::FlexDirection::Row;
     m_root->setVisible(false);
 
     // --- Left: Preview Toolbar + Live ImageViewport + Bottom Filmstrip -------
     auto* leftCol = m_root->emplaceChild<guik::Widget>(&app);
     leftCol->style().flex_grow = 1.0f;
+    leftCol->style().min_height = 0.0f;
+    leftCol->style().min_width = 0.0f;
     leftCol->style().direction = guik::FlexDirection::Column;
 
     auto* header = leftCol->emplaceChild<guik::Container>(&app);
     header->setVariant(guik::ContainerVariant::Surface);
     header->style().height = 42.0f;
+    header->style().flex_shrink = 0.0f;
     header->style().direction = guik::FlexDirection::Row;
     header->style().align_items = guik::AlignItems::Center;
     header->style().padding = {4.0f, 12.0f, 4.0f, 14.0f};
@@ -69,13 +75,18 @@ WatermarkWorkspaceView::WatermarkWorkspaceView(guik::ApplicationContext& app,
 
     m_viewport = leftCol->emplaceChild<guik::ImageViewport>(&app);
     m_viewport->style().flex_grow = 1.0f;
+    m_viewport->style().min_height = 0.0f;
     m_viewport->setShowHud(true);
 
-    m_filmstrip = leftCol->emplaceChild<guik::Filmstrip>(&app);
+    m_filmstrip = leftCol->emplaceChild<guik::ThumbnailGrid>(&app);
+    m_filmstrip->setLayoutMode(guik::ThumbnailLayoutMode::Filmstrip);
+    m_filmstrip->setMultiSelectEnabled(true);
     m_filmstrip->style().height = 104.0f;
-    m_filmstrip->setItemSize(96.0f, 84.0f);
-    m_filmstrip->onSelectionChanged.connect([this](uint64_t id) {
-        m_ctrl.setSelectedFileId(id);
+    m_filmstrip->style().flex_shrink = 0.0f;
+    m_filmstrip->setCellSize(96.0f, 84.0f);
+    m_filmstrip->onMultiSelectionChanged.connect([this](const std::vector<uint64_t>& ids) {
+        const uint64_t primary = m_filmstrip ? m_filmstrip->selectedId() : 0;
+        m_ctrl.setSelectedFileIds(ids, primary);
         ensureBaseImageLoaded();
     });
     m_filmstrip->onVisibleRangeChanged.connect([this](size_t first, size_t last) {
@@ -88,11 +99,14 @@ WatermarkWorkspaceView::WatermarkWorkspaceView(guik::ApplicationContext& app,
     // --- Right: Dedicated Watermark Inspector --------------------------------
     auto* rightPanel = m_root->emplaceChild<guik::Container>(&app);
     rightPanel->setVariant(guik::ContainerVariant::Surface);
-    rightPanel->style().width = 348.0f;
+    rightPanel->style().width = ui::kInspectorPanelWidth;
+    rightPanel->style().min_height = 0.0f;
     rightPanel->style().direction = guik::FlexDirection::Column;
 
     auto* scroll = rightPanel->emplaceChild<guik::ScrollView>(&app);
     scroll->style().flex_grow = 1.0f;
+    scroll->style().min_height = 0.0f;
+    scroll->style().min_width = 0.0f;
     scroll->style().direction = guik::FlexDirection::Column;
     scroll->style().padding = guik::Insets::all(14.0f);
     scroll->style().gap = 10.0f;
@@ -179,21 +193,24 @@ WatermarkWorkspaceView::WatermarkWorkspaceView(guik::ApplicationContext& app,
     m_noteLbl->setFontSize(11.5f);
     m_noteLbl->setMuted(true);
     m_noteLbl->setWordWrap(true);
-    m_noteLbl->style().height = 48.0f;
 
     auto* footer = rightPanel->emplaceChild<guik::Container>(&app);
     footer->setVariant(guik::ContainerVariant::Elevated);
     footer->style().direction = guik::FlexDirection::Column;
-    footer->style().padding = {10.0f, 12.0f, 12.0f, 12.0f};
-    footer->style().gap = 8.0f;
+    footer->style().flex_shrink = 0.0f;
+    footer->style().padding = {
+        ui::kActionFooterPadTop, ui::kActionFooterPadSide,
+        ui::kActionFooterPadBottom, ui::kActionFooterPadSide
+    };
+    footer->style().gap = ui::kActionFooterGap;
 
     m_summaryLbl = footer->emplaceChild<guik::Label>("", &app);
     m_summaryLbl->setFontSize(12.0f);
     m_summaryLbl->setWordWrap(true);
     m_summaryLbl->setMuted(true);
-    m_summaryLbl->style().height = 38.0f;
 
     m_reviewExportBtn = footer->emplaceChild<guik::Button>("", guik::ButtonVariant::Primary, &app);
+    m_reviewExportBtn->style().height = ui::kActionFooterButtonHeight;
     m_reviewExportBtn->onClick.connect([this]() {
         if (m_onRequestOpenExport) m_onRequestOpenExport();
     });
@@ -267,7 +284,9 @@ void WatermarkWorkspaceView::rebuildFilmstrip() {
         it.filename = td.fileName;
         it.placeholder_ext = td.extUpper;
         const bool isJpeg = WatermarkRenderer::isSupported(td.path);
-        if (isJpeg && m_ctrl.watermarkEnabled()) {
+        const auto* edit = m_ctrl.editStateForId(td.id);
+        const bool fileWm = edit && edit->watermark.enabled && !edit->watermark.text.empty();
+        if (isJpeg && fileWm) {
             it.badge_text = "WM";
             it.badge_bg = tok.color.accent.primary;
             it.badge_fg = tok.color.accent.on_primary;
@@ -276,7 +295,7 @@ void WatermarkWorkspaceView::rebuildFilmstrip() {
             it.badge_bg = tok.color.bg.surface_elevated;
             it.badge_fg = tok.color.text.muted;
         }
-        const auto cached = m_thumbCache.lookupOrRequest(td.id, i < 16 ? td.path : std::string{});
+        const auto cached = m_thumbCache.lookupOrRequest(td.id, i < ui::kInitialThumbPrefetch ? td.path : std::string{});
         it.texture = cached.texture;
         it.texture_size = cached.pixelSize;
 
@@ -284,13 +303,13 @@ void WatermarkWorkspaceView::rebuildFilmstrip() {
         items.push_back(std::move(it));
     }
     m_filmstrip->setItems(std::move(items));
-    m_filmstrip->setSelectedId(m_ctrl.selectedFileId(), false);
+    m_filmstrip->setSelectedIds(m_ctrl.selectedFileIds(), m_ctrl.selectedFileId(), false);
     if (m_active) ensureBaseImageLoaded();
 }
 
 void WatermarkWorkspaceView::syncSelection() {
     if (m_filmstrip) {
-        m_filmstrip->setSelectedId(m_ctrl.selectedFileId(), false);
+        m_filmstrip->setSelectedIds(m_ctrl.selectedFileIds(), m_ctrl.selectedFileId(), false);
         m_filmstrip->scrollToId(m_ctrl.selectedFileId());
     }
     if (m_active) ensureBaseImageLoaded();
@@ -351,7 +370,13 @@ void WatermarkWorkspaceView::recompositePreview() {
 
     ImageBuffer composed = m_baseImage;
     const bool isJpeg = WatermarkRenderer::isSupported(f->path);
-    const bool wmOn = m_ctrl.watermarkEnabled() && !m_ctrl.watermarkText().empty();
+    const auto* fileEdit = m_ctrl.editStateForId(
+        m_ctrl.selectedFileId() != 0 ? m_ctrl.selectedFileId()
+                                     : (m_ctrl.fileModel() && m_ctrl.fileModel()->visibleRowCount() > 0
+                                            ? m_ctrl.fileModel()->tileAtVisibleRow(0).id
+                                            : 0));
+    const auto wmOpts = fileEdit ? fileEdit->watermark : m_ctrl.watermarkOptions();
+    const bool wmOn = wmOpts.enabled && !wmOpts.text.empty();
 
     std::string hud = f->fileName();
     if (!isJpeg) {
@@ -361,12 +386,12 @@ void WatermarkWorkspaceView::recompositePreview() {
         m_resolvedLbl->setText(tr("WatermarkWorkspace",
                                   "Previewing without watermark (enable on the right to burn onto JPEG)."));
     } else {
-        const auto& meta = m_ctrl.metadataChange();
+        const auto meta = fileEdit ? fileEdit->metadata : m_ctrl.metadataChange();
         const std::string cap = !meta.caption.empty() ? meta.caption : f->caption;
         const std::string copy = !meta.copyright.empty() ? meta.copyright : f->copyright;
         const std::string resolved = WatermarkRenderer::formatText(
-            m_ctrl.watermarkText(), f->captureTime, cap, copy, FileFilter::cameraOf(*f));
-        WatermarkRenderer::render(composed, m_ctrl.watermarkOptions(), resolved);
+            wmOpts.text, f->captureTime, cap, copy, FileFilter::cameraOf(*f));
+        WatermarkRenderer::render(composed, wmOpts, resolved);
         m_resolvedLbl->setText(resolved.empty() ? f->fileName() : ("\"" + resolved + "\""));
         hud += " • " + std::to_string(composed.width) + "x" + std::to_string(composed.height) + " (WYSIWYG)";
     }

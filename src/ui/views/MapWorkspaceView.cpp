@@ -1,4 +1,5 @@
 #include "ui/views/MapWorkspaceView.h"
+#include "ui/views/UiConstants.h"
 
 #include "common/I18n.h"
 #include "common/Utf8.h"
@@ -21,17 +22,22 @@ MapWorkspaceView::MapWorkspaceView(guik::ApplicationContext& app,
     , m_onRequestOpenExport(std::move(onRequestOpenExport)) {
     m_root = parent->emplaceChild<guik::Widget>(&app);
     m_root->style().flex_grow = 1.0f;
+    m_root->style().min_height = 0.0f;
+    m_root->style().min_width = 0.0f;
     m_root->style().direction = guik::FlexDirection::Row;
     m_root->setVisible(false);
 
     // --- Left: Toolbar + Full-Canvas Map + Bottom Filmstrip ------------------
     auto* leftCol = m_root->emplaceChild<guik::Widget>(&app);
     leftCol->style().flex_grow = 1.0f;
+    leftCol->style().min_height = 0.0f;
+    leftCol->style().min_width = 0.0f;
     leftCol->style().direction = guik::FlexDirection::Column;
 
     auto* header = leftCol->emplaceChild<guik::Container>(&app);
     header->setVariant(guik::ContainerVariant::Surface);
     header->style().height = 42.0f;
+    header->style().flex_shrink = 0.0f;
     header->style().direction = guik::FlexDirection::Row;
     header->style().align_items = guik::AlignItems::Center;
     header->style().padding = {4.0f, 12.0f, 4.0f, 14.0f};
@@ -61,23 +67,40 @@ MapWorkspaceView::MapWorkspaceView(guik::ApplicationContext& app,
 
     m_map = leftCol->emplaceChild<guik::MapView>(&app);
     m_map->style().flex_grow = 1.0f;
-    m_provider = std::make_shared<OsmTileProvider>(app, m_ctrl.mapCacheDirectory(), [this]() {
-        if (m_win) m_win->requestRepaint();
-    });
+    m_map->style().min_height = 0.0f;
+    m_provider = std::make_shared<OsmTileProvider>(
+        app, m_ctrl.mapCacheDirectory(),
+        [this, alive = m_alive]() {
+            if (!alive || !alive->load(std::memory_order_acquire)) return;
+            if (m_map) m_map->markVisualDirty();
+            if (m_win) m_win->requestRepaint();
+        });
     m_map->setTileProvider(m_provider);
     m_map->setAttributionText("© OpenStreetMap contributors");
     m_map->onMapClicked.connect([this](double lat, double lon) {
         m_ctrl.setPin(lat, lon);
     });
+    m_map->onDropPinDragged.connect([this](double lat, double lon) {
+        m_ctrl.setPin(lat, lon, true);
+    });
+    m_map->onMarkerClicked.connect([this](double lat, double lon) {
+        m_ctrl.selectFilesAtMarker(lat, lon);
+    });
 
-    m_filmstrip = leftCol->emplaceChild<guik::Filmstrip>(&app);
+    m_filmstrip = leftCol->emplaceChild<guik::ThumbnailGrid>(&app);
+    m_filmstrip->setLayoutMode(guik::ThumbnailLayoutMode::Filmstrip);
+    m_filmstrip->setMultiSelectEnabled(true);
     m_filmstrip->style().height = 104.0f;
-    m_filmstrip->setItemSize(96.0f, 84.0f);
-    m_filmstrip->onSelectionChanged.connect([this](uint64_t id) {
-        m_ctrl.setSelectedFileId(id);
-        if (auto* model = m_ctrl.fileModel()) {
-            if (const auto pos = model->effectivePositionForId(id); pos && pos->isValid()) {
-                m_map->setCenter(pos->latitude, pos->longitude, std::max(13.0, m_map->zoomLevel()));
+    m_filmstrip->style().flex_shrink = 0.0f;
+    m_filmstrip->setCellSize(96.0f, 84.0f);
+    m_filmstrip->onMultiSelectionChanged.connect([this](const std::vector<uint64_t>& ids) {
+        const uint64_t primary = m_filmstrip ? m_filmstrip->selectedId() : 0;
+        m_ctrl.setSelectedFileIds(ids, primary);
+        if (primary != 0) {
+            if (auto* model = m_ctrl.fileModel()) {
+                if (const auto pos = model->effectivePositionForId(primary); pos && pos->isValid()) {
+                    m_map->setCenter(pos->latitude, pos->longitude, std::max(13.0, m_map->zoomLevel()));
+                }
             }
         }
     });
@@ -91,11 +114,14 @@ MapWorkspaceView::MapWorkspaceView(guik::ApplicationContext& app,
     // --- Right: Dedicated Location Inspector ---------------------------------
     auto* rightPanel = m_root->emplaceChild<guik::Container>(&app);
     rightPanel->setVariant(guik::ContainerVariant::Surface);
-    rightPanel->style().width = 348.0f;
+    rightPanel->style().width = ui::kInspectorPanelWidth;
+    rightPanel->style().min_height = 0.0f;
     rightPanel->style().direction = guik::FlexDirection::Column;
 
     auto* scroll = rightPanel->emplaceChild<guik::ScrollView>(&app);
     scroll->style().flex_grow = 1.0f;
+    scroll->style().min_height = 0.0f;
+    scroll->style().min_width = 0.0f;
     scroll->style().direction = guik::FlexDirection::Column;
     scroll->style().padding = guik::Insets::all(14.0f);
     scroll->style().gap = 10.0f;
@@ -108,11 +134,16 @@ MapWorkspaceView::MapWorkspaceView(guik::ApplicationContext& app,
     m_geoModeSeg->style().height = 30.0f;
     m_geoModeSeg->onSelectionChanged.connect([this](size_t idx) {
         if (m_syncing) return;
-        static constexpr int kMap[4] = {
-            AppController::GeoNone, AppController::GeoNeighbours,
-            AppController::GeoTrackLog, AppController::GeoManual
+        static constexpr int kMap[3] = {
+            AppController::GeoNone, AppController::GeoTrackLog, AppController::GeoManual
         };
-        m_ctrl.setGeoMode(kMap[idx % 4]);
+        m_ctrl.setGeoMode(kMap[idx % 3]);
+    });
+
+    m_neighboursBtn = scroll->emplaceChild<guik::Button>("", guik::ButtonVariant::Outline, &app);
+    m_neighboursBtn->style().height = 30.0f;
+    m_neighboursBtn->onClick.connect([this]() {
+        m_ctrl.setGeoMode(AppController::GeoNeighbours);
     });
 
     m_trackPicker = scroll->emplaceChild<guik::PathPicker>("", &app);
@@ -129,6 +160,11 @@ MapWorkspaceView::MapWorkspaceView(guik::ApplicationContext& app,
             });
     });
 
+    m_chkUnlimitedTime = scroll->emplaceChild<guik::Checkbox>("", &app);
+    m_chkUnlimitedTime->onValueChanged.connect([this](guik::CheckState st) {
+        if (!m_syncing) m_ctrl.setGeoUnlimitedTime(st == guik::CheckState::Checked);
+    });
+
     m_tolPane = scroll->emplaceChild<guik::Widget>(&app);
     m_tolPane->style().direction = guik::FlexDirection::Row;
     m_tolPane->style().gap = 8.0f;
@@ -138,9 +174,9 @@ MapWorkspaceView::MapWorkspaceView(guik::ApplicationContext& app,
     interpCol->style().flex_grow = 1.0f;
     interpCol->style().gap = 4.0f;
     m_interpLbl = interpCol->emplaceChild<guik::Label>("", &app);
-    m_interpLbl->setFontSize(11.0f);
+    m_interpLbl->setRole(guik::TextRole::FieldLabel);
     m_interpLbl->setMuted(true);
-    m_interpLbl->style().height = 16.0f;
+    m_interpLbl->style().height = 18.0f;
     m_interpMin = interpCol->emplaceChild<guik::InputStepper>(&app);
     m_interpMin->setRange(5.0, 1440.0, 5.0);
     m_interpMin->setValue(30.0, false);
@@ -155,9 +191,9 @@ MapWorkspaceView::MapWorkspaceView(guik::ApplicationContext& app,
     extrapCol->style().flex_grow = 1.0f;
     extrapCol->style().gap = 4.0f;
     m_extrapLbl = extrapCol->emplaceChild<guik::Label>("", &app);
-    m_extrapLbl->setFontSize(11.0f);
+    m_extrapLbl->setRole(guik::TextRole::FieldLabel);
     m_extrapLbl->setMuted(true);
-    m_extrapLbl->style().height = 16.0f;
+    m_extrapLbl->style().height = 18.0f;
     m_extrapMin = extrapCol->emplaceChild<guik::InputStepper>(&app);
     m_extrapMin->setRange(0.0, 1440.0, 5.0);
     m_extrapMin->setValue(30.0, false);
@@ -167,49 +203,44 @@ MapWorkspaceView::MapWorkspaceView(guik::ApplicationContext& app,
         if (!m_syncing) m_ctrl.setGeoMaxExtrapolationSecs(static_cast<int>(std::round(v)) * 60);
     });
 
-    m_pinTargetPane = scroll->emplaceChild<guik::Widget>(&app);
-    m_pinTargetPane->style().direction = guik::FlexDirection::Column;
-    m_pinTargetPane->style().gap = 4.0f;
-    m_pinTargetLbl = m_pinTargetPane->emplaceChild<guik::Label>("", &app);
-    m_pinTargetLbl->setFontSize(11.5f);
-    m_pinTargetLbl->setMuted(true);
-    m_pinTargetLbl->style().height = 16.0f;
-    m_pinTargetSeg = m_pinTargetPane->emplaceChild<guik::SegmentedButton>(&app);
-    m_pinTargetSeg->style().height = 28.0f;
-    m_pinTargetSeg->onSelectionChanged.connect([this](size_t idx) {
-        if (!m_syncing) m_ctrl.setPinTarget(static_cast<int>(idx));
-    });
-
     m_chkPlaceNames = scroll->emplaceChild<guik::Checkbox>("", &app);
     m_chkPlaceNames->onValueChanged.connect([this](guik::CheckState st) {
         if (!m_syncing) m_ctrl.setShowPlaceNames(st == guik::CheckState::Checked);
+    });
+
+    m_stripGpsBtn = scroll->emplaceChild<guik::Button>("", guik::ButtonVariant::Outline, &app);
+    m_stripGpsBtn->style().height = 30.0f;
+    m_stripGpsBtn->onClick.connect([this]() {
+        m_ctrl.stripGpsFromMap();
     });
 
     m_hintLbl = scroll->emplaceChild<guik::Label>("", &app);
     m_hintLbl->setFontSize(12.0f);
     m_hintLbl->setMuted(true);
     m_hintLbl->setWordWrap(true);
-    m_hintLbl->style().height = 38.0f;
 
     m_geoStatusLbl = scroll->emplaceChild<guik::Label>("", &app);
     m_geoStatusLbl->setFontSize(12.0f);
     m_geoStatusLbl->setMuted(true);
     m_geoStatusLbl->setWordWrap(true);
-    m_geoStatusLbl->style().height = 42.0f;
 
     auto* footer = rightPanel->emplaceChild<guik::Container>(&app);
     footer->setVariant(guik::ContainerVariant::Elevated);
     footer->style().direction = guik::FlexDirection::Column;
-    footer->style().padding = {10.0f, 12.0f, 12.0f, 12.0f};
-    footer->style().gap = 8.0f;
+    footer->style().flex_shrink = 0.0f;
+    footer->style().padding = {
+        ui::kActionFooterPadTop, ui::kActionFooterPadSide,
+        ui::kActionFooterPadBottom, ui::kActionFooterPadSide
+    };
+    footer->style().gap = ui::kActionFooterGap;
 
     m_summaryLbl = footer->emplaceChild<guik::Label>("", &app);
     m_summaryLbl->setFontSize(12.0f);
     m_summaryLbl->setWordWrap(true);
     m_summaryLbl->setMuted(true);
-    m_summaryLbl->style().height = 38.0f;
 
     m_reviewExportBtn = footer->emplaceChild<guik::Button>("", guik::ButtonVariant::Primary, &app);
+    m_reviewExportBtn->style().height = ui::kActionFooterButtonHeight;
     m_reviewExportBtn->onClick.connect([this]() {
         if (m_onRequestOpenExport) m_onRequestOpenExport();
     });
@@ -225,21 +256,17 @@ void MapWorkspaceView::refreshTexts() {
     m_secTitleLbl->setText(tr("OptionsColumn", "Location"));
     m_geoModeSeg->setSegments({
         tr("LocationSection", "Off"),
-        tr("LocationSection", "Neighbours"),
         tr("LocationSection", "Track"),
         tr("LocationSection", "Pin"),
     });
+    m_neighboursBtn->setLabel(tr("LocationSection", "Neighbours"));
     m_trackPicker->setPlaceholder(tr("LocationSection", "no track chosen"));
     m_trackPicker->setButtonLabel(tr("LocationSection", "Choose…"));
     m_interpLbl->setText(tr("LocationSection", "Max gap (interp.)"));
     m_extrapLbl->setText(tr("LocationSection", "Max beyond ends"));
-    m_pinTargetLbl->setText(tr("LocationSection", "Apply pin to"));
-    m_pinTargetSeg->setSegments({
-        tr("LocationSection", "Missing GPS"),
-        tr("LocationSection", "Selected"),
-        tr("LocationSection", "All files"),
-    });
+    m_chkUnlimitedTime->setLabel(tr("LocationSection", "Unlimited time window"));
     m_chkPlaceNames->setLabel(tr("LocationSection", "Show place names (offline)"));
+    m_stripGpsBtn->setLabel(tr("LocationSection", "Remove GPS"));
     m_hintLbl->setText(tr("MapWorkspace", "Click anywhere on the map to place a manual GPS pin."));
     m_reviewExportBtn->setLabel(tr("OptionsColumn", "Review & Export →"));
     m_syncing = false;
@@ -269,7 +296,7 @@ void MapWorkspaceView::rebuildFilmstrip() {
             it.badge_bg = tok.color.accent.primary;
             it.badge_fg = tok.color.accent.on_primary;
         }
-        const auto cached = m_thumbCache.lookupOrRequest(td.id, i < 16 ? td.path : std::string{});
+        const auto cached = m_thumbCache.lookupOrRequest(td.id, i < ui::kInitialThumbPrefetch ? td.path : std::string{});
         it.texture = cached.texture;
         it.texture_size = cached.pixelSize;
 
@@ -277,12 +304,12 @@ void MapWorkspaceView::rebuildFilmstrip() {
         items.push_back(std::move(it));
     }
     m_filmstrip->setItems(std::move(items));
-    m_filmstrip->setSelectedId(m_ctrl.selectedFileId(), false);
+    m_filmstrip->setSelectedIds(m_ctrl.selectedFileIds(), m_ctrl.selectedFileId(), false);
 }
 
 void MapWorkspaceView::syncSelection() {
     if (m_filmstrip) {
-        m_filmstrip->setSelectedId(m_ctrl.selectedFileId(), false);
+        m_filmstrip->setSelectedIds(m_ctrl.selectedFileIds(), m_ctrl.selectedFileId(), false);
         m_filmstrip->scrollToId(m_ctrl.selectedFileId());
     }
 }
@@ -317,6 +344,16 @@ void MapWorkspaceView::syncFromController() {
     }
     m_map->setMarkers(std::move(markers));
 
+    const auto& rawRoute = m_ctrl.mapRoutePoints();
+    std::vector<guik::GeoRoutePoint> routePts;
+    routePts.reserve(rawRoute.size());
+    for (const auto& pt : rawRoute) {
+        if (pt.isValid()) {
+            routePts.push_back(guik::GeoRoutePoint{pt.latitude, pt.longitude});
+        }
+    }
+    m_map->setRoutePath(std::move(routePts), m_ctrl.mapRouteDashed());
+
     if (m_ctrl.hasPin()) {
         const std::string place = m_ctrl.pinPlaceName();
         char coords[64];
@@ -325,6 +362,22 @@ void MapWorkspaceView::syncFromController() {
                                        m_ctrl.pinLatitude(), m_ctrl.pinLongitude()});
         m_pinLbl->setText(place.empty() ? std::string(coords) : (place + " (" + coords + ")"));
         m_clearPinBtn->setVisible(true);
+    } else if (m_ctrl.selectedFileId() != 0) {
+        m_map->setDropPin(std::nullopt);
+        m_clearPinBtn->setVisible(false);
+        std::string resolvedText;
+        if (auto* model = m_ctrl.fileModel()) {
+            if (const auto pos = model->effectivePositionForId(m_ctrl.selectedFileId());
+                pos && pos->isValid()) {
+                const std::string place = model->placeNameFor(*pos);
+                char coords[64];
+                std::snprintf(coords, sizeof(coords), "%.5f, %.5f", pos->latitude, pos->longitude);
+                resolvedText = place.empty() ? std::string(coords) : (place + " (" + coords + ")");
+            }
+        }
+        m_pinLbl->setText(resolvedText.empty()
+                              ? tr("MapPanel", "Click the map to place a manual GPS pin")
+                              : resolvedText);
     } else {
         m_map->setDropPin(std::nullopt);
         m_pinLbl->setText(tr("MapPanel", "Click the map to place a manual GPS pin"));
@@ -338,17 +391,28 @@ void MapWorkspaceView::syncFromController() {
         }
     }
 
-    static constexpr size_t kRevGeo[4] = {0, 2, 1, 3};
-    m_geoModeSeg->setSelectedIndex(kRevGeo[m_ctrl.geoMode() % 4], false);
-    m_trackPicker->setVisible(m_ctrl.geoMode() == AppController::GeoTrackLog);
+    const int gm = m_ctrl.geoMode();
+    if (gm == AppController::GeoNeighbours) {
+        m_geoModeSeg->clearSelection(false);
+        m_neighboursBtn->setVariant(guik::ButtonVariant::Primary);
+    } else {
+        m_neighboursBtn->setVariant(guik::ButtonVariant::Outline);
+        size_t segIdx = 0;
+        if (gm == AppController::GeoTrackLog) segIdx = 1;
+        else if (gm == AppController::GeoManual) segIdx = 2;
+        m_geoModeSeg->setSelectedIndex(segIdx, false);
+    }
+    m_trackPicker->setVisible(gm == AppController::GeoTrackLog);
     m_trackPicker->setPath(m_ctrl.trackFile(), false);
-    const bool showTol = (m_ctrl.geoMode() == AppController::GeoTrackLog ||
-                          m_ctrl.geoMode() == AppController::GeoNeighbours);
+    const bool isNeighbours = (gm == AppController::GeoNeighbours);
+    const bool unlimited = m_ctrl.geoUnlimitedTime();
+    m_chkUnlimitedTime->setVisible(isNeighbours);
+    m_chkUnlimitedTime->setCheckState(
+        unlimited ? guik::CheckState::Checked : guik::CheckState::Unchecked, false);
+    const bool showTol = (gm == AppController::GeoTrackLog || (isNeighbours && !unlimited));
     m_tolPane->setVisible(showTol);
     m_interpMin->setValue(std::round(m_ctrl.geoMaxInterpolationSecs() / 60.0), false);
     m_extrapMin->setValue(std::round(m_ctrl.geoMaxExtrapolationSecs() / 60.0), false);
-    m_pinTargetPane->setVisible(m_ctrl.geoMode() == AppController::GeoManual);
-    m_pinTargetSeg->setSelectedIndex(static_cast<size_t>(std::clamp(m_ctrl.pinTarget(), 0, 2)), false);
     m_chkPlaceNames->setCheckState(m_ctrl.showPlaceNames() ? guik::CheckState::Checked : guik::CheckState::Unchecked, false);
 
     const std::string geoSt = m_ctrl.geoStatus();
@@ -356,9 +420,14 @@ void MapWorkspaceView::syncFromController() {
     m_geoStatusLbl->setVisible(!geoSt.empty());
 
     m_summaryLbl->setText(m_ctrl.summaryText());
+    m_stripGpsBtn->setEnabled(m_ctrl.hasFiles());
     m_reviewExportBtn->setEnabled(m_ctrl.hasFiles());
 
     m_syncing = false;
+}
+
+MapWorkspaceView::~MapWorkspaceView() {
+    if (m_alive) m_alive->store(false, std::memory_order_release);
 }
 
 }  // namespace ege

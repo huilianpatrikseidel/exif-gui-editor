@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <string>
 #include <vector>
 
@@ -15,6 +16,12 @@ public:
         // ExifTool's own GeoMaxIntSecs / GeoMaxExtSecs defaults.
         int maxInterpolationSecs = 1800;
         int maxExtrapolationSecs = 1800;
+        bool unlimitedTimeWindow = false;
+    };
+
+    struct IndexedAnchor {
+        GeoPoint point;
+        size_t order = 0;
     };
 
     struct Result {
@@ -28,4 +35,11 @@ public:
     static Result resolve(const std::vector<GeoPoint>& anchors, const ege::DateTime& when);
     static Result resolve(const std::vector<GeoPoint>& anchors, const ege::DateTime& when,
                           const Options& options);
+
+    // Neighbours resolution: uses effective timestamps when available and falls back
+    // to gallery sequence order when timestamps match or are missing.
+    static Result resolveIndexed(const std::vector<IndexedAnchor>& anchors,
+                                 const ege::DateTime& when,
+                                 size_t order,
+                                 const Options& options);
 };

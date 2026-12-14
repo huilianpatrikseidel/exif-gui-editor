@@ -7,6 +7,7 @@
 #include "ui/AppController.h"
 #include "ui/UiDispatcher.h"
 #include "ui/views/MainWindow.h"
+#include "ui/views/UiConstants.h"
 
 #include <string>
 #include <vector>
@@ -57,14 +58,20 @@ int main(int argc, char** argv) {
     // 2. Boot Gauderio UI Kit with GPU SDF Renderer (D3D11 on Windows)
     const std::string savedTheme = AppSettings::instance().theme();
     const bool startDark = (savedTheme == "dark") ||
-                           (savedTheme == "system" && guik::Win32WindowChrome::systemPrefersDark());
+                           (savedTheme == "system" && guik::Platform::systemPrefersDark());
 
     guik::ApplicationContext app({
         .initial_theme = startDark ? guik::ThemePreset::DarkStudio
                                    : guik::ThemePreset::LightDaylight,
         .headless = false,
     });
-    app.theme().setAccentColor(guik::Color::fromHex("#2B64EB"));
+    app.theme().setAccentColor(guik::Color::fromHex(ege::ui::kBrandAccentHex));
+    if (const std::string savedApp = AppSettings::instance().appearanceJson(); !savedApp.empty()) {
+        app.theme().fromJson(savedApp);
+        app.theme().setAccentColor(guik::Color::fromHex(ege::ui::kBrandAccentHex));
+        app.theme().setPreset(
+            startDark ? guik::ThemePreset::DarkStudio : guik::ThemePreset::LightDaylight, false);
+    }
     app.setRenderer(guik::createDefaultRenderer(false));
 
     // 3. Wire C++20 AppController + MainWindow

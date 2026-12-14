@@ -37,7 +37,7 @@ plan was not needed on Windows and has not been written.
 Freshly written binaries are scanned by the antivirus on first execution: a run that
 normally takes one second can take four minutes and can fail outright during loader init.
 Not a code problem and not fixable from here, but it has already cost one debugging
-session — hence the note in [../../CLAUDE.md](../../CLAUDE.md).
+session — hence the note in [../../CONTRIBUTING.md](../../CONTRIBUTING.md).
 
 ## Pre-flight tolerates a mixed stco/co64 file
 

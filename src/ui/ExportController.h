@@ -30,6 +30,7 @@ public:
     void cancel();
 
     guik::Signal<int, int, const std::string&> onProgress;
+    guik::Signal<const std::string&, double> onSubProgress;
     guik::Signal<const BatchRunner::Outcome&> onFileFinished;
     guik::Signal<int, int, bool> onFinished;
     guik::Signal<const std::string&> onFailedToStart;

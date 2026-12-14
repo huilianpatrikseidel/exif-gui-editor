@@ -25,8 +25,11 @@ private:
 
     guik::Container* m_bar = nullptr;
     guik::SegmentedButton* m_kindsSeg = nullptr;
+    guik::SegmentedButton* m_gpsSeg = nullptr;
     guik::DropdownList* m_cameraDrop = nullptr;
     guik::Textbox* m_searchBox = nullptr;
+    guik::DropdownList* m_sortDrop = nullptr;
+    guik::Button* m_sortDirBtn = nullptr;
     guik::Button* m_dateBtn = nullptr;
     guik::Button* m_clearBtn = nullptr;
     guik::Label* m_statusLbl = nullptr;
@@ -36,7 +39,6 @@ private:
     guik::SegmentedButton* m_dateTargetSeg = nullptr;
     guik::CalendarPicker* m_calendar = nullptr;
     guik::Label* m_rangeLbl = nullptr;
-    bool m_editingToDate = false;
 
     std::vector<std::string> m_cameraOptions;
     bool m_syncing = false;

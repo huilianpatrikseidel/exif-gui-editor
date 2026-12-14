@@ -1,6 +1,8 @@
 #include <catch2/catch_all.hpp>
 
 #include "common/Utf8.h"
+#include "core/MediaFile.h"
+#include "core/TagRecipe.h"
 #include "exiftool/ExifToolCommand.h"
 #include "exiftool/ExifToolLocator.h"
 #include "exiftool/ExifToolSession.h"
@@ -74,4 +76,36 @@ TEST_CASE("ExifToolSession runs persistent commands and handles UTF-8 accented p
 
     session.stop();
     CHECK_FALSE(session.isRunning());
+}
+
+TEST_CASE("TagRecipe writes OffsetTimeOriginal and numeric Orientation#= cleanly via ExifTool", "[exiftool][integration]") {
+    const std::string exe = ege_test::exifToolForTests();
+    if (exe.empty()) SKIP("ExifTool binary not available");
+
+    ege_test::TempDir tmp;
+    const std::string jpgPath = tmp.filePath("orient_tz.jpg");
+    REQUIRE(ege_test::writeBlankJpeg(jpgPath));
+
+    MediaFile photo;
+    photo.path = jpgPath;
+    photo.kind = MediaFile::Kind::Photo;
+
+    TagRecipe::Options opts;
+    opts.metadata.timeZoneOffset = "-03:00";
+    opts.metadata.exifOrientation = 6;
+
+    ExifToolSession session;
+    REQUIRE(session.start(exe));
+    const auto wr = session.run(TagRecipe::forFile(photo, ege::DateTime{}, opts));
+    INFO("stderr: " << wr.stdErr);
+    REQUIRE(wr.ok);
+
+    ExifToolCommand rdCmd;
+    rdCmd.json().add("-n").tag("OffsetTimeOriginal").tag("Orientation").addFile(jpgPath);
+    const auto rd = session.run(rdCmd);
+    REQUIRE(rd.ok);
+    REQUIRE(rd.json.is_array());
+    REQUIRE(rd.json.size() == 1);
+    CHECK(rd.json[0].value("OffsetTimeOriginal", "") == "-03:00");
+    CHECK(rd.json[0].value("Orientation", 0) == 6);
 }

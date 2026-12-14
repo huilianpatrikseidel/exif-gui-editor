@@ -1,7 +1,10 @@
 #pragma once
 
+#include <atomic>
+#include <cstdint>
 #include <functional>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -52,12 +55,19 @@ public:
 
     bool start(const std::string& executable, std::string* error = nullptr);
     void stop();
+    void requestAbort();
+    [[nodiscard]] bool isAborted() const noexcept { return m_abortRequested.load(std::memory_order_acquire); }
 
     [[nodiscard]] bool isRunning() const;
     [[nodiscard]] std::string executable() const { return m_executable; }
 
-    // Synchronous: blocks until ExifTool prints the matching sentinel or times out.
-    ExifToolResult run(const ExifToolCommand& command, int timeoutMs = 0);
+    using ByteProgressProbe = std::function<int64_t()>;
+
+    // Synchronous: blocks until ExifTool prints the matching sentinel, is aborted,
+    // or exceeds inactivity timeoutMs (reset whenever stdout/stderr or byteProgressProbe advances).
+    ExifToolResult run(const ExifToolCommand& command,
+                       int timeoutMs = 0,
+                       const ByteProgressProbe& byteProgressProbe = {});
 
     static int defaultTimeoutMs();
 
@@ -67,7 +77,9 @@ public:
 private:
     ExifToolResult transportFailure(const std::string& reason);
 
+    mutable std::mutex m_processMutex;
     std::unique_ptr<ege::Subprocess> m_process;
     std::string m_executable;
+    std::atomic_bool m_abortRequested{false};
     int m_sequence = 0;
 };

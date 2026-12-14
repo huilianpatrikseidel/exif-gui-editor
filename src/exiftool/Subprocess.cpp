@@ -1,7 +1,9 @@
 #include "exiftool/Subprocess.h"
 #include "common/Utf8.h"
 
+#include <atomic>
 #include <chrono>
+#include <mutex>
 #include <thread>
 
 #if defined(_WIN32)
@@ -107,6 +109,9 @@ void drainWinPipe(HANDLE hPipe, std::string& dest) {
 }  // namespace
 
 struct Subprocess::Impl {
+    std::mutex handleMutex;
+    std::atomic_bool abortRequested{false};
+    HANDLE hJob = nullptr;
     HANDLE hProcess = nullptr;
     HANDLE hStdinWrite = nullptr;
     HANDLE hStdoutRead = nullptr;
@@ -116,10 +121,12 @@ struct Subprocess::Impl {
     mutable bool normalExit = true;
 
     void closeAllHandles() {
+        std::lock_guard lock(handleMutex);
         if (hStdinWrite) { CloseHandle(hStdinWrite); hStdinWrite = nullptr; }
         if (hStdoutRead) { CloseHandle(hStdoutRead); hStdoutRead = nullptr; }
         if (hStderrRead) { CloseHandle(hStderrRead); hStderrRead = nullptr; }
         if (hProcess) { CloseHandle(hProcess); hProcess = nullptr; }
+        if (hJob) { CloseHandle(hJob); hJob = nullptr; }
     }
 
     void pollExitLocked() const {
@@ -148,6 +155,7 @@ Subprocess::~Subprocess() {
 bool Subprocess::start(const std::string& executable,
                        const std::vector<std::string>& args,
                        std::string* error) {
+    m_impl->abortRequested.store(false, std::memory_order_release);
     m_impl->closeAllHandles();
     m_impl->exited = false;
     m_impl->exitCode = -1;
@@ -226,14 +234,24 @@ bool Subprocess::start(const std::string& executable,
     }
 
     CloseHandle(pi.hThread);
-    m_impl->hProcess = pi.hProcess;
-    m_impl->hStdinWrite = stdinWrite;
-    m_impl->hStdoutRead = stdoutRead;
-    m_impl->hStderrRead = stderrRead;
 
-    // Bind child to Job Object so OS terminates exiftool even if parent crashes
-    if (HANDLE job = getOrphanGuardJobObject()) {
-        AssignProcessToJobObject(job, m_impl->hProcess);
+    HANDLE perProcJob = CreateJobObjectW(nullptr, nullptr);
+    if (perProcJob) {
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION jinfo = {};
+        jinfo.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        SetInformationJobObject(perProcJob, JobObjectExtendedLimitInformation, &jinfo, sizeof(jinfo));
+        AssignProcessToJobObject(perProcJob, pi.hProcess);
+    } else if (HANDLE globalJob = getOrphanGuardJobObject()) {
+        AssignProcessToJobObject(globalJob, pi.hProcess);
+    }
+
+    {
+        std::lock_guard lock(m_impl->handleMutex);
+        m_impl->hJob = perProcJob;
+        m_impl->hProcess = pi.hProcess;
+        m_impl->hStdinWrite = stdinWrite;
+        m_impl->hStdoutRead = stdoutRead;
+        m_impl->hStderrRead = stderrRead;
     }
 
     return true;
@@ -303,9 +321,22 @@ bool Subprocess::waitForFinished(int timeoutMs) {
 }
 
 void Subprocess::kill() {
+    std::lock_guard lock(m_impl->handleMutex);
+    if (m_impl->hJob) {
+        TerminateJobObject(m_impl->hJob, 1);
+    }
     if (m_impl->hProcess) {
         TerminateProcess(m_impl->hProcess, 1);
     }
+}
+
+void Subprocess::requestAbort() {
+    m_impl->abortRequested.store(true, std::memory_order_release);
+    kill();
+}
+
+bool Subprocess::isAbortRequested() const noexcept {
+    return m_impl->abortRequested.load(std::memory_order_acquire);
 }
 
 int Subprocess::exitCode() const {
@@ -341,6 +372,8 @@ void drainPosixFd(int fd, std::string& dest) {
 }  // namespace
 
 struct Subprocess::Impl {
+    std::mutex handleMutex;
+    std::atomic_bool abortRequested{false};
     pid_t pid = -1;
     int stdinFd = -1;
     int stdoutFd = -1;
@@ -350,6 +383,7 @@ struct Subprocess::Impl {
     mutable bool normalExit = true;
 
     void closeAll() {
+        std::lock_guard lock(handleMutex);
         if (stdinFd >= 0) { ::close(stdinFd); stdinFd = -1; }
         if (stdoutFd >= 0) { ::close(stdoutFd); stdoutFd = -1; }
         if (stderrFd >= 0) { ::close(stderrFd); stderrFd = -1; }
@@ -386,6 +420,7 @@ Subprocess::~Subprocess() {
 bool Subprocess::start(const std::string& executable,
                        const std::vector<std::string>& args,
                        std::string* error) {
+    m_impl->abortRequested.store(false, std::memory_order_release);
     m_impl->closeAll();
     m_impl->pid = -1;
     m_impl->exited = false;
@@ -413,6 +448,7 @@ bool Subprocess::start(const std::string& executable,
     }
 
     if (pid == 0) {
+        ::setpgid(0, 0);
 #if defined(__linux__)
         prctl(PR_SET_PDEATHSIG, SIGTERM);
 #endif
@@ -499,9 +535,20 @@ bool Subprocess::waitForFinished(int timeoutMs) {
 }
 
 void Subprocess::kill() {
+    std::lock_guard lock(m_impl->handleMutex);
     if (m_impl->pid > 0 && !m_impl->exited) {
+        ::kill(-m_impl->pid, SIGKILL);
         ::kill(m_impl->pid, SIGKILL);
     }
+}
+
+void Subprocess::requestAbort() {
+    m_impl->abortRequested.store(true, std::memory_order_release);
+    kill();
+}
+
+bool Subprocess::isAbortRequested() const noexcept {
+    return m_impl->abortRequested.load(std::memory_order_acquire);
 }
 
 int Subprocess::exitCode() const {

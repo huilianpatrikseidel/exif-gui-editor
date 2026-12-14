@@ -39,7 +39,7 @@ var
 begin
   if IsPrimary then
   begin
-    BtnBg := COLOR_PRIMARY_BLUE;
+    BtnBg := COLOR_PRIMARY_ACCENT;
     TxtColor := COLOR_TEXT_PRIMARY;
     IsBold := True;
   end
@@ -145,7 +145,7 @@ begin
     OutIcon.Caption := Chr(GlyphCode);
     OutIcon.Font.Name := GetFluentIconFont();
     OutIcon.Font.Size := 18;
-    OutIcon.Font.Color := COLOR_PRIMARY_BLUE;
+    OutIcon.Font.Color := COLOR_PRIMARY_ACCENT;
     OutIcon.Transparent := True;
     OutIcon.Cursor := crHand;
     OutIcon.OnClick := OnClickProc;
@@ -207,7 +207,7 @@ begin
   OutFill.SetBounds(0, 0, 0, OutTrack.Height);
   OutFill.ParentBackground := False;
   OutFill.ParentColor := False;
-  OutFill.Color := COLOR_PRIMARY_BLUE;
+  OutFill.Color := COLOR_PRIMARY_ACCENT;
   OutFill.BevelOuter := bvNone;
 
   Result := OutTrack;

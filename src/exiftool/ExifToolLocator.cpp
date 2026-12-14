@@ -34,7 +34,7 @@ std::string ExifToolLocator::queryVersion(const std::string& executable, std::st
     std::string startErr;
     if (!proc.start(executable, {"-ver"}, &startErr)) {
         if (error) {
-            *error = ege::arg2(ege::tr("QObject", "Could not start '%1': %2"),
+            *error = ege::arg2(ege::tr("ExifToolLocator", "Could not start '%1': %2"),
                                executable, startErr);
         }
         return {};
@@ -50,7 +50,7 @@ std::string ExifToolLocator::queryVersion(const std::string& executable, std::st
             proc.kill();
             proc.waitForFinished(2000);
             if (error) {
-                *error = ege::arg1(ege::tr("QObject", "'%1' did not answer -ver in time."),
+                *error = ege::arg1(ege::tr("ExifToolLocator", "'%1' did not answer -ver in time."),
                                    executable);
             }
             return {};
@@ -63,7 +63,7 @@ std::string ExifToolLocator::queryVersion(const std::string& executable, std::st
 
     if (!proc.exitedNormally() || proc.exitCode() != 0) {
         if (error) {
-            *error = ege::arg2(ege::tr("QObject", "'%1 -ver' exited with code %2."),
+            *error = ege::arg2(ege::tr("ExifToolLocator", "'%1 -ver' exited with code %2."),
                                executable, std::to_string(proc.exitCode()));
         }
         return {};
@@ -72,7 +72,7 @@ std::string ExifToolLocator::queryVersion(const std::string& executable, std::st
     const std::string version = ege::trim(out);
     if (version.empty()) {
         if (error) {
-            *error = ege::arg1(ege::tr("QObject", "'%1 -ver' produced no output."),
+            *error = ege::arg1(ege::tr("ExifToolLocator", "'%1 -ver' produced no output."),
                                executable);
         }
         return {};
@@ -88,20 +88,20 @@ ExifToolLocator::Result ExifToolLocator::locate(const std::string& configuredOve
 
     std::vector<Candidate> candidates;
     if (!configuredOverride.empty()) {
-        candidates.push_back({configuredOverride, ege::tr("QObject", "configured path")});
+        candidates.push_back({configuredOverride, ege::tr("ExifToolLocator", "configured path")});
     }
-    candidates.push_back({bundledPath(), ege::tr("QObject", "bundled copy")});
+    candidates.push_back({bundledPath(), ege::tr("ExifToolLocator", "bundled copy")});
 
     const std::string onPath = ege::findExecutableInPath(kExecutableName);
     if (!onPath.empty()) {
-        candidates.push_back({onPath, ege::tr("QObject", "PATH")});
+        candidates.push_back({onPath, ege::tr("ExifToolLocator", "PATH")});
     }
 
     std::vector<std::string> failures;
     for (const Candidate& candidate : candidates) {
         if (!ege::fileExists(candidate.path)) {
             failures.push_back(ege::arg2(
-                ege::tr("QObject", "%1: '%2' does not exist"),
+                ege::tr("ExifToolLocator", "%1: '%2' does not exist"),
                 candidate.label, candidate.path));
             continue;
         }
@@ -110,7 +110,7 @@ ExifToolLocator::Result ExifToolLocator::locate(const std::string& configuredOve
         const std::string version = queryVersion(candidate.path, &probeError);
         if (version.empty()) {
             failures.push_back(ege::arg2(
-                ege::tr("QObject", "%1: %2"), candidate.label, probeError));
+                ege::tr("ExifToolLocator", "%1: %2"), candidate.label, probeError));
             continue;
         }
 
@@ -124,7 +124,7 @@ ExifToolLocator::Result ExifToolLocator::locate(const std::string& configuredOve
         }
         if (numeric && numericVersion < minimumVersion()) {
             failures.push_back(ege::arg3(
-                ege::tr("QObject", "%1: version %2 is older than the required %3"),
+                ege::tr("ExifToolLocator", "%1: version %2 is older than the required %3"),
                 candidate.label, version, ege::formatDouble(minimumVersion(), 1)));
             continue;
         }
@@ -134,8 +134,8 @@ ExifToolLocator::Result ExifToolLocator::locate(const std::string& configuredOve
 
     Result result;
     result.error = failures.empty()
-        ? ege::tr("QObject", "No exiftool binary was found.")
-        : ege::arg1(ege::tr("QObject", "No usable exiftool binary was found:\n%1"),
+        ? ege::tr("ExifToolLocator", "No exiftool binary was found.")
+        : ege::arg1(ege::tr("ExifToolLocator", "No usable exiftool binary was found:\n%1"),
                     ege::join(failures, "\n"));
     return result;
 }

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -20,4 +21,8 @@ public:
 
     static std::vector<Plan> plan(const std::vector<MediaFile>& files,
                                   const DateChange& change);
+
+    static std::vector<Plan> planPerFile(const std::vector<MediaFile>& files,
+                                         const std::vector<DateChange>& changes,
+                                         const std::vector<uint64_t>& groupIds);
 };

@@ -2,7 +2,12 @@
 
 #include "common/Utf8.h"
 #include "imaging/ImageBuffer.h"
-#include "net/HttpClient.h"
+
+#include <guik/platform/http_client.hpp>
+
+#ifndef EGE_APP_VERSION
+#define EGE_APP_VERSION "1.0.0"
+#endif
 
 #include <fstream>
 #include <limits>
@@ -94,11 +99,14 @@ void OsmTileProvider::requestTile(int z, int x, int y) {
 
             if (tok.isCancelled()) return;
 
-            // 2. Fetch over HTTPS using native OS HTTP stack
+            // 2. Fetch over HTTPS using GUIK native OS HTTP stack
             const std::string url = "https://tile.openstreetmap.org/" +
                 std::to_string(z) + "/" + std::to_string(x) + "/" + std::to_string(y) + ".png";
-            const HttpResponse resp = httpGet(
-                url, "ExifGuiEditor/2.0 (+https://github.com/hps-softwares/ExifGuiEditor)", 8000);
+            guik::HttpRequestOptions httpOpts;
+            httpOpts.user_agent = std::string("ExifGuiEditor/") + EGE_APP_VERSION +
+                " (+https://github.com/huilianpatrikseidel/exif-gui-editor)";
+            httpOpts.timeout_ms = 8000;
+            const guik::HttpResponse resp = guik::httpGet(url, httpOpts);
             if (!resp.ok()) return;
 
             *decoded = ImageBuffer::decodeFromMemory(resp.body.data(), resp.body.size(), false);

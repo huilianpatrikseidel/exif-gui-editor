@@ -1,0 +1,44 @@
+id: io.github.huilianpatrikseidel.ExifGuiEditor
+runtime: org.freedesktop.Platform
+runtime-version: '24.08'
+sdk: org.freedesktop.Sdk
+command: ExifGuiEditor
+finish-args:
+  - --share=ipc
+  - --socket=fallback-x11
+  - --socket=wayland
+  - --device=dri
+  - --share=network
+  - --filesystem=host
+
+cleanup:
+  - /include
+  - /lib/cmake
+  - /lib/pkgconfig
+  - '*.a'
+  - '*.la'
+
+modules:
+  - name: exiftool
+    buildsystem: simple
+    build-commands:
+      - perl Makefile.PL PREFIX=/app INSTALLDIRS=vendor
+      - make install
+    sources:
+      - type: archive
+        url: https://downloads.sourceforge.net/project/exiftool/Image-ExifTool-13.68.tar.gz
+        sha256: 5924f8d1c12f1ac2327eaa0fc59516506d3ae14fdaf5e691b025a0946c2453ef
+
+  - name: exif-gui-editor
+    buildsystem: cmake-ninja
+    config-opts:
+      - -DCMAKE_BUILD_TYPE=Release
+      - -DEGE_BUILD_TESTS=OFF
+      - -DEGE_BUILD_SHARED=ON
+      - -DEGE_GUIK_DIR=/run/build/exif-gui-editor/gauderio-ui-kit
+    sources:
+      - type: dir
+        path: ../..
+      - type: dir
+        path: ../../../gauderio-ui-kit
+        dest: gauderio-ui-kit

@@ -33,6 +33,7 @@ public:
 
     static Result inspect(const MediaFile& file);
     static SpaceCheck checkSpace(const std::vector<MediaFile>& files,
-                                 const std::string& destinationDirectory = {});
+                                 const std::string& destinationDirectory = {},
+                                 bool includeBackups = false);
     static std::string describe(Verdict verdict);
 };

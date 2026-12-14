@@ -32,7 +32,7 @@ disk until written):
 | 13.59 | `1 image files updated`, and the value reads back correctly |
 
 So passing `-api LargeFileSupport=1` on 13.59 changes nothing. It is kept as version
-pinning — see the invariant in [CLAUDE.md](../../CLAUDE.md) — not as a fix.
+pinning — see the invariant in [CONTRIBUTING.md](../../CONTRIBUTING.md) — not as a fix.
 
 ### Verified on the real file
 
@@ -47,7 +47,7 @@ from a single value with `-api QuickTimeUTC=1`:
 - All `QuickTime`, `Track*` and `Media*` dates landed on `23:30:10` UTC from a typed local
   `20:30:10` (UTC−3); `UserData` got `20:30:10-03:00`, XMP got `20:30:10`.
 - `QuickTime:ModifyDate` came out **consistent with `CreateDate`**. In the source file it
-  was three hours out of step — the defect described in [CLAUDE.md](../../CLAUDE.md).
+  was three hours out of step — the defect described in [CONTRIBUTING.md](../../CONTRIBUTING.md).
 - Output size byte-identical to the input, so `moov` did not grow and nothing shifted. The
   `stco` promotion hazard therefore never triggered; it remains a pre-flight case for files
   where `moov` does grow.
@@ -89,7 +89,7 @@ halfway through a multi-GB rewrite is not an acceptable way to discover it.
 ## Dates
 
 QuickTime stores `mvhd`, `tkhd` and `mdhd` times as UTC per the specification. XMP and the
-`UserData` atoms carry local time. See the invariant in [CLAUDE.md](../../CLAUDE.md) for
+`UserData` atoms carry local time. See the invariant in [CONTRIBUTING.md](../../CONTRIBUTING.md) for
 the measured example and what the app must do about it.
 
 API options that matter: `QuickTimeUTC` (default off), `WindowsLongPath` (default on when
@@ -128,7 +128,7 @@ QuickTime table, and the two writers disagree:
 
 `GeoTagRecipe` writes `UserData`, `Keys` and `ItemList`, which was confirmed against Google
 Photos, Samsung Gallery and Windows Photos — all three recognise the result. See the
-invariant in [CLAUDE.md](../../CLAUDE.md).
+invariant in [CONTRIBUTING.md](../../CONTRIBUTING.md).
 
 ISO-6709 conversion is handled by `ConvertISO6709` / `ConvInvISO6709`, so pass decimal
 degrees. **Two values only**: `"lat lon alt"` is rejected with

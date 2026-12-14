@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <string>
 
 #include <guik/guik.hpp>
@@ -13,10 +14,12 @@ namespace ege {
 class DialogsView {
 public:
     DialogsView(guik::ApplicationContext& app, guik::Window* win,
-                guik::Widget* overlayRoot, AppController& controller);
+                guik::Widget* overlayRoot, AppController& controller,
+                std::function<void()> onCheckUpdates = {});
 
     void openSettings();
     void openRenamePresets();
+    void openWorkflowPresets();
     void openExportConfirm();
     void syncExportProgress();
     void showAlert(const std::string& title, const std::string& message);
@@ -24,18 +27,21 @@ public:
 
 private:
     void rebuildPresetList();
+    void rebuildWorkflowList();
 
     guik::ApplicationContext& m_app;
     guik::Window* m_win = nullptr;
     AppController& m_ctrl;
+    std::function<void()> m_onCheckUpdates;
 
     // 1. Settings Dialog
     guik::Dialog* m_settingsDlg = nullptr;
-    guik::Label* m_themeLbl = nullptr;
-    guik::SegmentedButton* m_themeSeg = nullptr;
+    guik::AppearanceSettingsSection* m_appearance = nullptr;
     guik::Label* m_langLbl = nullptr;
     guik::DropdownList* m_langDrop = nullptr;
     guik::Checkbox* m_qtUtcChk = nullptr;
+    guik::Checkbox* m_autoUpdateChk = nullptr;
+    guik::Button* m_checkUpdateBtn = nullptr;
     guik::Label* m_exifLbl = nullptr;
     guik::PathPicker* m_exifPicker = nullptr;
     guik::Label* m_versionLbl = nullptr;
@@ -60,6 +66,18 @@ private:
 
     // 5. Alert / Summary Dialog
     guik::Dialog* m_alertDlg = nullptr;
+
+    // 6. Workflow Preset Manager Dialog
+    guik::Dialog* m_wfDlg = nullptr;
+    guik::Listbox* m_wfList = nullptr;
+    guik::Textbox* m_wfNameBox = nullptr;
+    guik::Checkbox* m_wfChkRename = nullptr;
+    guik::Checkbox* m_wfChkMeta = nullptr;
+    guik::Checkbox* m_wfChkPrivacy = nullptr;
+    guik::Checkbox* m_wfChkWatermark = nullptr;
+    guik::Button* m_wfSaveBtn = nullptr;
+    guik::Button* m_wfApplyBtn = nullptr;
+    guik::Button* m_wfDelBtn = nullptr;
 
     bool m_syncing = false;
 };

@@ -62,6 +62,11 @@ void ExportController::start(const std::string& exifToolPath,
                     onProgress.emit(index, total, path);
                 });
             };
+            cbs.onSubProgress = [this](const std::string& phase, double fraction) {
+                postToUi([this, phase, fraction]() {
+                    onSubProgress.emit(phase, fraction);
+                });
+            };
             cbs.onFileFinished = [this](const BatchRunner::Outcome& outcome) {
                 postToUi([this, outcome]() {
                     onFileFinished.emit(outcome);

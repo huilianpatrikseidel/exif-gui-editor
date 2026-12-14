@@ -1,14 +1,10 @@
 #pragma once
 
-#include <atomic>
-#include <condition_variable>
 #include <cstdint>
-#include <deque>
 #include <functional>
 #include <memory>
-#include <mutex>
+#include <optional>
 #include <string>
-#include <thread>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -29,7 +25,14 @@
 #include "geo/GeoResolver.h"
 #include "imaging/WatermarkRenderer.h"
 #include "ui/AppLibExport.h"
+#include "ui/FileEditState.h"
+#include "ui/FileEditStore.h"
+#include "ui/FileViewFilterSort.h"
 #include "ui/UiDispatcher.h"
+
+namespace ege {
+class MetadataBatchLoader;
+}
 
 struct APPLIB_EXPORT MapMarkerCluster {
     double latitude = 0.0;
@@ -81,17 +84,19 @@ public:
         bool blocked = false;
     };
 
+    using FileEditState = ege::FileEditState;
+
     explicit FileGridModel(ege::IUiDispatcher* dispatcher);
     ~FileGridModel();
 
     FileGridModel(const FileGridModel&) = delete;
     FileGridModel& operator=(const FileGridModel&) = delete;
 
-    // --- Rows & Filtered View (Invariant #9: uses exact same m_filter.accepts() as buildBatch) ---
+    // --- Rows & Filtered View (Invariant #9: uses exact same filter().accepts() as buildBatch) ---
     [[nodiscard]] size_t rowCount() const noexcept { return m_files.size(); }
-    [[nodiscard]] size_t visibleRowCount() const noexcept { return m_visibleRows.size(); }
+    [[nodiscard]] size_t visibleRowCount() const noexcept { return m_viewFilter.visibleRowCount(); }
     [[nodiscard]] size_t sourceRowForVisible(size_t visibleIdx) const noexcept {
-        return (visibleIdx < m_visibleRows.size()) ? m_visibleRows[visibleIdx] : 0;
+        return m_viewFilter.sourceRowForVisible(visibleIdx);
     }
     [[nodiscard]] TileViewData tileAtRow(size_t row) const;
     [[nodiscard]] TileViewData tileAtVisibleRow(size_t visibleIdx) const;
@@ -105,31 +110,74 @@ public:
     void clear();
     void cancelScan();
 
+    [[nodiscard]] const FileEditState* editStateForId(uint64_t id) const noexcept;
+    [[nodiscard]] const FileEditState* editStateAtRow(size_t row) const noexcept;
+    [[nodiscard]] const std::vector<FileEditState>& editStates() const noexcept {
+        return m_editStore.states();
+    }
+    [[nodiscard]] bool hasAnyGalleryEdits() const;
+    [[nodiscard]] bool hasAnyMapEdits() const;
+    [[nodiscard]] bool hasAnyWatermarkEdits() const;
+    [[nodiscard]] bool hasAnyRelativePlannedDateChange() const;
+
+    void setDateChangeForTargets(const DateChange& change, uint64_t groupId,
+                                 const std::vector<uint64_t>& targetIds = {});
+    size_t mutateDateChangesForTargets(
+        uint64_t groupId,
+        const std::vector<uint64_t>& targetIds,
+        const std::function<bool(size_t row, const MediaFile& file, DateChange& dc)>& mutator);
+    void setRenameMaskForTargets(const std::string& mask,
+                                 const std::vector<uint64_t>& targetIds = {});
+    void setMetadataChangeForTargets(const MetadataChange& change,
+                                     const std::vector<uint64_t>& targetIds = {});
+    void setPrivacyChangeForTargets(const PrivacyChange& change,
+                                    const std::vector<uint64_t>& targetIds = {});
+    void setWatermarkOptionsForTargets(const WatermarkRenderer::Options& options,
+                                       const std::vector<uint64_t>& targetIds = {});
+    void setGeoChangeForTargets(const GeoChange& change,
+                                const std::vector<uint64_t>& targetIds = {});
+    void applyGeoModeForTargets(const GeoChange& templateGeo,
+                                const std::vector<uint64_t>& targetIds = {});
+    void setGeoTimeBoundsForTargets(int maxInterpSecs,
+                                    int maxExtrapSecs,
+                                    bool unlimitedTimeWindow,
+                                    const std::vector<uint64_t>& targetIds = {});
+    void clearPinForTargets(const std::vector<uint64_t>& targetIds = {});
+    void resetAllEdits();
+
     void setDateChange(const DateChange& change);
-    [[nodiscard]] DateChange dateChange() const { return m_dateChange; }
+    [[nodiscard]] DateChange dateChange() const;
 
     void setRenameMask(const std::string& mask);
     [[nodiscard]] std::string renameMaskError() const;
 
     void setMetadataChange(const MetadataChange& change);
-    [[nodiscard]] MetadataChange metadataChange() const { return m_metadata; }
+    [[nodiscard]] MetadataChange metadataChange() const;
 
     void setPrivacyChange(const PrivacyChange& change);
-    [[nodiscard]] PrivacyChange privacyChange() const { return m_privacy; }
+    [[nodiscard]] PrivacyChange privacyChange() const;
 
     void setWatermarkOptions(const WatermarkRenderer::Options& options);
-    [[nodiscard]] WatermarkRenderer::Options watermarkOptions() const { return m_watermark; }
+    [[nodiscard]] WatermarkRenderer::Options watermarkOptions() const;
 
     void setFilter(const FileFilter& filter);
-    [[nodiscard]] FileFilter filter() const { return m_filter; }
+    [[nodiscard]] FileFilter filter() const { return m_viewFilter.filter(); }
     [[nodiscard]] int filteredOutCount() const;
+
+    void setSortOrder(const FileSortOrder& order);
+    [[nodiscard]] FileSortOrder sortOrder() const noexcept { return m_viewFilter.sortOrder(); }
 
     [[nodiscard]] std::vector<std::string> camerasPresent() const;
 
     void setGeoChange(const GeoChange& change);
     void refreshPlaces();
+    void restoreEditStates(std::vector<FileEditState> states);
+    void applyEditPatch(const std::vector<std::pair<size_t, FileEditState>>& patch);
 
     [[nodiscard]] std::vector<MapMarkerCluster> positionMarkers(int limit = 500) const;
+    [[nodiscard]] const std::vector<GeoPoint>& routePoints() const noexcept { return m_routePoints; }
+    [[nodiscard]] bool routeDashed() const noexcept { return m_routeDashed; }
+    [[nodiscard]] std::vector<uint64_t> visibleIdsAtPosition(double lat, double lon) const;
     [[nodiscard]] std::string placeNameFor(const GeoPoint& point) const;
     [[nodiscard]] std::string trackError() const { return m_trackError; }
     [[nodiscard]] int pendingGeoCount() const;
@@ -156,9 +204,7 @@ public:
     guik::Signal<const std::string&> onSessionProblem;
 
 private:
-    void workerLoop();
-    void enqueueWorker(std::function<void()> task);
-    void postToUi(std::function<void()> fn);
+    struct ProjectionScope;
 
     void applyScanResults(uint64_t generation, std::vector<MediaFile> files);
     void applyAppendResults(uint64_t generation, std::vector<MediaFile> files);
@@ -168,54 +214,31 @@ private:
 
     void requestPlaces();
     void requestNextMetadataBatch();
-    void rebuildVisibleRows();
     void recomputePlans();
-    void recomputeAnchors();
     void recomputeGeo();
 
     [[nodiscard]] bool rowWillChange(size_t row) const;
-    [[nodiscard]] GeoPoint placeAnchorFor(size_t row) const;
     void setLoading(bool loading);
 
-    ege::IUiDispatcher* m_dispatcher = nullptr;
+    std::unique_ptr<ege::MetadataBatchLoader> m_loader;
 
     std::vector<MediaFile> m_files;
+    ege::FileEditStore m_editStore;
+    ege::FileViewFilterSort m_viewFilter;
     std::vector<DatePlanner::Plan> m_plans;
     std::unordered_map<std::string, size_t> m_rowByPath;
-    std::vector<size_t> m_visibleRows;
 
-    DateChange m_dateChange;
-    std::string m_renameMaskText;
-    RenameMask m_renameMask{std::string{}};
     std::vector<std::string> m_newNames;
 
-    MetadataChange m_metadata;
-    PrivacyChange m_privacy;
-    WatermarkRenderer::Options m_watermark;
-    FileFilter m_filter;
-
-    GeoChange m_geoChange;
-    std::vector<GeoPoint> m_anchors;
+    std::vector<GeoPoint> m_routePoints;
+    bool m_routeDashed = true;
     std::vector<GeoResolver::Result> m_geoResults;
     std::unordered_map<std::string, GeoPlace> m_places;
     std::string m_trackError;
 
-    // Background MetadataReader worker thread
-    std::unique_ptr<MetadataReader> m_reader;
-    std::thread m_workerThread;
-    std::mutex m_workerMutex;
-    std::condition_variable m_workerCv;
-    std::deque<std::function<void()>> m_workerTasks;
-    bool m_workerStopping = false;
-    bool m_readerReady = false;
-
-    // Background scan thread (joined cleanly on next load or destructor)
-    std::thread m_scanThread;
-    std::atomic_bool m_scanCancelled{false};
     uint64_t m_generation = 0;
 
     size_t m_nextMetadataRow = 0;
-    bool m_metadataBusy = false;
     std::vector<std::string> m_pendingRefresh;
     std::unordered_set<std::string> m_writtenThisSession;
     bool m_loading = false;

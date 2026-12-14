@@ -13,7 +13,7 @@ std::vector<std::string> GeoTagRecipe::videoGpsTags(bool includeItemList) {
 
 std::string GeoTagRecipe::formatCoordinates(const GeoPoint& point) {
     if (!point.isValid()) return {};
-    // Latitude and longitude only (2 values, NEVER altitude — CLAUDE.md invariant #3).
+    // Latitude and longitude only (2 values, NEVER altitude — CONTRIBUTING.md invariant #3).
     return ege::formatDouble(point.latitude, 9) + " " +
            ege::formatDouble(point.longitude, 9);
 }

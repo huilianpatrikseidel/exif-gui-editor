@@ -93,7 +93,7 @@ TEST_CASE("MainWindow renders cleanly offscreen in Dark & Light themes and meets
     CHECK_FALSE(app.theme().isMorphing());
     CHECK_FALSE(app.tokens().is_dark);
     CHECK(app.tokens().color.accent.primary.b > 0.80f); // Brand cobalt preserved across theme fade!
-    ctrl.setMapVisible(true);
+    mainWin.setActiveWorkspace("map");
     checkWcag(app.tokens());
     const auto statsLight = mainWin.window()->renderFrame(*offPtr, app.tokens());
     CHECK(statsLight.glyph_quads > 20);
@@ -189,22 +189,182 @@ TEST_CASE("MainWindow renders cleanly offscreen in Dark & Light themes and meets
     for (int i = 0; i < 20; ++i) app.pumpOnce(16.0f);
     CHECK(app.computePowerState() == guik::LoopPowerState::Sleeping);
 
-    // Load a file so all 4 workspaces become enabled, then switch across Gallery -> Map -> Watermark -> Export
+    // Load files so all 4 workspaces become enabled, then switch across Gallery -> Map -> Watermark -> Export
     ege_test::TempDir mediaDir;
     const std::string p1 = mediaDir.filePath("DSC_0001_PortoAlegre.jpg");
+    const std::string p2 = mediaDir.filePath("DSC_0002_SantaMaria.jpg");
     REQUIRE(ege_test::writeBlankJpeg(p1));
+    REQUIRE(ege_test::writeBlankJpeg(p2));
     ctrl.openPaths({mediaDir.path});
     for (int i = 0; i < 400 && (!ctrl.hasFiles() || ctrl.loading()); ++i) {
         app.pumpOnce(16.0f);
         std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }
     REQUIRE(ctrl.hasFiles());
+    REQUIRE(ctrl.selectedFileCount() == 0);
+
+    // Selecting 1 file scopes edits ONLY to that file (plannedChangeCount == 1 out of 2)
+    const uint64_t f0 = ctrl.fileModel()->tileAtVisibleRow(0).id;
+    const uint64_t f1 = ctrl.fileModel()->tileAtVisibleRow(1).id;
+    ctrl.setSelectedFileId(f0);
+    ctrl.setDateMode(DateChange::Mode::Absolute);
+    ctrl.setDateAbsolute(ege::Date(2026, 12, 13), ege::Time(12, 0, 0), true, true);
+    CHECK(ctrl.fileModel()->plannedChangeCount() == 1);
+    CHECK(ctrl.fileModel()->tileAtVisibleRow(0).willChange);
+    CHECK_FALSE(ctrl.fileModel()->tileAtVisibleRow(1).willChange);
+    ctrl.setSelectedFileId(f1);
+    CHECK(ctrl.dateChange().mode == DateChange::Mode::None);
+    ctrl.resetAllEdits();
+    ctrl.clearFileSelection();
+
     for (const char* wsId : {"gallery", "map", "watermark", "export"}) {
         mainWin.setActiveWorkspace(wsId);
         CHECK(mainWin.activeWorkspaceId() == wsId);
         const auto st = mainWin.window()->renderFrame(*offPtr, app.tokens());
         CHECK(st.glyph_quads > 10);
     }
+
+    // Verify Primary+A works in Map workspace (Filmstrip ThumbnailGrid) and synchronizes across workspaces
+    mainWin.setActiveWorkspace("map");
+    mainWin.window()->renderFrame(*offPtr, app.tokens());
+    CHECK(app.shortcuts().dispatch(SDL_SCANCODE_A, guik::KeyMod::Primary, false));
+    CHECK(ctrl.selectedFileCount() == 2);
+    mainWin.window()->renderFrame(*offPtr, app.tokens());
+    ctrl.clearFileSelection();
+    CHECK(ctrl.selectedFileCount() == 0);
+
+    // Verify Edit menu Undo / Redo / Cascading History submenu & History batch jump + WorkflowPresetsDialog
+    ctrl.setCopyright("© Menu Test");
+    ctrl.setExifOrientation(6);
+    mainWin.window()->titleBar()->onMenuClick.emit(1, "Edit");
+    mainWin.window()->renderFrame(*offPtr, app.tokens());
+    auto* editMenu = mainWin.shell()->topMenu();
+    REQUIRE(editMenu != nullptr);
+    REQUIRE(editMenu->isOpen());
+    bool foundHistory = false;
+    for (const auto& item : editMenu->items()) {
+        if (item.id == "history") {
+            foundHistory = true;
+            REQUIRE(item.submenu.size() >= 3);
+            // Click "Initial state" (index 0) inside submenu to undo everything in one step
+            REQUIRE(item.submenu[0].action);
+            item.submenu[0].action();
+        }
+    }
+    CHECK(foundHistory);
+    CHECK(ctrl.copyright().empty());
+    CHECK(ctrl.exifOrientation() == 0);
+    editMenu->close();
+    for (int i = 0; i < 20; ++i) app.pumpOnce(16.0f);
+
+    // Trigger WorkflowPresetsDialog via Edit menu item action and verify it opens & renders cleanly
+    mainWin.window()->titleBar()->onMenuClick.emit(1, "Edit");
+    mainWin.window()->renderFrame(*offPtr, app.tokens());
+    auto* editMenu2 = mainWin.shell()->topMenu();
+    REQUIRE(editMenu2 != nullptr);
+    for (const auto& item : editMenu2->items()) {
+        if (item.id == "wf_presets" && item.action) {
+            item.action();
+            break;
+        }
+    }
+    editMenu2->close();
+    const auto statsWf = mainWin.window()->renderFrame(*offPtr, app.tokens());
+    CHECK(statsWf.glyph_quads > 10);
+    {
+        guik::KeyEvent esc{};
+        esc.pressed = true;
+        esc.scancode = SDL_SCANCODE_ESCAPE;
+        mainWin.window()->eventRouter().dispatchKey(mainWin.window()->rootWidget(), esc);
+    }
+    for (int i = 0; i < 20; ++i) app.pumpOnce(16.0f);
+
+    // [ID-23]: Chrome bar heights & action footer height stay invariant when right inspector expands to show scrollbar,
+    // and Gallery "Review & Export ->" button height matches Export "Export" button height.
+    mainWin.setActiveWorkspace("gallery");
+    mainWin.window()->renderFrame(*offPtr, app.tokens());
+    auto findFirstButtonWithLabel = [](auto& self, const guik::Widget* node, std::string_view prefix) -> guik::Button* {
+        if (!node || !node->visible()) return nullptr;
+        for (const auto& c : node->children()) {
+            if (!c->visible()) continue;
+            if (auto* b = dynamic_cast<guik::Button*>(c.get())) {
+                if (b->label().rfind(prefix, 0) == 0) return b;
+            }
+            if (auto* found = self(self, c.get(), prefix)) return found;
+        }
+        return nullptr;
+    };
+    auto collectExpandables = [](auto& self, const guik::Widget* node, std::vector<guik::CollapsibleSection*>& out) -> void {
+        if (!node) return;
+        for (const auto& c : node->children()) {
+            if (auto* cs = dynamic_cast<guik::CollapsibleSection*>(c.get())) out.push_back(cs);
+            self(self, c.get(), out);
+        }
+    };
+    auto findStatusBar = [](auto& self, const guik::Widget* node) -> guik::StatusBar* {
+        if (!node) return nullptr;
+        for (const auto& c : node->children()) {
+            if (auto* sb = dynamic_cast<guik::StatusBar*>(c.get())) return sb;
+            if (auto* found = self(self, c.get())) return found;
+        }
+        return nullptr;
+    };
+
+    auto* statusBar = findStatusBar(findStatusBar, mainWin.window()->rootWidget());
+    auto* reviewBtn = findFirstButtonWithLabel(findFirstButtonWithLabel, mainWin.window()->rootWidget(), "Review & Export");
+    REQUIRE(statusBar != nullptr);
+    REQUIRE(reviewBtn != nullptr);
+    const float baseTitleH = mainWin.window()->titleBar()->bounds().h;
+    const float baseStatusH = statusBar->bounds().h;
+    const float baseReviewH = reviewBtn->bounds().h;
+    const float baseReviewFooterH = reviewBtn->parent()->bounds().h;
+
+    std::vector<guik::CollapsibleSection*> sections;
+    collectExpandables(collectExpandables, mainWin.window()->rootWidget(), sections);
+    REQUIRE(sections.size() >= 4);
+    for (auto* s : sections) s->setExpanded(true, false);
+    mainWin.window()->renderFrame(*offPtr, app.tokens());
+    CHECK(mainWin.window()->titleBar()->bounds().h == Catch::Approx(baseTitleH));
+    CHECK(statusBar->bounds().h == Catch::Approx(baseStatusH));
+    CHECK(reviewBtn->bounds().h == Catch::Approx(baseReviewH));
+    CHECK(reviewBtn->parent()->bounds().h == Catch::Approx(baseReviewFooterH));
+
+    mainWin.setActiveWorkspace("export");
+    mainWin.window()->renderFrame(*offPtr, app.tokens());
+    auto* exportBtn = findFirstButtonWithLabel(findFirstButtonWithLabel, mainWin.window()->rootWidget(), "Export");
+    REQUIRE(exportBtn != nullptr);
+    CHECK(exportBtn->bounds().h == Catch::Approx(baseReviewH));
+    CHECK(exportBtn->parent()->bounds().h == Catch::Approx(baseReviewFooterH));
+
+    // Verify tabbed AboutDialog opens & navigates across About / Third-Party / Licenses
+    auto* about = mainWin.shell()->aboutDialog();
+    REQUIRE(about != nullptr);
+    CHECK(about->info().version_text.rfind("v1.0.0.", 0) == 0);
+    CHECK(about->info().subtitle == "Batch photos and videos Exif editor");
+    CHECK(about->info().engine_tag.empty());
+    CHECK(about->info().app_summary.empty());
+    CHECK(!about->info().extra_info_rows.empty());
+    CHECK(about->info().copyright_text == "© 2026 Huilian Patrik Seidel");
+    CHECK(about->info().license_text == "GNU LGPL v3");
+    CHECK(about->info().app_license_body.find("Huilian Patrik Seidel") != std::string::npos);
+    CHECK(about->info().third_party.size() >= 5);
+    about->open();
+    for (int i = 0; i < 15; ++i) app.pumpOnce(16.0f);
+    mainWin.window()->renderFrame(*offPtr, app.tokens());
+    CHECK(about->activeTab() == 0);
+    guik::KeyEvent right1{};
+    right1.pressed = true;
+    right1.scancode = SDL_SCANCODE_RIGHT;
+    mainWin.window()->eventRouter().dispatchKey(mainWin.window()->rootWidget(), right1);
+    CHECK(about->activeTab() == 1);
+    mainWin.window()->renderFrame(*offPtr, app.tokens());
+    guik::KeyEvent right2{};
+    right2.pressed = true;
+    right2.scancode = SDL_SCANCODE_RIGHT;
+    mainWin.window()->eventRouter().dispatchKey(mainWin.window()->rootWidget(), right2);
+    CHECK(about->activeTab() == 2);
+    mainWin.window()->renderFrame(*offPtr, app.tokens());
+    about->close();
 
     ege::setAppLocalDataDirOverride({});
 }

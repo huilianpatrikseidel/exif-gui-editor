@@ -72,7 +72,7 @@ GeoPlace PlaceLookup::resolve(const GeoPoint& point) {
     }
 
     ExifToolCommand command;
-    // Always pass GeolocMaxDist explicitly (CLAUDE.md invariant #6).
+    // Always pass GeolocMaxDist explicitly (CONTRIBUTING.md invariant #6).
     command.api("geolocation", key)
         .api("GeolocMaxDist", std::to_string(m_maxDistanceKm))
         .option("-p", printFormat())
@@ -81,7 +81,7 @@ GeoPlace PlaceLookup::resolve(const GeoPoint& point) {
     const ExifToolResult result = m_session->run(command);
 
     GeoPlace place;
-    // Deliberately gated on !transportError, NOT result.ok (CLAUDE.md invariant #6).
+    // Deliberately gated on !transportError, NOT result.ok (CONTRIBUTING.md invariant #6).
     if (!result.transportError.empty()) return place;
 
     place = parseLine(result.stdOut);

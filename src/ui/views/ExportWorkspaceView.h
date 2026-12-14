@@ -21,6 +21,7 @@ public:
                         std::function<void()> onRequestExportConfirm);
 
     [[nodiscard]] guik::Widget* root() const noexcept { return m_root; }
+    void syncSelection();
     void syncFromController();
     void refreshTexts();
 

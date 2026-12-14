@@ -5,10 +5,30 @@
 #include <vector>
 
 #include "core/CoreLibExport.h"
+#include "core/MetadataChange.h"
+#include "core/PrivacyChange.h"
 
 struct CORELIB_EXPORT RenamePreset {
     std::string name;
     std::string mask;
+};
+
+struct CORELIB_EXPORT WorkflowPreset {
+    std::string name;
+    bool applyRename = false;
+    std::string renameMask;
+    bool applyMetadata = false;
+    MetadataChange metadata;
+    bool applyPrivacy = false;
+    PrivacyChange privacy;
+    bool applyWatermark = false;
+    bool watermarkEnabled = false;
+    std::string watermarkText;
+    int watermarkPosition = 3;
+    int watermarkSizePercent = 4;
+    double watermarkOpacity = 0.72;
+    std::string watermarkColorHex = "#FFFFFFFF";
+    bool watermarkDropShadow = true;
 };
 
 // Persistent user preferences backed by config.json in appLocalDataDir(),
@@ -44,8 +64,20 @@ public:
     [[nodiscard]] std::string language() const;
     void setLanguage(const std::string& lang);
 
+    [[nodiscard]] std::string appearanceJson() const;
+    void setAppearanceJson(const std::string& jsonStr);
+
+    [[nodiscard]] bool autoCheckUpdates() const;
+    void setAutoCheckUpdates(bool enabled);
+
+    [[nodiscard]] std::string skippedUpdateVersion() const;
+    void setSkippedUpdateVersion(const std::string& version);
+
     [[nodiscard]] std::vector<RenamePreset> userRenamePresets() const;
     void setUserRenamePresets(const std::vector<RenamePreset>& presets);
+
+    [[nodiscard]] std::vector<WorkflowPreset> userWorkflowPresets() const;
+    void setUserWorkflowPresets(const std::vector<WorkflowPreset>& presets);
 
 private:
     AppSettings();
@@ -62,5 +94,9 @@ private:
     std::string m_lastSourceFolder;
     std::string m_theme = "dark";
     std::string m_language = "system";
+    std::string m_appearanceJson;
+    bool m_autoCheckUpdates = true;
+    std::string m_skippedUpdateVersion;
     std::vector<RenamePreset> m_userRenamePresets;
+    std::vector<WorkflowPreset> m_userWorkflowPresets;
 };

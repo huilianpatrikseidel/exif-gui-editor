@@ -25,6 +25,10 @@ struct CORELIB_EXPORT DateChange {
     bool applyDate = true;
     bool applyTime = true;
 
+    // Mode::FromFilename: optional fallback time when filename only contains a date
+    bool useFilenameFallbackTime = false;
+    ege::Time filenameFallbackTime{12, 0, 0};
+
     // Spread files sharing one timestamp into a sequence (+N seconds per file)
     int incrementSeconds = 0;
 

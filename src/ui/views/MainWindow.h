@@ -50,6 +50,8 @@ private:
     std::vector<guik::MenuItem> buildMenuItems(size_t menuIdx);
     void bindShortcuts();
     void updateWorkspaceVisibility();
+    void syncVisibleWorkspace();
+    void updateHeaderAndStatus();
     void updateTaskbarProgress();
 
     guik::ApplicationContext& m_app;
@@ -73,6 +75,16 @@ private:
 
     std::string m_activeWorkspace = "gallery";
     uint64_t m_exportWatchId = 0;
+    bool m_headlessOffscreen = false;
+    bool m_startupUpdateChecked = false;
+
+    bool m_dirtyGridItems = true;
+    bool m_dirtyMapStrip = true;
+    bool m_dirtyWmStrip = true;
+    bool m_dirtyGalleryState = true;
+    bool m_dirtyMapState = true;
+    bool m_dirtyWmState = true;
+    bool m_dirtyExportState = true;
 };
 
 }  // namespace ege

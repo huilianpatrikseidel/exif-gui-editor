@@ -49,21 +49,35 @@ ExifToolSession::~ExifToolSession() {
 }
 
 bool ExifToolSession::isRunning() const {
+    std::lock_guard lock(m_processMutex);
     return m_process && m_process->isRunning();
 }
 
+void ExifToolSession::requestAbort() {
+    m_abortRequested.store(true, std::memory_order_release);
+    std::lock_guard lock(m_processMutex);
+    if (m_process) {
+        m_process->requestAbort();
+    }
+}
+
 bool ExifToolSession::start(const std::string& executable, std::string* error) {
+    m_abortRequested.store(false, std::memory_order_release);
     if (isRunning()) return true;
 
-    m_process = std::make_unique<ege::Subprocess>();
+    auto proc = std::make_unique<ege::Subprocess>();
     std::string startErr;
-    if (!m_process->start(executable, {"-stay_open", "True", "-@", "-"}, &startErr)) {
+    if (!proc->start(executable, {"-stay_open", "True", "-@", "-"}, &startErr)) {
         if (error) {
             *error = ege::arg2(ege::tr("ExifToolSession", "Could not start '%1': %2"),
                                executable, startErr);
         }
-        m_process.reset();
         return false;
+    }
+
+    {
+        std::lock_guard lock(m_processMutex);
+        m_process = std::move(proc);
     }
 
     m_executable = executable;
@@ -88,13 +102,19 @@ bool ExifToolSession::start(const std::string& executable, std::string* error) {
 }
 
 void ExifToolSession::stop() {
-    if (!m_process) return;
-
-    auto process = std::move(m_process);
+    std::unique_ptr<ege::Subprocess> process;
+    {
+        std::lock_guard lock(m_processMutex);
+        if (!m_process) return;
+        process = std::move(m_process);
+    }
     if (process->isRunning()) {
-        process->writeStdin("-stay_open\nFalse\n");
-        process->closeStdin();
-        if (!process->waitForFinished(kProcessControlTimeoutMs)) {
+        if (!m_abortRequested.load(std::memory_order_acquire)) {
+            process->writeStdin("-stay_open\nFalse\n");
+            process->closeStdin();
+        }
+        if (m_abortRequested.load(std::memory_order_acquire) ||
+            !process->waitForFinished(kProcessControlTimeoutMs)) {
             process->kill();
             process->waitForFinished(kProcessControlTimeoutMs);
         }
@@ -108,7 +128,12 @@ ExifToolResult ExifToolSession::transportFailure(const std::string& reason) {
     return result;
 }
 
-ExifToolResult ExifToolSession::run(const ExifToolCommand& command, int timeoutMs) {
+ExifToolResult ExifToolSession::run(const ExifToolCommand& command,
+                                    int timeoutMs,
+                                    const ByteProgressProbe& byteProgressProbe) {
+    if (m_abortRequested.load(std::memory_order_acquire)) {
+        return transportFailure(ege::tr("BatchRunner", "Operation cancelled."));
+    }
     if (!isRunning()) {
         return transportFailure(ege::tr("ExifToolSession", "The ExifTool session is not running."));
     }
@@ -136,10 +161,34 @@ ExifToolResult ExifToolSession::run(const ExifToolCommand& command, int timeoutM
     // Accumulate raw UTF-8 bytes from both channels before splitting/decoding
     std::string out;
     std::string err;
-    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeoutMs);
+    auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeoutMs);
+    size_t lastIoBytes = 0;
+    int64_t lastDiskBytes = 0;
+    auto lastDiskProbe = std::chrono::steady_clock::now();
 
     for (;;) {
+        if (m_abortRequested.load(std::memory_order_acquire)) {
+            m_process->requestAbort();
+            m_process->waitForFinished(2000);
+            return transportFailure(ege::tr("BatchRunner", "Operation cancelled."));
+        }
+
         m_process->readAvailable(out, err);
+        const size_t ioBytes = out.size() + err.size();
+        const auto nowCheck = std::chrono::steady_clock::now();
+        if (ioBytes > lastIoBytes) {
+            lastIoBytes = ioBytes;
+            deadline = nowCheck + std::chrono::milliseconds(timeoutMs);
+        }
+        if (byteProgressProbe &&
+            std::chrono::duration_cast<std::chrono::milliseconds>(nowCheck - lastDiskProbe).count() >= 250) {
+            lastDiskProbe = nowCheck;
+            const int64_t diskBytes = byteProgressProbe();
+            if (diskBytes > lastDiskBytes) {
+                lastDiskBytes = diskBytes;
+                deadline = nowCheck + std::chrono::milliseconds(timeoutMs);
+            }
+        }
 
         const size_t outPos = out.find(ready);
         const size_t errPos = err.find(readyErr);
@@ -150,6 +199,9 @@ ExifToolResult ExifToolSession::run(const ExifToolCommand& command, int timeoutM
         }
 
         if (!m_process->isRunning()) {
+            if (m_abortRequested.load(std::memory_order_acquire)) {
+                return transportFailure(ege::tr("BatchRunner", "Operation cancelled."));
+            }
             m_process->readAvailable(out, err);
             const bool doneNow = (out.find(ready) != std::string::npos &&
                                   err.find(readyErr) != std::string::npos);
@@ -166,6 +218,8 @@ ExifToolResult ExifToolSession::run(const ExifToolCommand& command, int timeoutM
 
         const auto now = std::chrono::steady_clock::now();
         if (now >= deadline) {
+            m_process->kill();
+            m_process->waitForFinished(2000);
             return transportFailure(
                 ege::arg1(ege::tr("ExifToolSession", "ExifTool did not answer within %1 s."),
                           std::to_string(timeoutMs / 1000)));

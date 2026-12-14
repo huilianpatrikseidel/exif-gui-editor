@@ -195,7 +195,8 @@ PreflightCheck::Result PreflightCheck::inspect(const MediaFile& file) {
 
 PreflightCheck::SpaceCheck PreflightCheck::checkSpace(
     const std::vector<MediaFile>& files,
-    const std::string& destinationDirectory) {
+    const std::string& destinationDirectory,
+    bool includeBackups) {
     SpaceCheck check;
     if (files.empty()) return check;
 
@@ -203,11 +204,15 @@ PreflightCheck::SpaceCheck PreflightCheck::checkSpace(
 
     int64_t largest = 0;
     int64_t total = 0;
+    int64_t backupTotal = 0;
     for (const MediaFile& file : files) {
         largest = std::max(largest, file.sizeBytes);
         total += file.sizeBytes;
+        if (includeBackups && inPlace && !ege::fileExists(file.path + ".bak")) {
+            backupTotal += file.sizeBytes;
+        }
     }
-    check.required = inPlace ? largest : total;
+    check.required = inPlace ? (backupTotal + largest) : total;
 
     const std::string volume =
         inPlace ? ege::parentDirOf(files.front().path) : destinationDirectory;

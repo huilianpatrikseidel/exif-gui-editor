@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=EXIF GUI Editor
+GenericName=Photo & Video Metadata Editor
+Comment=Batch photos and videos Exif editor
+Comment[pt_BR]=Editor em lote de metadados Exif de fotos e vídeos
+Exec=ExifGuiEditor %F
+Icon=io.github.huilianpatrikseidel.ExifGuiEditor
+Terminal=false
+Categories=Graphics;Photography;Utility;
+MimeType=image/jpeg;image/png;image/tiff;image/heic;image/x-adobe-dng;video/mp4;video/quicktime;
+StartupWMClass=exif gui editor
+Keywords=exif;metadata;gps;geotag;rename;watermark;photo;video;

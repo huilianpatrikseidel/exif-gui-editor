@@ -64,6 +64,11 @@ std::vector<std::string> TagRecipe::keywordTags(bool isVideo) {
     return {"IPTC:Keywords", "XMP-dc:Subject"};
 }
 
+std::vector<std::string> TagRecipe::timeZoneOffsetTags(bool isVideo) {
+    if (isVideo) return {};
+    return {"EXIF:OffsetTimeOriginal", "EXIF:OffsetTimeDigitized", "EXIF:OffsetTime"};
+}
+
 std::vector<std::string> TagRecipe::cameraIdentityTags(bool isVideo) {
     if (isVideo) {
         return {"UserData:Make", "UserData:Model",
@@ -184,6 +189,14 @@ ExifToolCommand TagRecipe::forFile(const MediaFile& file, const ege::DateTime& w
             for (const std::string& keyword : meta.keywords) {
                 command.setTag("XMP-dc:Subject", keyword);
             }
+            const std::string tz = MetadataChange::normalizeTimeZoneOffset(meta.timeZoneOffset);
+            if (!tz.empty()) {
+                command.setTag("XMP-exif:OffsetTimeOriginal", tz);
+                command.setTag("XMP-exif:OffsetTimeDigitized", tz);
+            }
+            if (!isVideo && meta.hasValidOrientation()) {
+                command.add("-XMP-tiff:Orientation#=" + std::to_string(meta.exifOrientation));
+            }
         }
 
         if (geotagging) {
@@ -228,7 +241,7 @@ ExifToolCommand TagRecipe::forFile(const MediaFile& file, const ege::DateTime& w
         command.api("QuickTimeUTC", "1");
     }
 
-    // Deletions FIRST (CLAUDE.md invariant #8).
+    // Deletions FIRST (CONTRIBUTING.md invariant #8).
     if (stripping) {
         if (options.privacy.stripAll) {
             command.add("-all=");
@@ -279,6 +292,13 @@ ExifToolCommand TagRecipe::forFile(const MediaFile& file, const ege::DateTime& w
                     command.setTag(tag, keyword);
                 }
             }
+        }
+        const std::string tz = MetadataChange::normalizeTimeZoneOffset(meta.timeZoneOffset);
+        if (!tz.empty()) {
+            writeAll(timeZoneOffsetTags(isVideo), tz);
+        }
+        if (!isVideo && meta.hasValidOrientation()) {
+            command.add("-Orientation#=" + std::to_string(meta.exifOrientation));
         }
     }
 

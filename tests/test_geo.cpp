@@ -92,6 +92,48 @@ TEST_CASE("GeoResolver interpolates, extrapolates within cap, and rejects large 
     CHECK_FALSE(tooFar.reason.empty());
 }
 
+TEST_CASE("GeoResolver::resolveIndexed handles unlimited gaps, equal timestamps, and missing dates by order", "[geo]") {
+    const ege::DateTime t0(ege::Date(2026, 8, 30), ege::Time(10, 0, 0), ege::TimeSpec::Utc);
+    const std::vector<GeoResolver::IndexedAnchor> wideAnchors = {
+        {{-29.0, -53.0, 0.0, false, t0}, 0},
+        {{-30.0, -54.0, 0.0, false, t0.addSecs(7200)}, 4},
+    };
+
+    GeoResolver::Options opts;
+    opts.maxInterpolationSecs = 1800;
+    opts.maxExtrapolationSecs = 1800;
+    opts.unlimitedTimeWindow = true;
+
+    const auto midWide = GeoResolver::resolveIndexed(wideAnchors, t0.addSecs(3600), 2, opts);
+    REQUIRE(midWide.ok());
+    CHECK(midWide.interpolated);
+    CHECK(midWide.position.latitude == Catch::Approx(-29.5));
+
+    const auto afterWide = GeoResolver::resolveIndexed(wideAnchors, t0.addSecs(18000), 6, opts);
+    REQUIRE(afterWide.ok());
+    CHECK_FALSE(afterWide.interpolated);
+    CHECK(afterWide.position.latitude == Catch::Approx(-30.0));
+
+    // Equal timestamps tie-broken by gallery order (e.g. Set to 12:00 with 0 s/file)
+    const std::vector<GeoResolver::IndexedAnchor> sameTs = {
+        {{-29.0, -53.0, 0.0, false, t0}, 0},
+        {{-30.0, -54.0, 0.0, false, t0}, 4},
+    };
+    const auto midOrd = GeoResolver::resolveIndexed(sameTs, t0, 1, opts);
+    REQUIRE(midOrd.ok());
+    CHECK(midOrd.interpolated);
+    CHECK(midOrd.position.latitude == Catch::Approx(-29.25));
+
+    // Missing target capture time resolves via gallery order when unlimitedTimeWindow is enabled
+    const auto undated = GeoResolver::resolveIndexed(sameTs, ege::DateTime(), 3, opts);
+    REQUIRE(undated.ok());
+    CHECK(undated.interpolated);
+    CHECK(undated.position.latitude == Catch::Approx(-29.75));
+
+    opts.unlimitedTimeWindow = false;
+    CHECK_FALSE(GeoResolver::resolveIndexed(sameTs, ege::DateTime(), 3, opts).ok());
+}
+
 TEST_CASE("SyntheticGpxWriter round-trips cleanly through TrackLog::parseGpx", "[geo]") {
     const ege::DateTime t0(ege::Date(2026, 8, 30), ege::Time(18, 0, 0), ege::TimeSpec::Utc);
     const std::vector<GeoPoint> anchors = {

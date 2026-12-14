@@ -1,7 +1,8 @@
 #pragma once
 
-#include <chrono>
+#include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -19,12 +20,20 @@
 #include "core/PrivacyChange.h"
 #include "imaging/WatermarkRenderer.h"
 #include "ui/AppLibExport.h"
+#include "ui/EditHistoryController.h"
 #include "ui/FileGridModel.h"
+#include "ui/PresetController.h"
 #include "ui/UiDispatcher.h"
 
-class ExportController;
+namespace ege {
+class DateEditController;
+class GeoController;
+class ExportCoordinator;
+class MetadataPrivacyController;
+}
 
-// Pure C++20 root controller (zero Qt / QObject / moc).
+// Thin C++20 root controller coordinating selection, undo history, filters/sort,
+// batch edits, presets, and sub-coordinators (GeoController, ExportCoordinator).
 class APPLIB_EXPORT AppController {
 public:
     enum GeoMode { GeoNone = 0, GeoTrackLog = 1, GeoNeighbours = 2, GeoManual = 3 };
@@ -46,30 +55,51 @@ public:
     [[nodiscard]] std::string exifToolTooltip() const { return m_exifToolTooltip; }
     [[nodiscard]] bool canExport() const;
 
+    // --- Undo / Redo & History (delegated to EditHistoryController) ----------
+    bool undo();
+    bool redo();
+    bool jumpToHistory(size_t targetCursor);
+    void clearHistory();
+    [[nodiscard]] bool canUndo() const noexcept { return m_history.canUndo(); }
+    [[nodiscard]] bool canRedo() const noexcept { return m_history.canRedo(); }
+    [[nodiscard]] std::string undoDescription() const { return m_history.undoDescription(); }
+    [[nodiscard]] std::string redoDescription() const { return m_history.redoDescription(); }
+    [[nodiscard]] std::vector<std::string> historyDescriptions() const { return m_history.descriptions(); }
+    [[nodiscard]] size_t historyCursor() const noexcept { return m_history.cursor(); }
+
     // --- Date Change ---------------------------------------------------------
-    [[nodiscard]] const DateChange& dateChange() const { return m_dateChange; }
+    [[nodiscard]] DateChange dateChange() const;
+    [[nodiscard]] bool dateMixed() const;
     void setDateChange(const DateChange& change);
+    void setDateChangeForTargets(const DateChange& change, const std::vector<uint64_t>& targetIds);
     void setDateMode(DateChange::Mode mode);
     void setDateShift(int days, int hours, int minutes, int seconds);
     void setDateAbsolute(ege::Date date, ege::Time time, bool applyDate, bool applyTime);
+    void setDateAbsoluteDate(ege::Date date);
+    void setDateAbsoluteTime(ege::Time time);
+    void setDateAbsoluteFlags(bool applyDate, bool applyTime);
+    void setDateFilenameFallbackTime(bool enabled, ege::Time time);
     void setDateIncrementSeconds(int seconds);
     void setDateFileTimestamps(bool setModified, bool setCreated);
+    [[nodiscard]] bool hasFilenameDateInTargets() const;
+    bool applyFilenameDateToAbsolute();
     [[nodiscard]] std::vector<std::string> knownFilenamePatterns() const;
 
     // --- Output Options ------------------------------------------------------
-    [[nodiscard]] std::string destinationFolder() const { return m_destinationFolder; }
+    [[nodiscard]] std::string destinationFolder() const;
     void setDestinationFolder(const std::string& folder);
-    [[nodiscard]] bool removeOriginal() const { return m_removeOriginal && !m_destinationFolder.empty(); }
+    [[nodiscard]] bool removeOriginal() const;
     void setRemoveOriginal(bool remove);
-    [[nodiscard]] bool createBackup() const { return m_createBackup; }
+    [[nodiscard]] bool createBackup() const;
     void setCreateBackup(bool enabled);
-    [[nodiscard]] bool preserveFileModified() const { return m_preserveFileModified; }
+    [[nodiscard]] bool preserveFileModified() const;
     void setPreserveFileModified(bool enabled);
-    [[nodiscard]] bool writeToSidecar() const { return m_writeToSidecar; }
+    [[nodiscard]] bool writeToSidecar() const;
     void setWriteToSidecar(bool enabled);
 
-    // --- Rename & Presets ----------------------------------------------------
-    [[nodiscard]] std::string renameMask() const { return m_renameMask; }
+    // --- Rename & Presets (delegated to PresetController) --------------------
+    [[nodiscard]] std::string renameMask() const;
+    [[nodiscard]] bool renameMixed() const;
     void setRenameMask(const std::string& mask);
     [[nodiscard]] std::string renameMaskError() const;
     [[nodiscard]] std::string defaultRenameMask() const;
@@ -80,60 +110,85 @@ public:
     void updateUserRenamePreset(int index, const std::string& name, const std::string& mask);
     void deleteUserRenamePreset(int index);
 
-    // --- Location & Map ------------------------------------------------------
-    [[nodiscard]] int geoMode() const { return m_geoMode; }
+    // --- Workflow Presets ----------------------------------------------------
+    [[nodiscard]] std::vector<WorkflowPreset> userWorkflowPresets() const;
+    void saveCurrentAsWorkflowPreset(const std::string& name,
+                                     bool includeRename,
+                                     bool includeMetadata,
+                                     bool includePrivacy,
+                                     bool includeWatermark);
+    void deleteWorkflowPreset(int index);
+    bool applyWorkflowPreset(int index);
+
+    // --- Location & Map (delegated to GeoController) -------------------------
+    [[nodiscard]] GeoChange geoChange() const;
+    [[nodiscard]] bool geoMixed() const;
+    [[nodiscard]] int geoMode() const;
     void setGeoMode(int mode);
-    [[nodiscard]] std::string trackFile() const { return m_geo.trackFile; }
+    [[nodiscard]] std::string trackFile() const;
     void setTrackFile(const std::string& file);
-    [[nodiscard]] int geoMaxInterpolationSecs() const { return m_geo.maxInterpolationSecs; }
+    [[nodiscard]] int geoMaxInterpolationSecs() const;
     void setGeoMaxInterpolationSecs(int seconds);
-    [[nodiscard]] int geoMaxExtrapolationSecs() const { return m_geo.maxExtrapolationSecs; }
+    [[nodiscard]] int geoMaxExtrapolationSecs() const;
     void setGeoMaxExtrapolationSecs(int seconds);
+    [[nodiscard]] bool geoUnlimitedTime() const;
+    void setGeoUnlimitedTime(bool unlimited);
     [[nodiscard]] std::string geoStatus() const;
     [[nodiscard]] bool showPlaceNames() const;
     void setShowPlaceNames(bool enabled);
 
-    [[nodiscard]] double pinLatitude() const { return m_geo.manualPosition.latitude; }
-    [[nodiscard]] double pinLongitude() const { return m_geo.manualPosition.longitude; }
-    [[nodiscard]] bool hasPin() const { return m_geo.manualPosition.isValid(); }
-    [[nodiscard]] int pinTarget() const { return static_cast<int>(m_geo.pinTarget); }
-    void setPinTarget(int target);
+    [[nodiscard]] double pinLatitude() const;
+    [[nodiscard]] double pinLongitude() const;
+    [[nodiscard]] bool hasPin() const;
     [[nodiscard]] std::string pinPlaceName() const;
     [[nodiscard]] std::vector<MapMarkerCluster> mapMarkers() const;
+    [[nodiscard]] const std::vector<GeoPoint>& mapRoutePoints() const noexcept;
+    [[nodiscard]] bool mapRouteDashed() const noexcept;
     [[nodiscard]] std::optional<std::pair<double, double>> mapStartCenter() const;
 
-    void setPin(double latitude, double longitude);
+    void setPin(double latitude, double longitude, bool coalesceDrag = false);
     void clearPin();
+    void stripGpsFromMap();
+    void selectFilesAtMarker(double latitude, double longitude);
 
-    [[nodiscard]] bool mapVisible() const { return m_mapVisible; }
-    void setMapVisible(bool visible);
-
-    // --- Metadata ------------------------------------------------------------
-    [[nodiscard]] std::string copyright() const { return m_metadata.copyright; }
+    // --- Metadata & Technical Tags -------------------------------------------
+    [[nodiscard]] std::string copyright() const;
     void setCopyright(const std::string& text);
-    [[nodiscard]] std::string creator() const { return m_metadata.creator; }
+    [[nodiscard]] std::string creator() const;
     void setCreator(const std::string& text);
-    [[nodiscard]] std::string credit() const { return m_metadata.credit; }
+    [[nodiscard]] std::string credit() const;
     void setCredit(const std::string& text);
-    [[nodiscard]] std::string caption() const { return m_metadata.caption; }
+    [[nodiscard]] std::string caption() const;
     void setCaption(const std::string& text);
     [[nodiscard]] std::string keywords() const;
     void setKeywords(const std::string& text);
+    [[nodiscard]] std::string timeZoneOffset() const;
+    void setTimeZoneOffset(const std::string& tz);
+    [[nodiscard]] int exifOrientation() const;
+    void setExifOrientation(int orientation);
+    [[nodiscard]] bool metadataMixed() const;
+
+    // --- Copy Attributes From Selected/Source File ---------------------------
+    void copyAttributesFromFile(uint64_t sourceId, bool copyDate, bool copyGps, bool copyMetadata);
 
     // --- Privacy -------------------------------------------------------------
-    [[nodiscard]] bool stripAll() const { return m_privacy.stripAll; }
+    [[nodiscard]] PrivacyChange privacyChange() const;
+    [[nodiscard]] bool privacyMixed() const;
+    [[nodiscard]] bool stripAll() const;
     void setStripAll(bool enabled);
-    [[nodiscard]] bool stripCameraIdentity() const { return m_privacy.stripCameraIdentity; }
+    [[nodiscard]] bool stripCameraIdentity() const;
     void setStripCameraIdentity(bool enabled);
-    [[nodiscard]] bool stripGps() const { return m_privacy.stripGps; }
+    [[nodiscard]] bool stripGps() const;
     void setStripGps(bool enabled);
-    [[nodiscard]] bool keepDatesWhenStripping() const { return m_privacy.keepDates; }
+    [[nodiscard]] bool keepDatesWhenStripping() const;
     void setKeepDatesWhenStripping(bool enabled);
     [[nodiscard]] std::string privacyWarning() const;
 
-    // --- Filters -------------------------------------------------------------
+    // --- Filters & Sorting ---------------------------------------------------
     [[nodiscard]] int filterKinds() const { return static_cast<int>(m_filter.kinds); }
     void setFilterKinds(int kinds);
+    [[nodiscard]] int filterGps() const { return static_cast<int>(m_filter.gps); }
+    void setFilterGps(int gpsFilter);
     [[nodiscard]] std::string filterCamera() const { return m_filter.camera; }
     void setFilterCamera(const std::string& camera);
     [[nodiscard]] std::string filterName() const { return m_filter.nameContains; }
@@ -142,31 +197,37 @@ public:
     void setFilterFrom(const ege::Date& date);
     [[nodiscard]] ege::Date filterTo() const { return m_filter.to; }
     void setFilterTo(const ege::Date& date);
+    void setFilterDateRange(const ege::Date& from, const ege::Date& to);
+    [[nodiscard]] FileSortOrder sortOrder() const;
+    void setSortOrder(FileSortOrder::Field field, bool ascending);
     [[nodiscard]] std::vector<std::string> camerasPresent() const;
     [[nodiscard]] std::string filterStatus() const;
     [[nodiscard]] const FileFilter& filter() const { return m_filter; }
     void clearFilters();
 
     // --- Watermark -----------------------------------------------------------
-    [[nodiscard]] bool watermarkEnabled() const { return m_watermark.enabled; }
+    [[nodiscard]] WatermarkRenderer::Options watermarkOptions() const;
+    [[nodiscard]] bool watermarkMixed() const;
+    [[nodiscard]] bool watermarkEnabled() const;
     void setWatermarkEnabled(bool enabled);
-    [[nodiscard]] std::string watermarkText() const { return m_watermark.text; }
+    [[nodiscard]] std::string watermarkText() const;
     void setWatermarkText(const std::string& text);
-    [[nodiscard]] int watermarkPosition() const { return static_cast<int>(m_watermark.position); }
+    [[nodiscard]] int watermarkPosition() const;
     void setWatermarkPosition(int pos);
-    [[nodiscard]] int watermarkSizePercent() const { return m_watermark.sizePercent; }
+    [[nodiscard]] int watermarkSizePercent() const;
     void setWatermarkSizePercent(int size);
-    [[nodiscard]] double watermarkOpacity() const { return m_watermark.opacity; }
+    [[nodiscard]] double watermarkOpacity() const;
     void setWatermarkOpacity(double opacity);
-    [[nodiscard]] bool watermarkDropShadow() const { return m_watermark.dropShadow; }
+    [[nodiscard]] bool watermarkDropShadow() const;
     void setWatermarkDropShadow(bool shadow);
 
-    // --- Export & Progress ---------------------------------------------------
+    // --- Export & Session (delegated to ExportCoordinator) -------------------
     [[nodiscard]] bool exporting() const;
-    [[nodiscard]] int exportDone() const { return m_exportDone; }
-    [[nodiscard]] int exportTotal() const { return m_exportTotal; }
-    [[nodiscard]] std::string exportCurrentFile() const { return m_exportCurrentFile; }
-    [[nodiscard]] double exportFileFraction() const { return m_exportFileFraction; }
+    [[nodiscard]] int exportDone() const;
+    [[nodiscard]] int exportTotal() const;
+    [[nodiscard]] std::string exportCurrentFile() const;
+    [[nodiscard]] double exportFileFraction() const;
+    [[nodiscard]] std::string exportFilePhase() const;
 
     void openPaths(const std::vector<std::string>& paths);
     void appendPaths(const std::vector<std::string>& paths);
@@ -175,12 +236,19 @@ public:
     void cancelScan();
 
     [[nodiscard]] uint64_t selectedFileId() const noexcept { return m_selectedFileId; }
+    [[nodiscard]] const std::vector<uint64_t>& selectedFileIds() const noexcept { return m_selectedFileIds; }
+    [[nodiscard]] size_t selectedFileCount() const noexcept {
+        return !m_selectedFileIds.empty() ? m_selectedFileIds.size() : (m_selectedFileId != 0 ? 1u : 0u);
+    }
     void setSelectedFileId(uint64_t id);
+    void setSelectedFileIds(std::vector<uint64_t> ids, uint64_t primaryId = 0);
+    void selectAllVisibleFiles();
+    void clearFileSelection();
     [[nodiscard]] const MediaFile* selectedFile() const;
     [[nodiscard]] std::string selectedFilePlaceName() const;
     void loadMetadataFromSelected();
-    [[nodiscard]] const WatermarkRenderer::Options& watermarkOptions() const noexcept { return m_watermark; }
-    [[nodiscard]] const MetadataChange& metadataChange() const noexcept { return m_metadata; }
+    [[nodiscard]] MetadataChange metadataChange() const;
+    [[nodiscard]] const FileGridModel::FileEditState* editStateForId(uint64_t id) const noexcept;
     [[nodiscard]] bool hasGalleryEdits() const;
     [[nodiscard]] bool hasMapEdits() const;
     [[nodiscard]] bool hasWatermarkEdits() const;
@@ -190,8 +258,6 @@ public:
     [[nodiscard]] std::string exportConfirmation() const;
     void startExport();
     void cancelExport();
-
-    /// Called by UI realtime watch while exporting() is true to monitor large _exiftool_tmp files.
     void pollCurrentFile();
 
     // --- Settings ------------------------------------------------------------
@@ -210,6 +276,7 @@ public:
     // --- Signals -------------------------------------------------------------
     guik::Signal<> onStateChanged;
     guik::Signal<> onOutputChanged;
+    guik::Signal<> onUndoChanged;
     guik::Signal<> onExportChanged;
     guik::Signal<const std::string&, bool> onExportFinished;
     guik::Signal<const std::string&, const std::string&> onProblem;
@@ -217,43 +284,26 @@ public:
     guik::Signal<> onLanguageChanged;
     guik::Signal<> onSettingsChanged;
     guik::Signal<> onUserRenamePresetsChanged;
+    guik::Signal<> onUserWorkflowPresetsChanged;
     guik::Signal<uint64_t> onSelectionChanged;
+    guik::Signal<const std::vector<uint64_t>&> onMultiSelectionChanged;
 
 private:
-    void onExportComplete(int succeeded, int failed, bool cancelled);
-    void pushGeoChange();
-    void pushMetadataChange();
-    void pushPrivacyChange();
-    void pushWatermark();
+    void recordEditCommand(std::string desc, uint64_t mergeId, std::function<void()> apply);
     void pushFilter();
+    [[nodiscard]] const std::vector<uint64_t>& activeTargetIds() const noexcept { return m_selectedFileIds; }
 
     std::unique_ptr<FileGridModel> m_model;
-    std::unique_ptr<ExportController> m_export;
+    std::unique_ptr<ege::DateEditController> m_dateCtrl;
+    std::unique_ptr<ege::MetadataPrivacyController> m_metaCtrl;
+    std::unique_ptr<ege::GeoController> m_geo;
+    std::unique_ptr<ege::ExportCoordinator> m_exportCoord;
+    ege::EditHistoryController m_history;
+    ege::PresetController m_presets;
 
-    DateChange m_dateChange;
-    int m_exportDone = 0;
-    int m_exportTotal = 0;
-    std::string m_exportCurrentFile;
-    std::string m_exportCurrentPath;
-    int64_t m_exportCurrentSize = 0;
-    double m_exportFileFraction = -1.0;
-    std::chrono::steady_clock::time_point m_lastPollTime{};
-
-    std::string m_destinationFolder;
-    std::string m_renameMask;
-    GeoChange m_geo;
-    int m_geoMode = GeoNone;
-    bool m_mapVisible = false;
-    MetadataChange m_metadata;
-    PrivacyChange m_privacy;
-    WatermarkRenderer::Options m_watermark;
     FileFilter m_filter;
-
-    bool m_removeOriginal = false;
-    bool m_createBackup = false;
-    bool m_preserveFileModified = false;
-    bool m_writeToSidecar = false;
     uint64_t m_selectedFileId = 0;
+    std::vector<uint64_t> m_selectedFileIds;
     std::string m_exifToolStatus;
     std::string m_exifToolTooltip;
 };

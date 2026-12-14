@@ -1,0 +1,276 @@
+name: Release Multiplatform Packages
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version without leading v (e.g. 1.0.0)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  package-windows:
+    name: Windows x64 (Inno Setup 7 + GUIK Shader)
+    runs-on: windows-latest
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: exif-gui-editor
+
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/gauderio-ui-kit
+          path: gauderio-ui-kit
+
+      - name: Setup MSVC environment
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Ensure Inno Setup 7 is installed
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "C:\Program Files\Inno Setup 7\ISCC.exe") -and -not (Test-Path "C:\Program Files (x86)\Inno Setup 7\ISCC.exe")) {
+            choco install innosetup --yes --no-progress
+          }
+
+      - name: Resolve Release Version
+        id: ver
+        shell: pwsh
+        run: |
+          if ("${{ inputs.version }}" -ne "") {
+            $v = "${{ inputs.version }}"
+          } elseif ("${{ github.ref_type }}" -eq "tag") {
+            $v = "${{ github.ref_name }}".TrimStart('v')
+          } else {
+            $base = "1.0.0"
+            $bn = (Get-Content "${{ github.workspace }}/exif-gui-editor/build_number.txt" -Raw).Trim()
+            $v = "$base.$bn"
+          }
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Configure, Build, Test & Install EGE + GUIK Inno Tools
+        shell: pwsh
+        run: |
+          $guik = "${{ github.workspace }}/gauderio-ui-kit"
+          $ege  = "${{ github.workspace }}/exif-gui-editor"
+          cmake -S "$guik" -B "$guik/build/ci-release" -G Ninja -DCMAKE_BUILD_TYPE=Release -DGUIK_BUILD_TESTS=OFF -DGUIK_BUILD_SHOWCASE=OFF -DGUIK_BUILD_MUSIC_WIDGETS=OFF -DGUIK_BUILD_INNO_TOOLS=ON
+          cmake --build "$guik/build/ci-release" --target guik_inno_tokens guik_inno_splash --parallel
+
+          cmake -S "$ege" -B "$ege/build/ci-release" -G Ninja -DCMAKE_BUILD_TYPE=Release -DEGE_BUILD_TESTS=ON -DEGE_GUIK_DIR="$guik"
+          cmake --build "$ege/build/ci-release" --parallel
+          ctest --test-dir "$ege/build/ci-release" --output-on-failure
+          cmake --install "$ege/build/ci-release" --prefix "$ege/Deploy"
+
+          & "$guik/build/ci-release/guik_inno_tokens.exe" --accent "#2B64EB" --out "$ege/installer/installer_guik_tokens.iss"
+          Copy-Item "$guik/build/ci-release/guik_inno_splash.dll" "$ege/installer/assets/guik_inno_splash.dll" -Force
+
+      - name: Detect Windows Signing Configuration
+        id: sign_cfg
+        env:
+          PFX_B64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
+          AZ_ENDPOINT: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
+        shell: pwsh
+        run: |
+          if (-not [string]::IsNullOrWhiteSpace($env:AZ_ENDPOINT)) {
+            "mode=azure" >> $env:GITHUB_OUTPUT
+          } elseif (-not [string]::IsNullOrWhiteSpace($env:PFX_B64)) {
+            "mode=pfx" >> $env:GITHUB_OUTPUT
+          } else {
+            "mode=none" >> $env:GITHUB_OUTPUT
+          }
+
+      - name: Sign Deploy binaries & Splash DLL (PFX)
+        if: steps.sign_cfg.outputs.mode == 'pfx'
+        env:
+          WINDOWS_CERT_PFX_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
+          WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+        shell: pwsh
+        run: |
+          $pfx = Join-Path $env:RUNNER_TEMP "codesign.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERT_PFX_BASE64))
+          & "${{ github.workspace }}/exif-gui-editor/scripts/sign-windows.ps1" `
+            -Directory "${{ github.workspace }}/exif-gui-editor/Deploy" `
+            -Path "${{ github.workspace }}/exif-gui-editor/installer/assets/guik_inno_splash.dll" `
+            -CertPfxPath $pfx
+
+      - name: Sign Deploy binaries & Splash DLL (Azure Trusted Signing)
+        if: steps.sign_cfg.outputs.mode == 'azure'
+        uses: azure/trusted-signing-action@v0
+        with:
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          endpoint: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
+          trusted-signing-account-name: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ secrets.AZURE_SIGNING_PROFILE }}
+          files-folder: ${{ github.workspace }}/exif-gui-editor/Deploy
+          files-folder-filter: exe,dll
+          files-folder-recurse: true
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+
+      - name: Compile Inno Setup 7 x64 Installer (with optional Uninstaller + Setup signing)
+        env:
+          WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+          SIGN_MODE: ${{ steps.sign_cfg.outputs.mode }}
+        shell: pwsh
+        run: |
+          $iscc = @("C:\Program Files\Inno Setup 7\ISCC.exe", "C:\Program Files (x86)\Inno Setup 7\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) { $iscc = (Get-Command ISCC.exe).Source }
+          $args = [System.Collections.Generic.List[string]]::new()
+          $args.Add("/DMyAppVersion=${{ steps.ver.outputs.version }}")
+          if ($env:SIGN_MODE -eq 'pfx') {
+            $pfx = Join-Path $env:RUNNER_TEMP "codesign.pfx"
+            $env:WINDOWS_CERT_PFX_PATH = $pfx
+            $signScript = "${{ github.workspace }}\exif-gui-editor\scripts\sign-windows.ps1"
+            $args.Add("/DEnableSignTool=1")
+            $args.Add("/Sguik=powershell.exe -NoProfile -ExecutionPolicy Bypass -File `$q$signScript`$q -Path `$f")
+          }
+          $args.Add("${{ github.workspace }}/exif-gui-editor/installer/installer.iss")
+          try {
+            & $iscc @args
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } finally {
+            $pfx = Join-Path $env:RUNNER_TEMP "codesign.pfx"
+            if (Test-Path $pfx) { Remove-Item $pfx -Force }
+          }
+
+      - name: Sign Installer Executable (Azure Trusted Signing)
+        if: steps.sign_cfg.outputs.mode == 'azure'
+        uses: azure/trusted-signing-action@v0
+        with:
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          endpoint: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
+          trusted-signing-account-name: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ secrets.AZURE_SIGNING_PROFILE }}
+          files: ${{ github.workspace }}/exif-gui-editor/dist/ExifGuiEditor_Setup.exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: exif-gui-editor/dist/ExifGuiEditor_Setup.exe
+
+  package-macos:
+    name: macOS Universal Bundle (arm64 + x86_64)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: exif-gui-editor
+
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/gauderio-ui-kit
+          path: gauderio-ui-kit
+
+      - name: Install build tools
+        run: brew install ninja
+
+      - name: Optional Import Apple Developer ID Certificate
+        env:
+          APPLE_CERT_P12_BASE64: ${{ secrets.APPLE_CERT_P12_BASE64 }}
+          APPLE_CERT_PASSWORD: ${{ secrets.APPLE_CERT_PASSWORD }}
+        run: |
+          if [ -n "${APPLE_CERT_P12_BASE64}" ]; then
+            KC="${RUNNER_TEMP}/build.keychain-db"
+            P12="${RUNNER_TEMP}/devid.p12"
+            echo "${APPLE_CERT_P12_BASE64}" | base64 --decode > "${P12}"
+            security create-keychain -p "tempbuild" "${KC}"
+            security set-keychain-settings -lut 21600 "${KC}"
+            security unlock-keychain -p "tempbuild" "${KC}"
+            security import "${P12}" -P "${APPLE_CERT_PASSWORD}" -A -t cert -f pkcs12 -k "${KC}"
+            security list-keychain -d user -s "${KC}"
+            security set-key-partition-list -S apple-tool:,apple: -k "tempbuild" "${KC}"
+            rm -f "${P12}"
+          fi
+
+      - name: Build Universal .app, .dmg & .zip
+        env:
+          APPLE_SIGN_IDENTITY: ${{ secrets.APPLE_SIGN_IDENTITY }}
+          APPLE_NOTARY_APPLE_ID: ${{ secrets.APPLE_NOTARY_APPLE_ID }}
+          APPLE_NOTARY_TEAM_ID: ${{ secrets.APPLE_NOTARY_TEAM_ID }}
+          APPLE_NOTARY_PASSWORD: ${{ secrets.APPLE_NOTARY_PASSWORD }}
+        run: |
+          chmod +x "${{ github.workspace }}/exif-gui-editor/scripts/package-macos-universal.sh"
+          GUIK_DIR="${{ github.workspace }}/gauderio-ui-kit" "${{ github.workspace }}/exif-gui-editor/scripts/package-macos-universal.sh"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-universal
+          path: |
+            exif-gui-editor/dist/*.dmg
+            exif-gui-editor/dist/*.zip
+
+  validate-flatpak:
+    name: Linux Flatpak Metadata & Build Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: exif-gui-editor
+
+      - name: Sync Flatpak Metainfo from CHANGELOG.md
+        shell: pwsh
+        run: |
+          & "${{ github.workspace }}/exif-gui-editor/scripts/sync-changelog.ps1" `
+            -SyncMetainfoPath "${{ github.workspace }}/exif-gui-editor/packaging/flatpak/io.github.huilianpatrikseidel.ExifGuiEditor.metainfo.xml" | Out-Null
+
+      - name: Validate Desktop & AppStream Metainfo
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y desktop-file-utils appstream
+          desktop-file-validate exif-gui-editor/packaging/flatpak/io.github.huilianpatrikseidel.ExifGuiEditor.desktop
+          appstreamcli validate --no-net exif-gui-editor/packaging/flatpak/io.github.huilianpatrikseidel.ExifGuiEditor.metainfo.xml
+
+  publish-release:
+    name: Generate Unified latest.json & Publish GitHub Release
+    needs: [package-windows, package-macos, validate-flatpak]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: exif-gui-editor
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Generate unified latest.json & GitHub Release notes from CHANGELOG.md
+        shell: pwsh
+        run: |
+          $winExe = (Get-ChildItem "artifacts/windows-x64" -Filter "*.exe" | Select-Object -First 1).FullName
+          $macDmg = (Get-ChildItem "artifacts/macos-universal" -Filter "*.dmg" | Select-Object -First 1).FullName
+          New-Item -ItemType Directory -Force -Path "release-assets" | Out-Null
+          Copy-Item $winExe "release-assets/" -Force
+          Get-ChildItem "artifacts/macos-universal" | Copy-Item -Destination "release-assets/" -Force
+
+          & "${{ github.workspace }}/exif-gui-editor/scripts/sync-changelog.ps1" `
+            -Version "${{ needs.package-windows.outputs.version }}" `
+            -OutReleaseNotesPath "${{ github.workspace }}/release-notes.md" | Out-Null
+
+          & "${{ github.workspace }}/exif-gui-editor/scripts/generate-latest-json.ps1" `
+            -Version "${{ needs.package-windows.outputs.version }}" `
+            -WindowsInstallerPath $winExe `
+            -MacAssetPath $macDmg `
+            -OutPath "release-assets/latest.json"
+
+      - name: Upload Release Assets (on tag push)
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-assets/*
+          body_path: release-notes.md
+          generate_release_notes: false

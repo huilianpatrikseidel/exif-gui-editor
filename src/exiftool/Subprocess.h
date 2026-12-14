@@ -42,6 +42,11 @@ public:
     /// Force-terminates the child process.
     void kill();
 
+    /// Thread-safe abort signal: marks abort requested and immediately terminates
+    /// the child process tree (e.g. from the UI thread while worker waits).
+    void requestAbort();
+    [[nodiscard]] bool isAbortRequested() const noexcept;
+
     [[nodiscard]] int exitCode() const;
     [[nodiscard]] bool exitedNormally() const;
 

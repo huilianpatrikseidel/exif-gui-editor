@@ -79,19 +79,19 @@ std::string appLocalDataDir() {
     if (base.empty()) {
         if (const char* env = std::getenv("LOCALAPPDATA")) base = cleanPath(env);
     }
-    const std::string dir = joinPath(joinPath(base, "HPS Softwares"), "EXIF GUI Editor");
+    const std::string dir = joinPath(base, "EXIF GUI Editor");
 #elif defined(__APPLE__)
     if (const char* home = std::getenv("HOME")) {
         base = joinPath(home, "Library/Application Support");
     }
-    const std::string dir = joinPath(joinPath(base, "HPS Softwares"), "EXIF GUI Editor");
+    const std::string dir = joinPath(base, "EXIF GUI Editor");
 #else
     if (const char* xdg = std::getenv("XDG_DATA_HOME"); xdg && *xdg) {
         base = cleanPath(xdg);
     } else if (const char* home = std::getenv("HOME")) {
         base = joinPath(home, ".local/share");
     }
-    const std::string dir = joinPath(joinPath(base, "HPS Softwares"), "EXIF GUI Editor");
+    const std::string dir = joinPath(base, "EXIF GUI Editor");
 #endif
     createDirectories(dir);
     return dir;

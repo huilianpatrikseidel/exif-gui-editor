@@ -54,7 +54,7 @@ private:
     guik::Button* m_gridBtn = nullptr;
     guik::Button* m_resetZoomBtn = nullptr;
     guik::ImageViewport* m_viewport = nullptr;
-    guik::Filmstrip* m_filmstrip = nullptr;
+    guik::ThumbnailGrid* m_filmstrip = nullptr;
 
     // Right: dedicated Watermark inspector
     guik::Label* m_secTitleLbl = nullptr;

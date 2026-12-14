@@ -4,6 +4,8 @@
 #include "common/Utf8.h"
 #include "core/FilenameDateParser.h"
 
+#include <unordered_map>
+
 namespace {
 
 ege::DateTime targetFor(const MediaFile& file, const DateChange& change, std::string* skipReason) {
@@ -48,10 +50,53 @@ ege::DateTime targetFor(const MediaFile& file, const DateChange& change, std::st
                 *skipReason = ege::tr("DatePlanner", "no date in the filename");
                 return {};
             }
+            if (!parsed.hasTime && change.useFilenameFallbackTime && change.filenameFallbackTime.isValid()) {
+                return ege::DateTime(parsed.dateTime.toLocalTime().date,
+                                     change.filenameFallbackTime,
+                                     ege::TimeSpec::Local);
+            }
             return parsed.dateTime;
         }
     }
     return {};
+}
+
+DatePlanner::Plan planSingleFile(const MediaFile& file,
+                                     const DateChange& change,
+                                     int changedSoFar) {
+    DatePlanner::Plan entry;
+    entry.path = file.path;
+    entry.currentTime = file.captureTime;
+
+    if (!file.isWritable()) {
+        entry.skipReason = ege::tr("DatePlanner", "format cannot be written");
+        return entry;
+    }
+    if (!file.preflightProblem.empty()) {
+        entry.skipReason = file.preflightProblem;
+        return entry;
+    }
+    if (change.isNoop()) {
+        return entry;
+    }
+
+    std::string skipReason;
+    ege::DateTime target = targetFor(file, change, &skipReason);
+    if (!target.isValid()) {
+        entry.skipReason = std::move(skipReason);
+        return entry;
+    }
+
+    if (change.incrementSeconds != 0) {
+        target = target.addSecs(static_cast<int64_t>(change.incrementSeconds) * changedSoFar);
+    }
+
+    entry.newTime = target;
+    entry.willChange = (target != file.captureTime);
+    if (!entry.willChange) {
+        entry.skipReason = ege::tr("DatePlanner", "already at this date");
+    }
+    return entry;
 }
 
 }  // namespace
@@ -62,48 +107,29 @@ std::vector<DatePlanner::Plan> DatePlanner::plan(const std::vector<MediaFile>& f
     plans.reserve(files.size());
 
     int changedSoFar = 0;
-
     for (const MediaFile& file : files) {
-        Plan entry;
-        entry.path = file.path;
-        entry.currentTime = file.captureTime;
-
-        if (!file.isWritable()) {
-            entry.skipReason = ege::tr("DatePlanner", "format cannot be written");
-            plans.push_back(std::move(entry));
-            continue;
-        }
-        if (!file.preflightProblem.empty()) {
-            entry.skipReason = file.preflightProblem;
-            plans.push_back(std::move(entry));
-            continue;
-        }
-        if (change.isNoop()) {
-            plans.push_back(std::move(entry));
-            continue;
-        }
-
-        std::string skipReason;
-        ege::DateTime target = targetFor(file, change, &skipReason);
-        if (!target.isValid()) {
-            entry.skipReason = std::move(skipReason);
-            plans.push_back(std::move(entry));
-            continue;
-        }
-
-        if (change.incrementSeconds != 0) {
-            target = target.addSecs(static_cast<int64_t>(change.incrementSeconds) * changedSoFar);
-        }
-
-        entry.newTime = target;
-        entry.willChange = (target != file.captureTime);
-        if (!entry.willChange) {
-            entry.skipReason = ege::tr("DatePlanner", "already at this date");
-        } else {
-            ++changedSoFar;
-        }
+        Plan entry = planSingleFile(file, change, changedSoFar);
+        if (entry.willChange) ++changedSoFar;
         plans.push_back(std::move(entry));
     }
+    return plans;
+}
 
+std::vector<DatePlanner::Plan> DatePlanner::planPerFile(const std::vector<MediaFile>& files,
+                                                        const std::vector<DateChange>& changes,
+                                                        const std::vector<uint64_t>& groupIds) {
+    std::vector<Plan> plans;
+    plans.reserve(files.size());
+
+    std::unordered_map<uint64_t, int> changedSoFarByGroup;
+    const DateChange emptyChange;
+    for (size_t i = 0; i < files.size(); ++i) {
+        const DateChange& change = (i < changes.size()) ? changes[i] : emptyChange;
+        const uint64_t gid = (i < groupIds.size()) ? groupIds[i] : 0;
+        int& seqCount = changedSoFarByGroup[gid];
+        Plan entry = planSingleFile(files[i], change, seqCount);
+        if (entry.willChange) ++seqCount;
+        plans.push_back(std::move(entry));
+    }
     return plans;
 }

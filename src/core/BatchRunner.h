@@ -20,6 +20,8 @@ public:
         std::string path;
         int64_t sizeBytes = 0;
         ExifToolCommand command;
+        std::string backupSourcePath;
+        std::string activeTempPath;
         std::function<bool(std::string* error)> preAction;
         std::function<bool(std::string* error)> postAction;
         std::function<void()> cleanupAction;
@@ -33,6 +35,7 @@ public:
 
     struct Callbacks {
         std::function<void(const std::string& path, int index, int total)> onFileStarted;
+        std::function<void(const std::string& phase, double fraction)> onSubProgress;
         std::function<void(const Outcome& outcome)> onFileFinished;
         std::function<void(int succeeded, int failed, bool cancelled)> onBatchFinished;
     };

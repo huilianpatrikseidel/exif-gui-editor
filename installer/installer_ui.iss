@@ -22,7 +22,6 @@ var
 
   // Custom Window Controls (Titlebar & Seamless Caption Buttons)
   CanvasDragLabel: TLabel;
-  SidebarIconImage: TBitmapImage;
   BrandTitleLabel: TLabel;
   BrandSubLabel: TLabel;
   MinBtnPanel, CloseBtnPanel: TPanel;
@@ -74,8 +73,8 @@ procedure SyncNextButtonState();
 begin
   if WizardForm.NextButton.Enabled then
   begin
-    CustomNextBtn.Color := COLOR_PRIMARY_BLUE;
-    CustomNextLabel.Color := COLOR_PRIMARY_BLUE;
+    CustomNextBtn.Color := COLOR_PRIMARY_ACCENT;
+    CustomNextLabel.Color := COLOR_PRIMARY_ACCENT;
     CustomNextLabel.Font.Color := COLOR_TEXT_PRIMARY;
     CustomNextBtn.Cursor := crHand;
     CustomNextLabel.Cursor := crHand;
@@ -490,8 +489,9 @@ begin
     CheckControlHover(CustomCancelBtn, CustomCancelLabel, COLOR_SEC_HOVER, COLOR_SEC_BTN);
     CheckControlHover(CustomBackBtn, CustomBackLabel, COLOR_SEC_HOVER, COLOR_SEC_BTN);
     if WizardForm.NextButton.Enabled then
-      CheckControlHover(CustomNextBtn, CustomNextLabel, COLOR_PRIMARY_HOVER, COLOR_PRIMARY_BLUE);
-    SyncNextButtonState();
+      CheckControlHover(CustomNextBtn, CustomNextLabel, COLOR_PRIMARY_HOVER, COLOR_PRIMARY_ACCENT)
+    else
+      SyncNextButtonState();
 
     Pct := 0;
     if (FluentProgressTrack <> nil) and (FluentProgressFill <> nil) and (WizardForm.ProgressGauge <> nil) then
@@ -512,7 +512,7 @@ begin
     if (WizardForm.CurPageID = wpInstalling) and (CustomInstallStageLabel <> nil) then
     begin
       FnLower := Lowercase(WizardForm.FileNameLabel.Caption);
-      if (Pos('exiftool', FnLower) > 0) or ((Pct >= 30) and (Pct < 65) and (Pos('qt', FnLower) = 0) and (Pos('qml', FnLower) = 0)) then
+      if (Pos('exiftool', FnLower) > 0) or ((Pct >= 30) and (Pct < 65) and (Pos('guik_', FnLower) = 0) and (Pos('sdl3', FnLower) = 0)) then
       begin
         if ActiveLanguage = 'brazilianportuguese' then
         begin
@@ -561,15 +561,15 @@ begin
       begin
         if ActiveLanguage = 'brazilianportuguese' then
         begin
-          CustomInstallStageLabel.Caption := 'Instalando dependências e componentes do Qt...';
+          CustomInstallStageLabel.Caption := 'Instalando runtime gráfico Gauderio UI Kit...';
           if CustomInstallDetailLabel <> nil then
-            CustomInstallDetailLabel.Caption := 'Configurando bibliotecas gráficas e runtime Qt 6';
+            CustomInstallDetailLabel.Caption := 'Configurando biblioteca de interface SDL3, FreeType e renderização SDF';
         end
         else
         begin
-          CustomInstallStageLabel.Caption := 'Installing Qt runtime dependencies...';
+          CustomInstallStageLabel.Caption := 'Installing Gauderio UI Kit graphics runtime...';
           if CustomInstallDetailLabel <> nil then
-            CustomInstallDetailLabel.Caption := 'Configuring graphics libraries and Qt 6 runtime';
+            CustomInstallDetailLabel.Caption := 'Configuring SDL3 UI toolkit, FreeType and SDF rendering';
         end;
       end;
     end;
@@ -582,7 +582,6 @@ end;
 procedure BuildSidebar(IsPT: Boolean);
 var
   i: Integer;
-  BannerPath: String;
 begin
   SidebarPanel := TPanel.Create(WizardForm);
   SidebarPanel.Parent := WizardForm;
@@ -592,6 +591,12 @@ begin
   SidebarPanel.Color := COLOR_SIDEBAR_BG;
   SidebarPanel.BevelOuter := bvNone;
 
+  // Live procedural Gauderio UI Kit OKLCH Splash shader (30 FPS, auto pattern for #2B64EB -> AuroraFlow)
+  try
+    GuikSplashAttach(SidebarPanel.Handle, GUIK_SPLASH_BG_RGB, GUIK_SPLASH_ACCENT_RGB, 0, 30);
+  except
+  end;
+
   SidebarDividerLine := TPanel.Create(WizardForm);
   SidebarDividerLine.Parent := WizardForm;
   SidebarDividerLine.SetBounds(ScaleX(UI_SIDEBAR_WIDTH), 0, 1, WizardForm.ClientHeight);
@@ -600,25 +605,11 @@ begin
   SidebarDividerLine.Color := COLOR_CARD_BORDER;
   SidebarDividerLine.BevelOuter := bvNone;
 
-  // Visual Identity: Integrated Full-Height 224x540 Atmospheric Banner
-  try
-    ExtractTemporaryFile('installer_banner.bmp');
-    BannerPath := ExpandConstant('{tmp}\installer_banner.bmp');
-    if FileExists(BannerPath) then
-    begin
-      SidebarIconImage := TBitmapImage.Create(WizardForm);
-      SidebarIconImage.Parent := SidebarPanel;
-      SidebarIconImage.SetBounds(0, 0, ScaleX(UI_SIDEBAR_WIDTH), WizardForm.ClientHeight);
-      SidebarIconImage.Bitmap.LoadFromFile(BannerPath);
-    end;
-  except
-  end;
-
-  // Inno Setup Native Brand Typography (rendered directly via VCL TLabel over atmospheric banner)
+  // Inno Setup Native Brand Typography (rendered directly via VCL TLabel over live shader backdrop)
   BrandTitleLabel := TLabel.Create(WizardForm);
   BrandTitleLabel.Parent := SidebarPanel;
   BrandTitleLabel.SetBounds(ScaleX(20), ScaleY(32), ScaleX(UI_SIDEBAR_WIDTH - 30), ScaleY(24));
-  BrandTitleLabel.Caption := 'EXIF GUI Editor';
+  BrandTitleLabel.Caption := 'exif gui editor';
   BrandTitleLabel.Font.Name := FONT_FAMILY;
   BrandTitleLabel.Font.Size := 13;
   BrandTitleLabel.Font.Style := [fsBold];
@@ -629,7 +620,10 @@ begin
   BrandSubLabel := TLabel.Create(WizardForm);
   BrandSubLabel.Parent := SidebarPanel;
   BrandSubLabel.SetBounds(ScaleX(20), ScaleY(58), ScaleX(UI_SIDEBAR_WIDTH - 30), ScaleY(20));
-  BrandSubLabel.Caption := 'Installation Manager';
+  if IsPT then
+    BrandSubLabel.Caption := 'Instalador'
+  else
+    BrandSubLabel.Caption := 'Setup';
   BrandSubLabel.Font.Name := FONT_FAMILY;
   BrandSubLabel.Font.Size := 10;
   BrandSubLabel.Font.Style := [fsBold];
@@ -653,7 +647,7 @@ begin
   ActiveStepIndicator.ParentBackground := False;
   ActiveStepIndicator.ParentColor := False;
   ActiveStepIndicator.BevelOuter := bvNone;
-  ActiveStepIndicator.Color := COLOR_PRIMARY_BLUE;
+  ActiveStepIndicator.Color := COLOR_PRIMARY_ACCENT;
 
   ActiveStepLabel := TLabel.Create(WizardForm);
   ActiveStepLabel.Parent := ActiveStepPanel;
@@ -871,5 +865,10 @@ begin
   begin
     KillTimer(0, HoverTimerId);
     HoverTimerId := 0;
+  end;
+  try
+    if SidebarPanel <> nil then
+      GuikSplashDetach(SidebarPanel.Handle);
+  except
   end;
 end;

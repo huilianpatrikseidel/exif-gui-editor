@@ -38,6 +38,9 @@ bool fileExists(std::string_view path);
 bool isDirectory(std::string_view path);
 bool isRegularFile(std::string_view path);
 int64_t fileSize(std::string_view path);
+/// Queries live written byte count (NTFS EndOfFile via FILE_READ_ATTRIBUTES on Windows)
+/// for files being actively appended by external processes such as ExifTool.
+int64_t activeFileWrittenBytes(std::string_view path);
 bool removeFile(std::string_view path);
 bool copyFile(std::string_view src, std::string_view dst, bool overwrite = false);
 bool createDirectories(std::string_view dir);

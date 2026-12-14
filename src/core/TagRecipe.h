@@ -13,7 +13,7 @@
 
 // Translates a planned change into the exact ExifTool command for one file.
 //
-// Invariants (CLAUDE.md):
+// Invariants (CONTRIBUTING.md):
 //   - Every tag list is empirically measured against ExifTool 13.59.
 //   - Deletions (Privacy) ALWAYS come BEFORE writes (Metadata / Date).
 //   - QuickTimeUTC=1 separates UTC QuickTime atoms from local UserData/XMP.
@@ -60,6 +60,7 @@ public:
     static std::vector<std::string> creditTags(bool isVideo);
     static std::vector<std::string> captionTags(bool isVideo);
     static std::vector<std::string> keywordTags(bool isVideo);
+    static std::vector<std::string> timeZoneOffsetTags(bool isVideo);
     static std::vector<std::string> cameraIdentityTags(bool isVideo);
     static std::vector<std::string> gpsRemovalArguments(bool isVideo);
 

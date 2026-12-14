@@ -19,7 +19,7 @@ EmptyDropView::EmptyDropView(guik::ApplicationContext& app, guik::Window* win,
 
     auto* card = m_root->emplaceChild<guik::Container>(&app);
     card->setVariant(guik::ContainerVariant::Surface);
-    card->setCornerRadius(12.0f);
+    card->setShapeRadius(guik::ShapeRadius::Card);
     card->style().width = 520.0f;
     card->style().padding = {34.0f, 36.0f, 32.0f, 36.0f};
     card->style().direction = guik::FlexDirection::Column;
@@ -43,7 +43,6 @@ EmptyDropView::EmptyDropView(guik::ApplicationContext& app, guik::Window* win,
     m_hintLbl->setWordWrap(true);
     m_hintLbl->setAlign(guik::TextAlignH::Center);
     m_hintLbl->style().width = 440.0f;
-    m_hintLbl->style().height = 46.0f;
 
     auto* btnRow = card->emplaceChild<guik::Widget>(&app);
     btnRow->style().direction = guik::FlexDirection::Row;

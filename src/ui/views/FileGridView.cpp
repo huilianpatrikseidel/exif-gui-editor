@@ -1,4 +1,5 @@
 #include "ui/views/FileGridView.h"
+#include "ui/views/UiConstants.h"
 
 #include "common/I18n.h"
 #include "ui/AppController.h"
@@ -13,6 +14,8 @@ FileGridView::FileGridView(guik::ApplicationContext& app, guik::Widget* parent,
     , m_thumbCache(sharedCache) {
     m_root = parent->emplaceChild<guik::Widget>(&app);
     m_root->style().flex_grow = 1.0f;
+    m_root->style().min_height = 0.0f;
+    m_root->style().min_width = 0.0f;
     m_root->style().direction = guik::FlexDirection::Column;
 
     m_loadingBar = m_root->emplaceChild<guik::ProgressBar>(&app);
@@ -22,7 +25,10 @@ FileGridView::FileGridView(guik::ApplicationContext& app, guik::Widget* parent,
 
     m_grid = m_root->emplaceChild<guik::ThumbnailGrid>(&app);
     m_grid->style().flex_grow = 1.0f;
+    m_grid->style().min_height = 0.0f;
+    m_grid->style().min_width = 0.0f;
     m_grid->setCellSize(164.0f, 196.0f);
+    m_grid->setMultiSelectEnabled(true);
 
     m_emptyFilterBox = m_root->emplaceChild<guik::Container>(&app);
     m_emptyFilterBox->setVariant(guik::ContainerVariant::Transparent);
@@ -45,14 +51,13 @@ FileGridView::FileGridView(guik::ApplicationContext& app, guik::Widget* parent,
     m_emptyFilterHint->setWordWrap(true);
     m_emptyFilterHint->setAlign(guik::TextAlignH::Center);
     m_emptyFilterHint->style().width = 380.0f;
-    m_emptyFilterHint->style().height = 44.0f;
 
     m_clearFilterBtn = m_emptyFilterBox->emplaceChild<guik::Button>("", guik::ButtonVariant::Primary, &app);
     m_clearFilterBtn->style().width = 148.0f;
     m_clearFilterBtn->onClick.connect([this]() { m_ctrl.clearFilters(); });
 
-    m_grid->onSelectionChanged.connect([this](uint64_t id) {
-        m_ctrl.setSelectedFileId(id);
+    m_grid->onMultiSelectionChanged.connect([this](const std::vector<uint64_t>& ids) {
+        m_ctrl.setSelectedFileIds(ids, m_grid ? m_grid->selectedId() : 0);
     });
 
     m_grid->onVisibleRangeChanged.connect([this](size_t first, size_t last) {
@@ -70,7 +75,7 @@ FileGridView::FileGridView(guik::ApplicationContext& app, guik::Widget* parent,
 
 void FileGridView::syncSelection() {
     if (m_grid) {
-        m_grid->setSelectedId(m_ctrl.selectedFileId(), false);
+        m_grid->setSelectedIds(m_ctrl.selectedFileIds(), m_ctrl.selectedFileId(), false);
     }
 }
 
@@ -140,7 +145,7 @@ void FileGridView::rebuildItems() {
         }
 
         // Reuse already-uploaded GPU texture immediately without flicker
-        const auto cached = m_thumbCache.lookupOrRequest(td.id, i < 36 ? td.path : std::string{});
+        const auto cached = m_thumbCache.lookupOrRequest(td.id, i < ui::kInitialThumbPrefetch ? td.path : std::string{});
         item.texture = cached.texture;
         item.texture_size = cached.pixelSize;
 
@@ -149,12 +154,9 @@ void FileGridView::rebuildItems() {
     }
 
     m_grid->setItems(std::move(items));
-    if (m_ctrl.selectedFileId() == 0 && !m_visibleIdPaths.empty()) {
-        m_ctrl.setSelectedFileId(m_visibleIdPaths.front().first);
-    }
-    m_grid->setSelectedId(m_ctrl.selectedFileId(), false);
+    m_grid->setSelectedIds(m_ctrl.selectedFileIds(), m_ctrl.selectedFileId(), false);
     if (visCount > 0) {
-        requestVisibleThumbnails(m_lastFirst, std::min(visCount, std::max<size_t>(m_lastLast, 24)));
+        requestVisibleThumbnails(m_lastFirst, std::min(visCount, std::max<size_t>(m_lastLast, ui::kInitialThumbPrefetch)));
     }
 }
 

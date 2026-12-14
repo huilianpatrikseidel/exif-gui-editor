@@ -7,6 +7,8 @@ var
   ModalDialogOutcome: Integer;
   ModalPrimaryBtn, ModalSecondaryBtn: TPanel;
   ModalPrimaryLbl, ModalSecondaryLbl: TLabel;
+  ModalPrimaryNormalColor: TColor;
+  ModalPrimaryHoverColor: TColor;
   ModalHoverTimerId: UINT_PTR;
 
   // Uninstaller Purge Choice
@@ -23,7 +25,7 @@ procedure OnFluentModalHoverTick(hwnd: HWND; uMsg: UINT; idEvent: UINT_PTR; dwTi
 begin
   if (CurrentModalForm = nil) or (ModalHoverTimerId = 0) then Exit;
   try
-    CheckControlHover(ModalPrimaryBtn, ModalPrimaryLbl, COLOR_PRIMARY_HOVER, COLOR_PRIMARY_BLUE);
+    CheckControlHover(ModalPrimaryBtn, ModalPrimaryLbl, ModalPrimaryHoverColor, ModalPrimaryNormalColor);
     CheckControlHover(ModalSecondaryBtn, ModalSecondaryLbl, COLOR_SEC_HOVER, COLOR_SEC_BTN);
   except
   end;
@@ -83,12 +85,15 @@ begin
     MsgLbl.Transparent := True;
 
     // Primary Button (Rightmost)
+    ModalPrimaryNormalColor := COLOR_PRIMARY_ACCENT;
+    ModalPrimaryHoverColor := COLOR_PRIMARY_HOVER;
+
     ModalPrimaryBtn := TPanel.Create(MForm);
     ModalPrimaryBtn.Parent := CardPanel;
     ModalPrimaryBtn.SetBounds(CardPanel.Width - ScaleX(28) - PrimaryW, CardPanel.Height - ScaleY(22) - ScaleY(36), PrimaryW, ScaleY(36));
     ModalPrimaryBtn.ParentBackground := False;
     ModalPrimaryBtn.ParentColor := False;
-    ModalPrimaryBtn.Color := COLOR_PRIMARY_BLUE;
+    ModalPrimaryBtn.Color := ModalPrimaryNormalColor;
     ModalPrimaryBtn.BevelOuter := bvNone;
     ModalPrimaryBtn.Cursor := crHand;
     ModalPrimaryBtn.OnClick := @ModalPrimaryClick;
@@ -353,6 +358,8 @@ begin
 
     ModalPrimaryBtn := BtnUninstall;
     ModalPrimaryLbl := BtnUninstallLbl;
+    ModalPrimaryNormalColor := COLOR_CLOSE_HOVER;
+    ModalPrimaryHoverColor := COLOR_CLOSE_HOVER;
 
     // Secondary Cancel Button
     BtnCancel := TPanel.Create(MForm);

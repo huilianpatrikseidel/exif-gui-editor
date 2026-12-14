@@ -1,4 +1,5 @@
 #include "ui/views/ExportWorkspaceView.h"
+#include "ui/views/UiConstants.h"
 
 #include "common/I18n.h"
 #include "core/AppSettings.h"
@@ -17,17 +18,22 @@ ExportWorkspaceView::ExportWorkspaceView(guik::ApplicationContext& app,
     , m_onRequestExportConfirm(std::move(onRequestExportConfirm)) {
     m_root = parent->emplaceChild<guik::Widget>(&app);
     m_root->style().flex_grow = 1.0f;
+    m_root->style().min_height = 0.0f;
+    m_root->style().min_width = 0.0f;
     m_root->style().direction = guik::FlexDirection::Row;
     m_root->setVisible(false);
 
     // --- Left: Changes Preview (Before -> After DataTable) -------------------
     auto* leftCol = m_root->emplaceChild<guik::Widget>(&app);
     leftCol->style().flex_grow = 1.0f;
+    leftCol->style().min_height = 0.0f;
+    leftCol->style().min_width = 0.0f;
     leftCol->style().direction = guik::FlexDirection::Column;
 
     auto* header = leftCol->emplaceChild<guik::Container>(&app);
     header->setVariant(guik::ContainerVariant::Surface);
     header->style().height = 44.0f;
+    header->style().flex_shrink = 0.0f;
     header->style().direction = guik::FlexDirection::Row;
     header->style().align_items = guik::AlignItems::Center;
     header->style().padding = {6.0f, 14.0f, 6.0f, 14.0f};
@@ -47,18 +53,24 @@ ExportWorkspaceView::ExportWorkspaceView(guik::ApplicationContext& app,
 
     m_table = leftCol->emplaceChild<guik::DataTable>(&app);
     m_table->style().flex_grow = 1.0f;
-    m_table->onSelectionChanged.connect([this](guik::RowId rowId) {
-        if (rowId != 0) m_ctrl.setSelectedFileId(rowId);
+    m_table->style().min_height = 0.0f;
+    m_table->style().min_width = 0.0f;
+    m_table->setMultiSelectEnabled(true);
+    m_table->onMultiSelectionChanged.connect([this](const std::vector<guik::RowId>& ids) {
+        m_ctrl.setSelectedFileIds(ids, m_table ? m_table->selectedRow() : 0);
     });
 
     // --- Right: Dedicated Output Inspector + Prominent Export CTA ------------
     auto* rightPanel = m_root->emplaceChild<guik::Container>(&app);
     rightPanel->setVariant(guik::ContainerVariant::Surface);
-    rightPanel->style().width = 348.0f;
+    rightPanel->style().width = ui::kInspectorPanelWidth;
+    rightPanel->style().min_height = 0.0f;
     rightPanel->style().direction = guik::FlexDirection::Column;
 
     auto* scroll = rightPanel->emplaceChild<guik::ScrollView>(&app);
     scroll->style().flex_grow = 1.0f;
+    scroll->style().min_height = 0.0f;
+    scroll->style().min_width = 0.0f;
     scroll->style().direction = guik::FlexDirection::Column;
     scroll->style().padding = guik::Insets::all(14.0f);
     scroll->style().gap = 10.0f;
@@ -110,18 +122,21 @@ ExportWorkspaceView::ExportWorkspaceView(guik::ApplicationContext& app,
     auto* footer = rightPanel->emplaceChild<guik::Container>(&app);
     footer->setVariant(guik::ContainerVariant::Elevated);
     footer->style().direction = guik::FlexDirection::Column;
-    footer->style().padding = {12.0f, 14.0f, 14.0f, 14.0f};
-    footer->style().gap = 10.0f;
+    footer->style().flex_shrink = 0.0f;
+    footer->style().padding = {
+        ui::kActionFooterPadTop, ui::kActionFooterPadSide,
+        ui::kActionFooterPadBottom, ui::kActionFooterPadSide
+    };
+    footer->style().gap = ui::kActionFooterGap;
 
     m_summaryLbl = footer->emplaceChild<guik::Label>("", &app);
     m_summaryLbl->setFontSize(12.0f);
     m_summaryLbl->setWordWrap(true);
     m_summaryLbl->setMuted(true);
-    m_summaryLbl->style().height = 44.0f;
 
     m_exportBtn = footer->emplaceChild<guik::Button>("", guik::ButtonVariant::Primary, &app);
     m_exportBtn->setLeadingIcon("export");
-    m_exportBtn->style().height = 38.0f;
+    m_exportBtn->style().height = ui::kActionFooterButtonHeight;
     m_exportBtn->onClick.connect([this]() {
         if (m_onRequestExportConfirm) m_onRequestExportConfirm();
     });
@@ -150,6 +165,12 @@ void ExportWorkspaceView::refreshTexts() {
     m_exportBtn->setLabel(tr("OptionsColumn", "Export"));
     m_syncing = false;
     syncFromController();
+}
+
+void ExportWorkspaceView::syncSelection() {
+    if (m_table) {
+        m_table->setSelectedIds(m_ctrl.selectedFileIds(), m_ctrl.selectedFileId(), false);
+    }
 }
 
 void ExportWorkspaceView::syncFromController() {
@@ -188,6 +209,7 @@ void ExportWorkspaceView::syncFromController() {
 
     m_summaryLbl->setText(m_ctrl.summaryText());
     m_exportBtn->setEnabled(m_ctrl.canExport());
+    syncSelection();
 
     m_syncing = false;
 }

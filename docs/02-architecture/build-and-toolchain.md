@@ -3,11 +3,11 @@
 CMake with Ninja and MinGW. **No FetchContent, no vcpkg** — the only external dependency
 is ExifTool, which is vendored as a binary rather than built.
 
-Commands are in [../../CLAUDE.md](../../CLAUDE.md).
+Commands are in [../../CONTRIBUTING.md](../../CONTRIBUTING.md).
 
 ## Target layout
 
-Five shared libraries plus the executable, listed in [../../CLAUDE.md](../../CLAUDE.md).
+Five shared libraries plus the executable, listed in [../../CONTRIBUTING.md](../../CONTRIBUTING.md).
 Each sets `WINDOWS_EXPORT_ALL_SYMBOLS ON` and a matching `*_BUILD` compile definition, and
 each has an export header (`CoreLibExport.h`, `GeoLibExport.h`, …) defining a `*_EXPORT`
 macro that expands to `Q_DECL_EXPORT` while building the library and `Q_DECL_IMPORT`
@@ -17,7 +17,7 @@ Output names drop the `Lib` suffix and take an `ege` prefix: `CoreLib` → `egeC
 
 ## Symbol export
 
-See the invariant in [../../CLAUDE.md](../../CLAUDE.md). Short version: on MinGW,
+See the invariant in [../../CONTRIBUTING.md](../../CONTRIBUTING.md). Short version: on MinGW,
 auto-export is all-or-nothing, so a library either marks every public class or none.
 
 ## Qt modules
@@ -47,7 +47,7 @@ One `ctest` entry running a QtTest binary. Unlike the sibling SamplerEditor proj
 a **console** executable, so a failing case is identifiable from CI logs.
 
 The two build details that keep it runnable — output directory and the offscreen platform
-plugin — are documented in [../../CLAUDE.md](../../CLAUDE.md) because getting either wrong
+plugin — are documented in [../../CONTRIBUTING.md](../../CONTRIBUTING.md) because getting either wrong
 produces a failure that does not look like a build problem.
 
 ## Sanitizers

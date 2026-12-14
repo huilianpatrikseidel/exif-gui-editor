@@ -38,7 +38,7 @@ set(DLL_TARGETS ExifToolLib CoreLib GeoLib ImagingLib AppLib)
 
 foreach(TARGET_NAME IN LISTS DLL_TARGETS)
     set(DLL_PRODUCT_NAME "EXIF GUI Editor")
-    set(DLL_COPYRIGHT "Copyright (C) 2026")
+    set(DLL_COPYRIGHT "Copyright (C) 2026 Huilian Patrik Seidel")
     string(REGEX REPLACE "Lib$" "" COMPONENT_NAME "${TARGET_NAME}")
     set(DLL_BASENAME "ege${COMPONENT_NAME}")
     set(DLL_FILE_DESCRIPTION "EGE ${COMPONENT_NAME} Component")

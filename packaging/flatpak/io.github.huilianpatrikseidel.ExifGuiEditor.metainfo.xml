@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.huilianpatrikseidel.ExifGuiEditor</id>
+  <name>EXIF GUI Editor</name>
+  <summary>Batch photos and videos Exif editor</summary>
+  <summary xml:lang="pt-BR">Editor em lote de metadados Exif de fotos e vídeos</summary>
+  <metadata_license>FSFAP</metadata_license>
+  <project_license>LGPL-3.0-or-later</project_license>
+  <developer id="io.github.huilianpatrikseidel">
+    <name>Huilian Patrik Seidel</name>
+  </developer>
+  <launchable type="desktop-id">io.github.huilianpatrikseidel.ExifGuiEditor.desktop</launchable>
+  <url type="homepage">https://github.com/huilianpatrikseidel/exif-gui-editor</url>
+  <url type="bugtracker">https://github.com/huilianpatrikseidel/exif-gui-editor/issues</url>
+  <description>
+    <p>
+      Non-destructive batch metadata editor for photos and videos powered by ExifTool and Gauderio UI Kit.
+      Edit capture dates, geotag images on an interactive OpenStreetMap workspace with neighbour and GPX track interpolation,
+      batch rename with presets, edit IPTC/XMP metadata, strip sensitive EXIF tags, and apply text watermarks.
+    </p>
+    <p xml:lang="pt-BR">
+      Editor não destrutivo de metadados em lote para fotos e vídeos com motor ExifTool e interface Gauderio UI Kit.
+      Ajuste datas de captura, faça geotagging no mapa interativo OpenStreetMap com interpolação por vizinhos e trilhas GPX,
+      renomeie em lote, edite metadados IPTC/XMP, remova dados privados e aplique marcas d'água.
+    </p>
+  </description>
+  <content_rating type="oars-1.1" />
+  <releases>
+    <release version="1.0.0" date="2026-12-14">
+      <description>
+        <p>Added:</p>
+        <ul>
+          <li>Non-destructive batch EXIF, IPTC, and XMP metadata editor for photos and videos powered by ExifTool.</li>
+          <li>Gallery workspace with GPU-accelerated thumbnail grid, multi-selection, camera/GPS/type filters, sorting, and live preview of staged edits.</li>
+          <li>Flexible Date &amp; Time tools: relative offset adjustment, fixed calendar/time assignment, per-file timestamp parsing from filenames, sequential spacing, and optional filesystem modified/created date sync.</li>
+          <li>Interactive OpenStreetMap workspace with unified filmstrip selection, manual GPS pin placement, GPX track matching, and linear GPS interpolation from neighbour files.</li>
+          <li>Batch file renaming with customizable tokens and reusable user/workflow presets.</li>
+          <li>Metadata privacy stripper and real-time text watermark preview &amp; export.</li>
+          <li>Multi-step Undo/Redo history with interactive history drawer for jumping across edits.</li>
+          <li>Native GPU SDF interface powered by Gauderio UI Kit with Dark/Light/System themes, fractional UI scaling, and Portuguese/English localization.</li>
+          <li>Built-in automatic update checker with SHA-256 verification and silent Windows installer handoff.</li>
+          <li>Cross-platform packaging for Windows x64 (Inno Setup 7 with live GUIK shader), Linux Flatpak, and macOS Universal Bundle.</li>
+        </ul>
+      </description>
+    </release>
+  </releases>
+</component>

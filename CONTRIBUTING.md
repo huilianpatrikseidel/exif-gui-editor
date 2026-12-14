@@ -1,4 +1,4 @@
-# EXIF GUI Editor — agent and contributor guide
+# EXIF GUI Editor — Contributor & Architecture Guide
 
 A **C++20 / Gauderio UI Kit (`guik`)** native GPU-accelerated desktop app (zero Qt dependencies) for editing photo and video metadata in batches: dates, GPS, captions, renaming, privacy scrubbing, and watermarks. It drives a bundled ExifTool rather than parsing containers itself.
 

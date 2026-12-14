@@ -5,74 +5,74 @@
 const
   FR_PRIVATE = $10;
 
-function CreateRoundRectRgn(X1, Y1, X2, Y2, X3, Y3: Integer): LongWord;
+function CreateRoundRectRgn(X1, Y1, X2, Y2, X3, Y3: Integer): NativeUInt;
   external 'CreateRoundRectRgn@gdi32.dll stdcall';
 
-function SetWindowRgn(hWnd: HWND; hRgn: LongWord; bRedraw: Boolean): Integer;
+function SetWindowRgn(hWnd: HWND; hRgn: NativeUInt; bRedraw: Boolean): Integer;
   external 'SetWindowRgn@user32.dll stdcall';
 
-function AddFontResourceEx(lpszFilename: String; fl: DWORD; pdv: LongInt): Integer;
+function AddFontResourceEx(lpszFilename: String; fl: DWORD; pdv: NativeInt): Integer;
   external 'AddFontResourceExW@gdi32.dll stdcall';
 
-function RemoveFontResourceEx(lpszFilename: String; fl: DWORD; pdv: LongInt): BOOL;
+function RemoveFontResourceEx(lpszFilename: String; fl: DWORD; pdv: NativeInt): BOOL;
   external 'RemoveFontResourceExW@gdi32.dll stdcall';
 
 function DwmSetWindowAttribute(hwnd: HWND; dwAttribute: DWORD; var pvAttribute: Integer; cbAttribute: DWORD): Integer;
   external 'DwmSetWindowAttribute@dwmapi.dll stdcall delayload';
 
-procedure LoadPrivateFonts();
+function GuikSplashAttach(hWnd: HWND; bgRgb, accentRgb: DWORD; patternId, fps: Integer): Integer;
+  external 'GuikSplashAttach@files:guik_inno_splash.dll stdcall delayload setuponly';
+
+procedure GuikSplashDetach(hWnd: HWND);
+  external 'GuikSplashDetach@files:guik_inno_splash.dll stdcall delayload setuponly';
+
+procedure LoadPrivateFontFile(const FileName: String);
 var
   FontPath: String;
 begin
   try
-    ExtractTemporaryFile('NotoSans-Regular.ttf');
-    FontPath := ExpandConstant('{tmp}\NotoSans-Regular.ttf');
-    if FileExists(FontPath) then
-      AddFontResourceEx(FontPath, FR_PRIVATE, 0);
-  except
-  end;
-
-  try
-    ExtractTemporaryFile('NotoSans-Bold.ttf');
-    FontPath := ExpandConstant('{tmp}\NotoSans-Bold.ttf');
-    if FileExists(FontPath) then
-      AddFontResourceEx(FontPath, FR_PRIVATE, 0);
-  except
-  end;
-
-  try
-    ExtractTemporaryFile('NotoSans-SemiBold.ttf');
-    FontPath := ExpandConstant('{tmp}\NotoSans-SemiBold.ttf');
+    ExtractTemporaryFile(FileName);
+    FontPath := ExpandConstant('{tmp}\') + FileName;
     if FileExists(FontPath) then
       AddFontResourceEx(FontPath, FR_PRIVATE, 0);
   except
   end;
 end;
 
-procedure UnloadPrivateFonts();
+procedure UnloadPrivateFontFile(const FileName: String);
 var
   FontPath: String;
 begin
   try
-    FontPath := ExpandConstant('{tmp}\NotoSans-Regular.ttf');
-    if FileExists(FontPath) then
-      RemoveFontResourceEx(FontPath, FR_PRIVATE, 0);
-
-    FontPath := ExpandConstant('{tmp}\NotoSans-Bold.ttf');
-    if FileExists(FontPath) then
-      RemoveFontResourceEx(FontPath, FR_PRIVATE, 0);
-
-    FontPath := ExpandConstant('{tmp}\NotoSans-SemiBold.ttf');
+    FontPath := ExpandConstant('{tmp}\') + FileName;
     if FileExists(FontPath) then
       RemoveFontResourceEx(FontPath, FR_PRIVATE, 0);
   except
   end;
+end;
+
+procedure LoadPrivateFonts();
+begin
+  LoadPrivateFontFile('Jost-Regular.ttf');
+  LoadPrivateFontFile('Jost-Medium.ttf');
+  LoadPrivateFontFile('Jost-SemiBold.ttf');
+  LoadPrivateFontFile('Jost-Bold.ttf');
+  LoadPrivateFontFile('SpaceMono-Regular.ttf');
+end;
+
+procedure UnloadPrivateFonts();
+begin
+  UnloadPrivateFontFile('Jost-Regular.ttf');
+  UnloadPrivateFontFile('Jost-Medium.ttf');
+  UnloadPrivateFontFile('Jost-SemiBold.ttf');
+  UnloadPrivateFontFile('Jost-Bold.ttf');
+  UnloadPrivateFontFile('SpaceMono-Regular.ttf');
 end;
 
 function ReleaseCapture(): Boolean;
   external 'ReleaseCapture@user32.dll stdcall';
 
-function SendMessage(hWnd: HWND; Msg: UINT; wParam: LongInt; lParam: LongInt): LongInt;
+function SendMessage(hWnd: HWND; Msg: UINT; wParam: NativeInt; lParam: NativeInt): NativeInt;
   external 'SendMessageW@user32.dll stdcall';
 
 function FindWindow(lpClassName, lpWindowName: String): HWND;
@@ -90,10 +90,10 @@ function SetTimer(hWnd: HWND; nIDEvent: UINT_PTR; uElapse: UINT; lpTimerFunc: Na
 function KillTimer(hWnd: HWND; nIDEvent: UINT_PTR): BOOL;
   external 'KillTimer@user32.dll stdcall';
 
-function SetWindowTheme(hWnd: HWND; pszSubAppName, pszSubIdList: String): LongInt;
+function SetWindowTheme(hWnd: HWND; pszSubAppName, pszSubIdList: String): Integer;
   external 'SetWindowTheme@uxtheme.dll stdcall delayload';
 
-function ShellExecute(hwnd: HWND; lpOperation, lpFile, lpParameters, lpDirectory: String; nShowCmd: Integer): LongInt;
+function ShellExecute(hwnd: HWND; lpOperation, lpFile, lpParameters, lpDirectory: String; nShowCmd: Integer): NativeInt;
   external 'ShellExecuteW@shell32.dll stdcall';
 
 function GetWindowLong(hWnd: HWND; nIndex: Integer): LongInt;
@@ -129,7 +129,7 @@ end;
 
 procedure ApplyControlRoundedCorners(AControl: TWinControl; Radius: Integer);
 var
-  Rgn: LongWord;
+  Rgn: NativeUInt;
 begin
   Rgn := CreateRoundRectRgn(0, 0, AControl.Width, AControl.Height, Radius, Radius);
   SetWindowRgn(AControl.Handle, Rgn, True);
@@ -138,7 +138,7 @@ end;
 procedure ApplyWindowModernStyling(AForm: TForm; Width, Height, Radius: Integer);
 var
   AttrVal: Integer;
-  Rgn: LongWord;
+  Rgn: NativeUInt;
   Ver: TWindowsVersion;
 begin
   AForm.BorderStyle := bsNone;
@@ -420,7 +420,7 @@ end;
 
 function IsExifGuiEditorRunning(): Boolean;
 begin
-  Result := (FindWindow('', 'EXIF GUI Editor') <> 0);
+  Result := (FindWindow('', 'exif gui editor') <> 0) or (FindWindow('', 'EXIF GUI Editor') <> 0);
 end;
 
 procedure PurgeDirectoryTree(const DirPath: String);
@@ -433,33 +433,17 @@ end;
 
 procedure PurgeAppUserDataAndRegistry();
 var
-  LocalAppDir, UserAppDir, LegacyLocalDir, LegacyUserDir: String;
+  LocalAppDir, UserAppDir: String;
 begin
-  LocalAppDir := ExpandConstant('{localappdata}\HPS Softwares\EXIF GUI Editor');
-  UserAppDir := ExpandConstant('{userappdata}\HPS Softwares\EXIF GUI Editor');
-  LegacyLocalDir := ExpandConstant('{localappdata}\HuilianPatrik\ExifGuiEditor');
-  LegacyUserDir := ExpandConstant('{userappdata}\HuilianPatrik\ExifGuiEditor');
+  LocalAppDir := ExpandConstant('{localappdata}\EXIF GUI Editor');
+  UserAppDir := ExpandConstant('{userappdata}\EXIF GUI Editor');
 
   PurgeDirectoryTree(LocalAppDir);
   PurgeDirectoryTree(UserAppDir);
-  PurgeDirectoryTree(LegacyLocalDir);
-  PurgeDirectoryTree(LegacyUserDir);
-
-  // If parent folder is now empty, remove it as well
-  RemoveDir(ExpandConstant('{localappdata}\HPS Softwares'));
-  RemoveDir(ExpandConstant('{userappdata}\HPS Softwares'));
-  RemoveDir(ExpandConstant('{localappdata}\HuilianPatrik'));
-  RemoveDir(ExpandConstant('{userappdata}\HuilianPatrik'));
 
   // Clean Registry Keys
   RegDeleteKeyIncludingSubkeys(HKCU, APP_REG_KEY_PATH);
-  RegDeleteKeyIfEmpty(HKCU, 'Software\HPS Softwares');
   RegDeleteKeyIncludingSubkeys(HKLM, APP_REG_KEY_PATH);
-  RegDeleteKeyIfEmpty(HKLM, 'Software\HPS Softwares');
-  RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Huilian Patrik\EXIF GUI Editor');
-  RegDeleteKeyIfEmpty(HKCU, 'Software\Huilian Patrik');
-  RegDeleteKeyIncludingSubkeys(HKCU, 'Software\HuilianPatrik\ExifGuiEditor');
-  RegDeleteKeyIfEmpty(HKCU, 'Software\HuilianPatrik');
 end;
 
 function GetFluentIconFont(): String;

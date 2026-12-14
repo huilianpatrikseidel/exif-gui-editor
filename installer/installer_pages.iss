@@ -58,14 +58,16 @@ var
 procedure LicenseAcceptedRadioLblClick(Sender: TObject);
 begin
   WizardForm.LicenseAcceptedRadio.Checked := True;
-  WizardForm.LicenseAcceptedRadio.OnClick(WizardForm.LicenseAcceptedRadio);
+  if WizardForm.LicenseAcceptedRadio.OnClick <> nil then
+    WizardForm.LicenseAcceptedRadio.OnClick(WizardForm.LicenseAcceptedRadio);
   SyncNextButtonState();
 end;
 
 procedure LicenseNotAcceptedRadioLblClick(Sender: TObject);
 begin
   WizardForm.LicenseNotAcceptedRadio.Checked := True;
-  WizardForm.LicenseNotAcceptedRadio.OnClick(WizardForm.LicenseNotAcceptedRadio);
+  if WizardForm.LicenseNotAcceptedRadio.OnClick <> nil then
+    WizardForm.LicenseNotAcceptedRadio.OnClick(WizardForm.LicenseNotAcceptedRadio);
   SyncNextButtonState();
 end;
 
@@ -80,7 +82,7 @@ begin
   begin
     if MaintCardRepairBorder <> nil then
     begin
-      MaintCardRepairBorder.Color := COLOR_PRIMARY_BLUE;
+      MaintCardRepairBorder.Color := COLOR_PRIMARY_ACCENT;
       ApplyControlRoundedCorners(MaintCardRepairBorder, 8);
     end;
     if MaintCardRepair <> nil then
@@ -116,7 +118,7 @@ begin
   begin
     if MaintCardUninstBorder <> nil then
     begin
-      MaintCardUninstBorder.Color := COLOR_PRIMARY_BLUE;
+      MaintCardUninstBorder.Color := COLOR_PRIMARY_ACCENT;
       ApplyControlRoundedCorners(MaintCardUninstBorder, 8);
     end;
     if MaintCardUninst <> nil then
@@ -200,7 +202,7 @@ begin
   FreshWelcomeNoticeIcon.Caption := Chr($E946); // Segoe MDL2 Assets Info glyph
   FreshWelcomeNoticeIcon.Font.Name := 'Segoe MDL2 Assets';
   FreshWelcomeNoticeIcon.Font.Size := 13;
-  FreshWelcomeNoticeIcon.Font.Color := COLOR_PRIMARY_BLUE;
+  FreshWelcomeNoticeIcon.Font.Color := COLOR_PRIMARY_ACCENT;
   FreshWelcomeNoticeIcon.Transparent := True;
 
   // Notice Title
@@ -556,9 +558,9 @@ begin
   CustomInstallStageLabel.Font.Color := COLOR_TEXT_PRIMARY;
   CustomInstallStageLabel.Transparent := True;
   if IsPT then
-    CustomInstallStageLabel.Caption := 'Instalando dependências e componentes do Qt...'
+    CustomInstallStageLabel.Caption := 'Instalando runtime gráfico Gauderio UI Kit...'
   else
-    CustomInstallStageLabel.Caption := 'Installing Qt runtime dependencies...';
+    CustomInstallStageLabel.Caption := 'Installing Gauderio UI Kit graphics runtime...';
 
   // Custom Dedicated Modern Installation Detail Subtitle
   CustomInstallDetailLabel := TLabel.Create(WizardForm);
@@ -569,9 +571,9 @@ begin
   CustomInstallDetailLabel.Font.Color := COLOR_TEXT_SECONDARY;
   CustomInstallDetailLabel.Transparent := True;
   if IsPT then
-    CustomInstallDetailLabel.Caption := 'Configurando bibliotecas gráficas e runtime do sistema...'
+    CustomInstallDetailLabel.Caption := 'Configurando interface SDL3 e bibliotecas gráficas do sistema...'
   else
-    CustomInstallDetailLabel.Caption := 'Configuring graphics libraries and system runtime...';
+    CustomInstallDetailLabel.Caption := 'Configuring SDL3 UI and system graphics libraries...';
 
   // Hide legacy Win32 green progress bar
   WizardForm.ProgressGauge.Visible := False;

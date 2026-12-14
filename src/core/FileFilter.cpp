@@ -23,6 +23,17 @@ bool FileFilter::accepts(const MediaFile& file) const {
             break;
     }
 
+    switch (gps) {
+        case GpsFilter::WithGps:
+            if (!file.position.isValid()) return false;
+            break;
+        case GpsFilter::MissingGps:
+            if (file.position.isValid()) return false;
+            break;
+        case GpsFilter::Everything:
+            break;
+    }
+
     if (!camera.empty() && cameraOf(file) != camera) return false;
 
     if (!nameContains.empty() &&

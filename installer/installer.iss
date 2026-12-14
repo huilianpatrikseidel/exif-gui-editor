@@ -10,10 +10,21 @@
 AppId={{7C3E1F4A-2B58-4D0E-9A61-5E8C7B2D93F1}
 AppName=EXIF GUI Editor
 AppVersion={#MyAppVersion}
-AppPublisher=HPS Softwares
+AppPublisher=Huilian Patrik Seidel
+VersionInfoVersion={#MyAppVersion}
+VersionInfoCompany=Huilian Patrik Seidel
+VersionInfoDescription=EXIF GUI Editor Setup
+VersionInfoCopyright=Copyright (C) 2026 Huilian Patrik Seidel
+VersionInfoProductName=EXIF GUI Editor
+VersionInfoProductVersion={#MyAppVersion}
+VersionInfoOriginalFileName=ExifGuiEditor_Setup.exe
+#ifdef EnableSignTool
+SignTool=guik
+SignedUninstaller=yes
+#endif
 
 ; Output Settings
-DefaultDirName={commonpf}\HPS Softwares\EXIF GUI Editor
+DefaultDirName={commonpf}\EXIF GUI Editor
 DefaultGroupName=EXIF GUI Editor
 AllowNoIcons=yes
 OutputDir=..\dist
@@ -32,14 +43,15 @@ DirExistsWarning=no
 UsePreviousLanguage=yes
 UsePreviousTasks=yes
 
-; OS & Architecture Protection
+; OS & Architecture Protection (Native x64 Inno Setup 7 Compiler/Setup)
+SetupArchitecture=x64
 MinVersion=10.0
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=admin
 PrivilegesRequiredOverridesAllowed=commandline
 CloseApplications=yes
-RestartApplications=no
+RestartApplications=yes
 
 ; Icons
 UninstallDisplayIcon={app}\ExifGuiEditor.exe
@@ -60,11 +72,12 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Files]
 Source: "..\Deploy\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "assets\LICENSE.rtf"; DestDir: "{tmp}"; Flags: dontcopy
-Source: "assets\installer_banner.bmp"; DestDir: "{tmp}"; Flags: dontcopy
-Source: "assets\fonts\NotoSans-Regular.ttf"; DestDir: "{tmp}"; Flags: dontcopy
-Source: "assets\fonts\NotoSans-Bold.ttf"; DestDir: "{tmp}"; Flags: dontcopy
-Source: "assets\fonts\NotoSans-SemiBold.ttf"; DestDir: "{tmp}"; Flags: dontcopy
-Source: "assets\app_icon_sidebar_64.bmp"; DestDir: "{tmp}"; Flags: dontcopy
+Source: "assets\guik_inno_splash.dll"; DestDir: "{tmp}"; Flags: dontcopy
+Source: "assets\fonts\Jost-Regular.ttf"; DestDir: "{tmp}"; Flags: dontcopy
+Source: "assets\fonts\Jost-Medium.ttf"; DestDir: "{tmp}"; Flags: dontcopy
+Source: "assets\fonts\Jost-SemiBold.ttf"; DestDir: "{tmp}"; Flags: dontcopy
+Source: "assets\fonts\Jost-Bold.ttf"; DestDir: "{tmp}"; Flags: dontcopy
+Source: "assets\fonts\SpaceMono-Regular.ttf"; DestDir: "{tmp}"; Flags: dontcopy
 Source: "assets\app_icon_modal_48.bmp"; DestDir: "{tmp}"; Flags: dontcopy
 
 [Icons]
@@ -110,17 +123,27 @@ var
   ChosenLang: String;
   SavedLang: String;
   Params: String;
+  WaitStep: Integer;
 begin
   Result := True;
 
-  // Load private Noto Sans fonts for setup process
+  // Load private Jost & Space Mono fonts for setup process
   LoadPrivateFonts();
 
-  // 1. Proactive Running Process Detection & Dark Modal Alert
+  // 1. Running Process Detection (graceful wait in /SILENT updater flow, modal prompt interactively)
   AppStillOpen := IsExifGuiEditorRunning();
+  if AppStillOpen and WizardSilent then
+  begin
+    for WaitStep := 1 to 50 do
+    begin
+      Sleep(200);
+      AppStillOpen := IsExifGuiEditorRunning();
+      if not AppStillOpen then Break;
+    end;
+  end;
   while AppStillOpen do
   begin
-    if not ShowAppRunningModal() then
+    if WizardSilent or (not ShowAppRunningModal()) then
     begin
       Result := False;
       Exit;
@@ -139,9 +162,9 @@ begin
   if DetectedInstallMode <> INSTALL_MODE_FRESH then
   begin
     SavedLang := GetPersistedLanguage();
-    if (SavedLang <> '') and ((SavedLang = 'brazilianportuguese') or (SavedLang = 'english')) and (ExpandConstant('{param:LANG}') = '') then
+    if (SavedLang <> '') and ((SavedLang = 'brazilianportuguese') or (SavedLang = 'english')) and (ExpandConstant('{param:LANG}') = '') and (not WizardSilent) then
     begin
-      // If the currently active language differs from the saved one, relaunch silently in the saved language
+      // If the currently active language differs from the saved one, relaunch cleanly in the saved language
       if SavedLang <> ActiveLanguage then
       begin
         Params := GetRelaunchParams(SavedLang);
@@ -179,7 +202,7 @@ begin
   end;
 
   // 4. In Downgrade scenario, ask for explicit user confirmation via Dark Modal
-  if DetectedInstallMode = INSTALL_MODE_DOWNGRADE then
+  if (not WizardSilent) and (DetectedInstallMode = INSTALL_MODE_DOWNGRADE) then
   begin
     if not ShowDowngradeConfirmModal(InstalledVersionStr, '{#MyAppVersion}') then
     begin

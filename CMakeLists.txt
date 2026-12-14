@@ -10,7 +10,7 @@ else()
     file(WRITE "${BUILD_NUMBER_FILE}" "1")
 endif()
 
-project(ExifGuiEditor VERSION 2.0.0 LANGUAGES C CXX)
+project(ExifGuiEditor VERSION 1.0.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -147,6 +147,11 @@ add_library(ExifToolLib ${EGE_LIB_TYPE}
 target_compile_definitions(ExifToolLib PRIVATE EXIFTOOLLIB_BUILD)
 target_link_libraries(ExifToolLib PUBLIC egeCommon)
 ege_configure_library(ExifToolLib)
+guik_add_win32_version_resource(ExifToolLib
+    PRODUCT_NAME "EXIF GUI Editor"
+    DESCRIPTION "EXIF GUI Editor - ExifTool Subprocess Engine"
+    VERSION_BUILD "${BUILD_NUMBER}"
+)
 
 # ---------------------------------------------------------------------------
 # Layer 2: GeoLib (Below CoreLib — GeoPoint, GeoPlace, TrackLog, GeoResolver, GeoTagRecipe)
@@ -171,6 +176,11 @@ add_library(GeoLib ${EGE_LIB_TYPE}
 target_compile_definitions(GeoLib PRIVATE GEOLIB_BUILD)
 target_link_libraries(GeoLib PUBLIC ExifToolLib egeCommon)
 ege_configure_library(GeoLib)
+guik_add_win32_version_resource(GeoLib
+    PRODUCT_NAME "EXIF GUI Editor"
+    DESCRIPTION "EXIF GUI Editor - Offline Geocoding & GPX Engine"
+    VERSION_BUILD "${BUILD_NUMBER}"
+)
 
 # ---------------------------------------------------------------------------
 # Layer 3: CoreLib (Domain model, planning, preflight, recipes, batch runner, settings)
@@ -210,6 +220,11 @@ add_library(CoreLib ${EGE_LIB_TYPE}
 target_compile_definitions(CoreLib PRIVATE CORELIB_BUILD)
 target_link_libraries(CoreLib PUBLIC GeoLib ExifToolLib egeCommon)
 ege_configure_library(CoreLib)
+guik_add_win32_version_resource(CoreLib
+    PRODUCT_NAME "EXIF GUI Editor"
+    DESCRIPTION "EXIF GUI Editor - Core Metadata & Batch Engine"
+    VERSION_BUILD "${BUILD_NUMBER}"
+)
 
 # ---------------------------------------------------------------------------
 # Layer 4: ImagingLib (stb_image + EXIF orientation + WMF/Shell + FreeType/HarfBuzz Watermark)
@@ -232,27 +247,54 @@ if(WIN32)
     target_link_libraries(ImagingLib PRIVATE ole32 shell32 gdi32 user32 mfplat mfreadwrite mfuuid)
 endif()
 ege_configure_library(ImagingLib)
+guik_add_win32_version_resource(ImagingLib
+    PRODUCT_NAME "EXIF GUI Editor"
+    DESCRIPTION "EXIF GUI Editor - Image & Video Decoding Engine"
+    VERSION_BUILD "${BUILD_NUMBER}"
+)
+
+set(EGE_GITHUB_OWNER "huilianpatrikseidel" CACHE STRING "GitHub owner or organization for update manifest and App ID")
+set(EGE_GITHUB_REPO "exif-gui-editor" CACHE STRING "GitHub repository name for update manifest")
+set(EGE_APP_ID "io.github.${EGE_GITHUB_OWNER}.ExifGuiEditor" CACHE STRING "Reverse-DNS App ID")
+set(EGE_UPDATE_MANIFEST_URL
+    "https://github.com/${EGE_GITHUB_OWNER}/${EGE_GITHUB_REPO}/releases/latest/download/latest.json"
+    CACHE STRING "GitHub Releases latest.json URL")
 
 # ---------------------------------------------------------------------------
-# Layer 5: AppLib (Controllers, GPU Thumbnail Cache, Native HTTP OSM Tile Provider, Views)
+# Layer 5: AppLib (Controllers, GPU Thumbnail Cache, OSM Tile Provider, Views)
 # ---------------------------------------------------------------------------
-set(EGE_NET_SOURCES src/net/HttpClient.h)
-if(WIN32)
-    list(APPEND EGE_NET_SOURCES src/net/HttpClient_win.cpp)
-elseif(APPLE)
-    list(APPEND EGE_NET_SOURCES src/net/HttpClient_mac.mm)
-else()
-    list(APPEND EGE_NET_SOURCES src/net/HttpClient_linux.cpp)
-endif()
-
 add_library(AppLib ${EGE_LIB_TYPE}
-    ${EGE_NET_SOURCES}
     src/ui/AppLibExport.h
+    src/ui/FileEditState.h
     src/ui/UiDispatcher.h
+    src/ui/MetadataBatchLoader.h
+    src/ui/MetadataBatchLoader.cpp
+    src/ui/BatchPlanBuilder.h
+    src/ui/BatchPlanBuilder.cpp
+    src/ui/GeoController.h
+    src/ui/GeoController.cpp
     src/ui/ExportController.h
     src/ui/ExportController.cpp
+    src/ui/ExportCoordinator.h
+    src/ui/ExportCoordinator.cpp
+    src/ui/FileEditStore.h
+    src/ui/FileEditStore.cpp
+    src/ui/FileViewFilterSort.h
+    src/ui/FileViewFilterSort.cpp
+    src/ui/FileTileProjector.h
+    src/ui/FileTileProjector.cpp
     src/ui/FileGridModel.h
     src/ui/FileGridModel.cpp
+    src/ui/EditHistoryController.h
+    src/ui/EditHistoryController.cpp
+    src/ui/DateEditController.h
+    src/ui/DateEditController.cpp
+    src/ui/MetadataPrivacyController.h
+    src/ui/MetadataPrivacyController.cpp
+    src/ui/PresetController.h
+    src/ui/PresetController.cpp
+    src/ui/SessionController.h
+    src/ui/SessionController.cpp
     src/ui/AppController.h
     src/ui/AppController.cpp
     src/ui/AsyncThumbnailCache.h
@@ -265,6 +307,16 @@ add_library(AppLib ${EGE_LIB_TYPE}
     src/ui/views/FilterBarView.cpp
     src/ui/views/FileGridView.h
     src/ui/views/FileGridView.cpp
+    src/ui/views/options/FileInspectorSection.h
+    src/ui/views/options/FileInspectorSection.cpp
+    src/ui/views/options/DateOptionsSection.h
+    src/ui/views/options/DateOptionsSection.cpp
+    src/ui/views/options/RenameOptionsSection.h
+    src/ui/views/options/RenameOptionsSection.cpp
+    src/ui/views/options/MetadataOptionsSection.h
+    src/ui/views/options/MetadataOptionsSection.cpp
+    src/ui/views/options/PrivacyOptionsSection.h
+    src/ui/views/options/PrivacyOptionsSection.cpp
     src/ui/views/OptionsColumnView.h
     src/ui/views/OptionsColumnView.cpp
     src/ui/views/MapWorkspaceView.h
@@ -281,6 +333,8 @@ add_library(AppLib ${EGE_LIB_TYPE}
 target_compile_definitions(AppLib PRIVATE
     APPLIB_BUILD
     EGE_APP_VERSION="${PROJECT_VERSION}.${BUILD_NUMBER}"
+    EGE_APP_ID="${EGE_APP_ID}"
+    EGE_UPDATE_MANIFEST_URL="${EGE_UPDATE_MANIFEST_URL}"
 )
 target_link_libraries(AppLib PUBLIC
     CoreLib
@@ -289,33 +343,26 @@ target_link_libraries(AppLib PUBLIC
     guik::platform_extras
 )
 if(WIN32)
-    target_link_libraries(AppLib PRIVATE winhttp ole32 shell32)
-elseif(APPLE)
-    target_link_libraries(AppLib PRIVATE "-framework Foundation")
-else()
-    find_package(CURL QUIET)
-    if(CURL_FOUND)
-        target_compile_definitions(AppLib PRIVATE EGE_HAVE_CURL)
-        target_link_libraries(AppLib PRIVATE CURL::libcurl)
-    endif()
+    target_link_libraries(AppLib PRIVATE ole32 shell32)
 endif()
 ege_configure_library(AppLib)
+guik_add_win32_version_resource(AppLib
+    PRODUCT_NAME "EXIF GUI Editor"
+    DESCRIPTION "EXIF GUI Editor - Application Controllers & Views"
+    VERSION_BUILD "${BUILD_NUMBER}"
+)
 
 # ---------------------------------------------------------------------------
 # Layer 6: ExifGuiEditor Executable (Thin GPU SDF Native Desktop App!)
 # ---------------------------------------------------------------------------
 set(EGE_EXE_SOURCES src/main.cpp)
-if(WIN32 AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/assets/icons/app-icon.rc.in")
-    set(APP_ICON_LINE "IDI_ICON1 ICON DISCARDABLE \"${CMAKE_CURRENT_SOURCE_DIR}/assets/icons/app-icon.ico\"")
-    configure_file(
-        "${CMAKE_CURRENT_SOURCE_DIR}/assets/icons/app-icon.rc.in"
-        "${CMAKE_BINARY_DIR}/generated/app-icon.rc"
-        @ONLY
-    )
-    list(APPEND EGE_EXE_SOURCES "${CMAKE_BINARY_DIR}/generated/app-icon.rc")
-endif()
-
 add_executable(ExifGuiEditor ${EGE_EXE_SOURCES})
+guik_add_win32_version_resource(ExifGuiEditor
+    PRODUCT_NAME "EXIF GUI Editor"
+    DESCRIPTION "EXIF GUI Editor"
+    ICON_PATH "${CMAKE_CURRENT_SOURCE_DIR}/assets/icons/app-icon.ico"
+    VERSION_BUILD "${BUILD_NUMBER}"
+)
 target_link_libraries(ExifGuiEditor PRIVATE AppLib)
 if(WIN32)
     target_link_libraries(ExifGuiEditor PRIVATE shell32)
@@ -338,29 +385,60 @@ if(EXISTS "${EGE_VENDORED_EXIFTOOL_DIR}")
 endif()
 
 # ---------------------------------------------------------------------------
-# Install / Release Bundle Staging (Deploy/) — 100% Qt-Free!
+# Install / Release Bundle Staging (Windows Deploy/ + Linux FHS/Flatpak + macOS)
 # ---------------------------------------------------------------------------
-install(TARGETS ExifGuiEditor RUNTIME DESTINATION ".")
+if(UNIX AND NOT APPLE)
+    include(GNUInstallDirs)
+    set(EGE_INSTALL_BIN_DIR "${CMAKE_INSTALL_BINDIR}")
+    set(EGE_INSTALL_LIB_DIR "${CMAKE_INSTALL_LIBDIR}")
+    set(EGE_INSTALL_EXIFTOOL_DIR "${CMAKE_INSTALL_DATAROOTDIR}/exif-gui-editor/exiftool")
+    set_target_properties(ExifGuiEditor PROPERTIES
+        INSTALL_RPATH "$ORIGIN/../${CMAKE_INSTALL_LIBDIR}"
+    )
+else()
+    set(EGE_INSTALL_BIN_DIR ".")
+    set(EGE_INSTALL_LIB_DIR ".")
+    set(EGE_INSTALL_EXIFTOOL_DIR "exiftool")
+endif()
+
+install(TARGETS ExifGuiEditor RUNTIME DESTINATION "${EGE_INSTALL_BIN_DIR}")
 if(EGE_BUILD_SHARED)
+    foreach(_ege_lib IN ITEMS ExifToolLib GeoLib CoreLib ImagingLib AppLib)
+        if(UNIX AND NOT APPLE)
+            set_target_properties(${_ege_lib} PROPERTIES INSTALL_RPATH "$ORIGIN")
+        endif()
+    endforeach()
     install(TARGETS ExifToolLib GeoLib CoreLib ImagingLib AppLib
-        RUNTIME DESTINATION "."
-        LIBRARY DESTINATION "."
+        RUNTIME DESTINATION "${EGE_INSTALL_BIN_DIR}"
+        LIBRARY DESTINATION "${EGE_INSTALL_LIB_DIR}"
     )
     install(TARGETS guik_core guik_render_sdf guik_platform_extras guik_widgets_std
-        RUNTIME DESTINATION "."
-        LIBRARY DESTINATION "."
+        RUNTIME DESTINATION "${EGE_INSTALL_BIN_DIR}"
+        LIBRARY DESTINATION "${EGE_INSTALL_LIB_DIR}"
     )
     if(TARGET guik_yoga)
-        install(TARGETS guik_yoga RUNTIME DESTINATION "." LIBRARY DESTINATION ".")
+        install(TARGETS guik_yoga
+            RUNTIME DESTINATION "${EGE_INSTALL_BIN_DIR}"
+            LIBRARY DESTINATION "${EGE_INSTALL_LIB_DIR}"
+        )
     endif()
     if(TARGET SDL3-shared)
-        install(TARGETS SDL3-shared RUNTIME DESTINATION "." LIBRARY DESTINATION ".")
+        install(TARGETS SDL3-shared
+            RUNTIME DESTINATION "${EGE_INSTALL_BIN_DIR}"
+            LIBRARY DESTINATION "${EGE_INSTALL_LIB_DIR}"
+        )
     endif()
     if(TARGET freetype)
-        install(TARGETS freetype RUNTIME DESTINATION "." LIBRARY DESTINATION ".")
+        install(TARGETS freetype
+            RUNTIME DESTINATION "${EGE_INSTALL_BIN_DIR}"
+            LIBRARY DESTINATION "${EGE_INSTALL_LIB_DIR}"
+        )
     endif()
     if(TARGET harfbuzz)
-        install(TARGETS harfbuzz RUNTIME DESTINATION "." LIBRARY DESTINATION ".")
+        install(TARGETS harfbuzz
+            RUNTIME DESTINATION "${EGE_INSTALL_BIN_DIR}"
+            LIBRARY DESTINATION "${EGE_INSTALL_LIB_DIR}"
+        )
     endif()
     if(WIN32 AND MINGW)
         get_filename_component(EGE_COMPILER_BIN_DIR "${CMAKE_CXX_COMPILER}" DIRECTORY)
@@ -372,7 +450,27 @@ if(EGE_BUILD_SHARED)
     endif()
 endif()
 if(EXISTS "${EGE_VENDORED_EXIFTOOL_DIR}")
-    install(DIRECTORY "${EGE_VENDORED_EXIFTOOL_DIR}/" DESTINATION "exiftool")
+    install(DIRECTORY "${EGE_VENDORED_EXIFTOOL_DIR}/" DESTINATION "${EGE_INSTALL_EXIFTOOL_DIR}")
+endif()
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE.txt")
+    if(UNIX AND NOT APPLE)
+        install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE.txt" DESTINATION "${CMAKE_INSTALL_DOCDIR}")
+    else()
+        install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE.txt" DESTINATION ".")
+    endif()
+endif()
+if(UNIX AND NOT APPLE)
+    install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/packaging/flatpak/io.github.huilianpatrikseidel.ExifGuiEditor.desktop"
+        DESTINATION "${CMAKE_INSTALL_DATAROOTDIR}/applications")
+    install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/packaging/flatpak/io.github.huilianpatrikseidel.ExifGuiEditor.metainfo.xml"
+        DESTINATION "${CMAKE_INSTALL_DATAROOTDIR}/metainfo")
+    foreach(_sz IN ITEMS 48 64 128 256)
+        if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/installer/assets/app_icon_${_sz}.png")
+            install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/installer/assets/app_icon_${_sz}.png"
+                DESTINATION "${CMAKE_INSTALL_DATAROOTDIR}/icons/hicolor/${_sz}x${_sz}/apps"
+                RENAME "${EGE_APP_ID}.png")
+        endif()
+    endforeach()
 endif()
 
 # ---------------------------------------------------------------------------
