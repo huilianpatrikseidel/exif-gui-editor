@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
+  <defs>
+    <clipPath id="ege-clip">
+      <rect x="20" y="20" width="472" height="472" rx="108"/>
+    </clipPath>
+
+    <linearGradient id="ege-base" x1="20" y1="20" x2="492" y2="492" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#161923"/>
+      <stop offset="48%" stop-color="#101116"/>
+      <stop offset="100%" stop-color="#0A0B0F"/>
+    </linearGradient>
+
+    <linearGradient id="ege-aurora-1" x1="170" y1="10" x2="490" y2="410" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.54"/>
+      <stop offset="50%" stop-color="#2B64EB" stop-opacity="0.40"/>
+      <stop offset="100%" stop-color="#7C3AED" stop-opacity="0.05"/>
+    </linearGradient>
+
+    <linearGradient id="ege-aurora-2" x1="490" y1="20" x2="180" y2="460" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#60A5FA" stop-opacity="0.44"/>
+      <stop offset="52%" stop-color="#4F46E5" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#0EA5E9" stop-opacity="0.04"/>
+    </linearGradient>
+
+    <linearGradient id="ege-ridge" x1="250" y1="20" x2="360" y2="492" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7DD3FC" stop-opacity="0"/>
+      <stop offset="18%" stop-color="#7DD3FC" stop-opacity="0.85"/>
+      <stop offset="56%" stop-color="#3B82F6" stop-opacity="0.58"/>
+      <stop offset="92%" stop-color="#7C3AED" stop-opacity="0"/>
+    </linearGradient>
+
+    <linearGradient id="ege-ridge-2" x1="350" y1="10" x2="500" y2="440" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#93C5FD" stop-opacity="0"/>
+      <stop offset="28%" stop-color="#93C5FD" stop-opacity="0.62"/>
+      <stop offset="72%" stop-color="#3B82F6" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#6366F1" stop-opacity="0"/>
+    </linearGradient>
+
+    <linearGradient id="ege-rim" x1="470" y1="24" x2="44" y2="488" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#60A5FA" stop-opacity="0.88"/>
+      <stop offset="35%" stop-color="#2B64EB" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#2B64EB" stop-opacity="0.22"/>
+    </linearGradient>
+
+    <linearGradient id="ege-top-sheen" x1="256" y1="20" x2="256" y2="140" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.09"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+
+    <linearGradient id="ege-text" x1="256" y1="168" x2="256" y2="365" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#E4ECFA"/>
+    </linearGradient>
+
+    <filter id="ege-bloom" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="34"/>
+    </filter>
+    <filter id="ege-wave-soft" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="12"/>
+    </filter>
+    <filter id="ege-ridge-glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="6"/>
+    </filter>
+    <filter id="ege-text-shadow" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#05070D" flood-opacity="0.62"/>
+    </filter>
+  </defs>
+
+  <!-- Base Dark Studio squircle -->
+  <rect x="20" y="20" width="472" height="472" rx="108" fill="url(#ege-base)"/>
+
+  <!-- Procedural AuroraFlow backdrop (matching Gauderio UI Kit) -->
+  <g clip-path="url(#ege-clip)">
+    <ellipse cx="404" cy="116" rx="185" ry="155" fill="#2B64EB" fill-opacity="0.30" filter="url(#ege-bloom)"/>
+    <ellipse cx="430" cy="245" rx="150" ry="135" fill="#38BDF8" fill-opacity="0.16" filter="url(#ege-bloom)"/>
+    <ellipse cx="348" cy="366" rx="145" ry="110" fill="#6366F1" fill-opacity="0.14" filter="url(#ege-bloom)"/>
+
+    <!-- Layered organic aurora folds (flowing cleanly edge-to-edge) -->
+    <path d="M188 0 C252 84 222 170 296 238 C368 304 320 388 394 512 L520 512 L520 0 Z"
+          fill="url(#ege-aurora-1)" opacity="0.68" filter="url(#ege-wave-soft)"/>
+    <path d="M262 0 C328 74 374 126 334 214 C294 300 226 346 274 512 L520 512 L520 0 Z"
+          fill="url(#ege-aurora-2)" opacity="0.72"/>
+    <path d="M366 0 C330 94 402 154 358 240 C316 324 376 410 520 468 L520 0 Z"
+          fill="url(#ege-aurora-1)" opacity="0.58"/>
+
+    <!-- Specular luminous aurora ridges (continuous off-canvas with faded ends) -->
+    <path d="M262 0 C328 74 374 126 334 214 C294 300 226 346 274 512"
+          stroke="url(#ege-ridge)" stroke-width="4.5" filter="url(#ege-ridge-glow)" opacity="0.88"/>
+    <path d="M262 0 C328 74 374 126 334 214 C294 300 226 346 274 512"
+          stroke="url(#ege-ridge)" stroke-width="1.6" opacity="0.88"/>
+    <path d="M366 0 C330 94 402 154 358 240 C316 324 376 410 520 468"
+          stroke="url(#ege-ridge-2)" stroke-width="1.6"/>
+
+    <!-- Subtle top glass highlight -->
+    <rect x="20" y="20" width="472" height="120" fill="url(#ege-top-sheen)"/>
+  </g>
+
+  <!-- Crisp studio bezel rim -->
+  <rect x="21.5" y="21.5" width="469" height="469" rx="106.5" stroke="url(#ege-rim)" stroke-width="3"/>
+  <rect x="24" y="24" width="464" height="464" rx="104" stroke="#FFFFFF" stroke-opacity="0.06" stroke-width="1"/>
+
+  <!-- Exact Jost-SemiBold 'eg' monogram (FreeType + HarfBuzz vector outlines) -->
+  <g filter="url(#ege-text-shadow)">
+    <path fill="url(#ege-text)" fill-rule="nonzero" d="M179.43 316.74 Q202.17 316.74 218.34 307.97 Q234.78 298.93 244.64 281.12 L213.68 271.53 Q208.20 280.57 199.71 285.23 Q191.49 289.61 179.70 289.61 Q169.29 289.61 161.89 284.96 Q154.50 280.30 150.66 271.53 Q147.10 262.76 147.10 250.16 Q147.37 237.01 150.94 228.24 Q154.77 219.20 161.62 214.81 Q168.75 210.15 179.16 210.15 Q187.65 210.15 193.95 213.99 Q200.25 217.83 203.54 224.40 Q207.10 230.98 207.10 240.29 Q207.10 242.21 206.01 245.23 Q205.19 247.97 204.09 249.61 L213.68 237.01 L131.75 237.01 L131.75 258.93 L244.64 258.93 Q244.92 257.28 244.92 254.54 Q245.19 251.80 245.19 249.34 Q245.19 229.06 237.52 214.81 Q229.85 200.29 215.05 192.89 Q200.53 185.22 179.70 185.22 Q158.88 185.22 143.54 193.44 Q128.19 201.39 119.70 216.18 Q111.48 230.70 111.48 250.98 Q111.48 270.98 119.70 285.78 Q128.19 300.30 143.54 308.52 Q158.88 316.74 179.43 316.74 Z M259.17 322.77 Q260.26 339.21 267.93 351.81 Q275.88 364.69 290.68 371.54 Q305.47 378.66 327.39 378.66 Q345.48 378.66 360.82 371.54 Q376.16 364.69 385.21 349.62 Q394.52 334.55 394.52 311.26 L394.52 187.96 L360.27 187.96 L360.27 311.26 Q360.27 324.14 355.34 332.63 Q350.68 341.13 342.74 345.24 Q335.06 349.35 326.30 349.35 Q316.71 349.35 309.58 346.06 Q302.46 342.77 298.35 336.74 Q294.24 330.99 293.96 322.77 L259.17 322.77 Z M256.70 249.88 Q256.70 270.71 265.19 285.23 Q273.69 299.48 287.66 306.88 Q301.63 314.27 317.25 314.27 Q333.14 314.27 345.20 306.88 Q357.53 299.20 364.38 284.68 Q371.50 270.16 371.50 249.88 Q371.50 229.33 364.38 215.09 Q357.53 200.56 345.20 192.89 Q333.14 185.22 317.25 185.22 Q301.63 185.22 287.66 192.62 Q273.69 200.02 265.19 214.54 Q256.70 228.79 256.70 249.88 Z M293.42 249.88 Q293.42 238.38 298.07 230.70 Q302.73 222.76 310.68 218.65 Q318.62 214.54 327.67 214.54 Q333.69 214.54 339.45 217.00 Q345.20 219.20 349.86 223.58 Q354.79 227.96 357.53 234.54 Q360.27 241.12 360.27 249.88 Q360.27 261.39 355.34 269.34 Q350.68 277.01 343.01 281.12 Q335.61 284.96 327.67 284.96 Q318.62 284.96 310.68 280.85 Q302.73 276.74 298.07 269.06 Q293.42 261.12 293.42 249.88 Z"/>
+  </g>
+</svg>

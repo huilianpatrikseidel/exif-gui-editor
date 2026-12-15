@@ -2,6 +2,7 @@
 
 #include "common/DateTime.h"
 #include "common/PlatformPaths.h"
+#include "common/Subprocess.h"
 #include "common/Utf8.h"
 #include "core/AppSettings.h"
 #include "core/BatchRunner.h"
@@ -18,7 +19,6 @@
 #include "core/TagRecipe.h"
 #include "exiftool/ExifToolLocator.h"
 #include "exiftool/ExifToolSession.h"
-#include "exiftool/Subprocess.h"
 #include "test_helpers.h"
 
 #include <algorithm>

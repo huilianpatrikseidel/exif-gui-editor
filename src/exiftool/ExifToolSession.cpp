@@ -1,8 +1,8 @@
 #include "exiftool/ExifToolSession.h"
 
 #include "common/I18n.h"
+#include "common/Subprocess.h"
 #include "common/Utf8.h"
-#include "exiftool/Subprocess.h"
 
 #include <chrono>
 

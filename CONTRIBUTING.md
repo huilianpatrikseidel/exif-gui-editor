@@ -72,11 +72,11 @@ One static foundation library (`egeCommon`), five shared libraries, plus the exe
 
 | Target | Output | Owns |
 |---|---|---|
-| `egeCommon` | static lib | UTF-8/path helpers, DST-safe `ege::DateTime`, `PlatformPaths`, embedded JSON `I18n` (`src/common`) |
-| `ExifToolLib` | `ExifToolLib.dll` | Cross-platform `Subprocess` (Win32 Job Object / POSIX `PR_SET_PDEATHSIG`), `ExifToolLocator`, persistent `-stay_open` `ExifToolSession`, `ExifToolCommand` (`src/exiftool`) |
+| `egeCommon` | static lib | UTF-8/path helpers, DST-safe `ege::DateTime`, `PlatformPaths`, `Subprocess` (Win32 Job Object / POSIX `PR_SET_PDEATHSIG`), embedded JSON `I18n` (`src/common`) |
+| `ExifToolLib` | `ExifToolLib.dll` | `ExifToolLocator`, persistent `-stay_open` `ExifToolSession`, `ExifToolCommand` (`src/exiftool`) |
 | `GeoLib` | `GeoLib.dll` | Track logs (`TrackLog`), position resolving and interpolation (`GeoResolver`), GPS recipes for photo **and** video (`GeoTagRecipe`), offline reverse geocoding (`PlaceLookup`) (`src/geo`) |
 | `CoreLib` | `CoreLib.dll` | Scanning, filters, date planning, tag recipes, renaming, pre-flight, batch runner, JSON `AppSettings` with legacy `config.ini` migration (`src/core`) |
-| `ImagingLib` | `ImagingLib.dll` | `ImageBuffer`, `ExifOrientation`, `ThumbnailProvider` (`stb_image` + Win32 Shell/WMF), `WatermarkRenderer` (FreeType + HarfBuzz via `guik::FontManager`) (`src/imaging`) |
+| `ImagingLib` | `ImagingLib.dll` | `ImageBuffer`, `ExifOrientation`, `ThumbnailProvider` (`stb_image` + Win32 Shell/WMF + Linux FreeDesktop cache & `ffmpegthumbnailer`/`ffmpeg`/`gst-launch-1.0` video decode), `WatermarkRenderer` (FreeType + HarfBuzz via `guik::FontManager`) (`src/imaging`) |
 | `AppLib` | `AppLib.dll` | Pure C++20 `AppController`, `FileGridModel`, `ExportController`, `AsyncThumbnailCache`, native HTTP `OsmTileProvider`, and all `guik` UI views (`src/ui`, `src/net`) |
 | `ExifGuiEditor` | `.exe` | `src/main.cpp` bootstrapping `guik::ApplicationContext`, `AppController`, and `MainWindow` |
 
@@ -318,4 +318,4 @@ MSVC puts the class-key in the mangled name; GCC/Clang do not. Forward declarati
 
 ---
 
-*Last verified: 2026-11-21*
+*Last verified: 2026-12-14*

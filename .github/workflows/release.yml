@@ -214,30 +214,64 @@ jobs:
             exif-gui-editor/dist/*.dmg
             exif-gui-editor/dist/*.zip
 
-  validate-flatpak:
-    name: Linux Flatpak Metadata & Build Check
+  package-linux-flatpak:
+    name: Linux x86_64 (Flatpak Bundle + Metainfo Validation)
     runs-on: ubuntu-latest
+    needs: [package-windows]
     steps:
       - uses: actions/checkout@v4
         with:
           path: exif-gui-editor
 
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/gauderio-ui-kit
+          path: gauderio-ui-kit
+
       - name: Sync Flatpak Metainfo from CHANGELOG.md
         shell: pwsh
         run: |
           & "${{ github.workspace }}/exif-gui-editor/scripts/sync-changelog.ps1" `
+            -Version "${{ needs.package-windows.outputs.version }}" `
             -SyncMetainfoPath "${{ github.workspace }}/exif-gui-editor/packaging/flatpak/io.github.huilianpatrikseidel.ExifGuiEditor.metainfo.xml" | Out-Null
 
       - name: Validate Desktop & AppStream Metainfo
         run: |
           sudo apt-get update
-          sudo apt-get install -y desktop-file-utils appstream
+          sudo apt-get install -y desktop-file-utils appstream flatpak flatpak-builder
           desktop-file-validate exif-gui-editor/packaging/flatpak/io.github.huilianpatrikseidel.ExifGuiEditor.desktop
           appstreamcli validate --no-net exif-gui-editor/packaging/flatpak/io.github.huilianpatrikseidel.ExifGuiEditor.metainfo.xml
 
+      - name: Stage GUIK CMake dependencies for offline Flatpak sandbox
+        run: |
+          VDIR="${{ github.workspace }}/gauderio-ui-kit/vendor"
+          mkdir -p "${VDIR}/sdl3-src" "${VDIR}/yoga-src" "${VDIR}/freetype-src" "${VDIR}/harfbuzz-src" "${VDIR}/nlohmann_json-src"
+          curl -fsSL https://github.com/libsdl-org/SDL/archive/refs/tags/release-3.4.20.tar.gz | tar -xz --strip-components=1 -C "${VDIR}/sdl3-src"
+          curl -fsSL https://github.com/facebook/yoga/archive/refs/tags/v3.2.1.tar.gz | tar -xz --strip-components=1 -C "${VDIR}/yoga-src"
+          curl -fsSL https://github.com/freetype/freetype/archive/refs/tags/VER-2-13-3.tar.gz | tar -xz --strip-components=1 -C "${VDIR}/freetype-src"
+          curl -fsSL https://github.com/harfbuzz/harfbuzz/archive/refs/tags/15.2.0.tar.gz | tar -xz --strip-components=1 -C "${VDIR}/harfbuzz-src"
+          curl -fsSL https://github.com/nlohmann/json/archive/refs/tags/v3.12.0.tar.gz | tar -xz --strip-components=1 -C "${VDIR}/nlohmann_json-src"
+
+      - name: Build Flatpak Repo & Export Single-File .flatpak Bundle
+        run: |
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y flathub org.freedesktop.Platform//24.08 org.freedesktop.Sdk//24.08
+          flatpak-builder --user --force-clean --disable-rofiles-fuse --repo=flatpak-repo build-flatpak \
+            "${{ github.workspace }}/exif-gui-editor/packaging/flatpak/io.github.huilianpatrikseidel.ExifGuiEditor.yml"
+          mkdir -p "${{ github.workspace }}/exif-gui-editor/dist"
+          flatpak build-bundle flatpak-repo \
+            "${{ github.workspace }}/exif-gui-editor/dist/ExifGuiEditor-${{ needs.package-windows.outputs.version }}-linux-x86_64.flatpak" \
+            io.github.huilianpatrikseidel.ExifGuiEditor
+          sha256sum "${{ github.workspace }}/exif-gui-editor/dist/"*.flatpak
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-flatpak
+          path: exif-gui-editor/dist/*.flatpak
+
   publish-release:
     name: Generate Unified latest.json & Publish GitHub Release
-    needs: [package-windows, package-macos, validate-flatpak]
+    needs: [package-windows, package-macos, package-linux-flatpak]
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -256,6 +290,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path "release-assets" | Out-Null
           Copy-Item $winExe "release-assets/" -Force
           Get-ChildItem "artifacts/macos-universal" | Copy-Item -Destination "release-assets/" -Force
+          Get-ChildItem "artifacts/linux-flatpak" | Copy-Item -Destination "release-assets/" -Force
 
           & "${{ github.workspace }}/exif-gui-editor/scripts/sync-changelog.ps1" `
             -Version "${{ needs.package-windows.outputs.version }}" `

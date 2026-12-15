@@ -102,7 +102,7 @@ add_custom_command(
 )
 
 # ---------------------------------------------------------------------------
-# Layer 0: egeCommon (Static helper lib: UTF-8, DateTime, PlatformPaths, I18n)
+# Layer 0: egeCommon (Static helper lib: UTF-8, DateTime, PlatformPaths, Subprocess, I18n)
 # ---------------------------------------------------------------------------
 add_library(egeCommon STATIC
     src/common/Utf8.h
@@ -111,6 +111,8 @@ add_library(egeCommon STATIC
     src/common/DateTime.cpp
     src/common/PlatformPaths.h
     src/common/PlatformPaths.cpp
+    src/common/Subprocess.h
+    src/common/Subprocess.cpp
     src/common/I18n.h
     src/common/I18n.cpp
     "${EGE_EMBEDDED_LOC_CPP}"
@@ -130,12 +132,10 @@ if(NOT MSVC)
 endif()
 
 # ---------------------------------------------------------------------------
-# Layer 1: ExifToolLib (Persistent -stay_open session, Subprocess + Job Object)
+# Layer 1: ExifToolLib (Persistent -stay_open session, ExifToolCommand, ExifToolLocator)
 # ---------------------------------------------------------------------------
 add_library(ExifToolLib ${EGE_LIB_TYPE}
     src/exiftool/ExifToolLibExport.h
-    src/exiftool/Subprocess.h
-    src/exiftool/Subprocess.cpp
     src/exiftool/ExifToolCommand.h
     src/exiftool/ExifToolCommand.cpp
     src/exiftool/ExifToolLocator.h
@@ -148,7 +148,7 @@ target_link_libraries(ExifToolLib PUBLIC egeCommon)
 ege_configure_library(ExifToolLib)
 guik_add_win32_version_resource(ExifToolLib
     PRODUCT_NAME "EXIF GUI Editor"
-    DESCRIPTION "EXIF GUI Editor - ExifTool Subprocess Engine"
+    DESCRIPTION "ExifTool Subprocess Engine"
     VERSION_BUILD "${BUILD_NUMBER}"
 )
 
@@ -177,7 +177,7 @@ target_link_libraries(GeoLib PUBLIC ExifToolLib egeCommon)
 ege_configure_library(GeoLib)
 guik_add_win32_version_resource(GeoLib
     PRODUCT_NAME "EXIF GUI Editor"
-    DESCRIPTION "EXIF GUI Editor - Offline Geocoding & GPX Engine"
+    DESCRIPTION "Offline Geocoding & GPX Engine"
     VERSION_BUILD "${BUILD_NUMBER}"
 )
 
@@ -221,7 +221,7 @@ target_link_libraries(CoreLib PUBLIC GeoLib ExifToolLib egeCommon)
 ege_configure_library(CoreLib)
 guik_add_win32_version_resource(CoreLib
     PRODUCT_NAME "EXIF GUI Editor"
-    DESCRIPTION "EXIF GUI Editor - Core Metadata & Batch Engine"
+    DESCRIPTION "Core Metadata & Batch Engine"
     VERSION_BUILD "${BUILD_NUMBER}"
 )
 
@@ -248,7 +248,7 @@ endif()
 ege_configure_library(ImagingLib)
 guik_add_win32_version_resource(ImagingLib
     PRODUCT_NAME "EXIF GUI Editor"
-    DESCRIPTION "EXIF GUI Editor - Image & Video Decoding Engine"
+    DESCRIPTION "Image & Video Decoding Engine"
     VERSION_BUILD "${BUILD_NUMBER}"
 )
 
@@ -347,7 +347,7 @@ endif()
 ege_configure_library(AppLib)
 guik_add_win32_version_resource(AppLib
     PRODUCT_NAME "EXIF GUI Editor"
-    DESCRIPTION "EXIF GUI Editor - Application Controllers & Views"
+    DESCRIPTION "Application Controllers & Views"
     VERSION_BUILD "${BUILD_NUMBER}"
 )
 

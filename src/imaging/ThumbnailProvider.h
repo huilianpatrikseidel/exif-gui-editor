@@ -12,7 +12,8 @@
 //   2. OS shell / video decoders:
 //      - Windows: IShellItemImageFactory -> Windows Media Foundation (IMFSourceReader) -> Shell icon.
 //      - macOS: ImageIO / AVFoundation (platform bridge).
-//      - Linux: direct decode fallback.
+//      - Linux: FreeDesktop thumbnail cache (~/.cache/thumbnails) -> video extraction chain
+//        (ffmpegthumbnailer -> ffmpeg -> gst-launch-1.0).
 class IMAGINGLIB_EXPORT ThumbnailProvider {
 public:
     enum class Source {
