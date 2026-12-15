@@ -15,11 +15,34 @@ permissions:
   contents: write
 
 jobs:
-  package-windows:
-    name: Windows x64 (Inno Setup 7 + GUIK Shader)
-    runs-on: windows-latest
+  resolve-version:
+    name: Resolve Release Version
+    runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.ver.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: exif-gui-editor
+
+      - id: ver
+        shell: pwsh
+        run: |
+          if ("${{ inputs.version }}" -ne "") {
+            $v = "${{ inputs.version }}"
+          } elseif ("${{ github.ref_type }}" -eq "tag") {
+            $v = "${{ github.ref_name }}".TrimStart('v')
+          } else {
+            $base = "1.0.0"
+            $bn = (Get-Content "${{ github.workspace }}/exif-gui-editor/build_number.txt" -Raw).Trim()
+            $v = "$base.$bn"
+          }
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+  package-windows:
+    name: Windows x64 (Inno Setup 7 + GUIK Shader)
+    needs: [resolve-version]
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
         with:
@@ -36,30 +59,41 @@ jobs:
       - name: Ensure Inno Setup 7 is installed
         shell: pwsh
         run: |
-          if (-not (Test-Path "C:\Program Files\Inno Setup 7\ISCC.exe") -and -not (Test-Path "C:\Program Files (x86)\Inno Setup 7\ISCC.exe")) {
-            choco install innosetup --yes --no-progress
+          $iscc7 = @("C:\Program Files\Inno Setup 7\ISCC.exe", "C:\Program Files (x86)\Inno Setup 7\ISCC.exe") |
+                   Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc7) {
+            Write-Host "Installing Inno Setup 7..."
+            try {
+              winget install --id JRSoftware.InnoSetup.7 -e --silent --accept-package-agreements --accept-source-agreements
+            } catch {
+              Write-Warning "winget install failed: $_"
+            }
+            $iscc7 = @("C:\Program Files\Inno Setup 7\ISCC.exe", "C:\Program Files (x86)\Inno Setup 7\ISCC.exe") |
+                     Where-Object { Test-Path $_ } | Select-Object -First 1
           }
-
-      - name: Resolve Release Version
-        id: ver
-        shell: pwsh
-        run: |
-          if ("${{ inputs.version }}" -ne "") {
-            $v = "${{ inputs.version }}"
-          } elseif ("${{ github.ref_type }}" -eq "tag") {
-            $v = "${{ github.ref_name }}".TrimStart('v')
-          } else {
-            $base = "1.0.0"
-            $bn = (Get-Content "${{ github.workspace }}/exif-gui-editor/build_number.txt" -Raw).Trim()
-            $v = "$base.$bn"
+          if (-not $iscc7) {
+            Write-Host "Falling back to direct jrsoftware.org installer for Inno Setup 7..."
+            $isInstaller = Join-Path $env:RUNNER_TEMP "innosetup7.exe"
+            & curl.exe -fsSL --retry 3 -A "curl/8.0" -o $isInstaller "https://jrsoftware.org/download.php/is.exe"
+            if ($LASTEXITCODE -ne 0) { throw "Failed to download Inno Setup installer" }
+            $p = Start-Process -FilePath $isInstaller -ArgumentList "/SP-", "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/ALLUSERS" -Wait -PassThru
+            if ($p.ExitCode -ne 0) { throw "Inno Setup installer exited with $($p.ExitCode)" }
+            $iscc7 = @("C:\Program Files\Inno Setup 7\ISCC.exe", "C:\Program Files (x86)\Inno Setup 7\ISCC.exe") |
+                     Where-Object { Test-Path $_ } | Select-Object -First 1
           }
-          "version=$v" >> $env:GITHUB_OUTPUT
+          if (-not $iscc7) {
+            throw "Inno Setup 7 ISCC.exe was not found after installation."
+          }
+          Write-Host "Using Inno Setup 7: $iscc7"
+          "ISCC_PATH=$iscc7" >> $env:GITHUB_ENV
 
-      - name: Configure, Build, Test & Install EGE + GUIK Inno Tools
+      - name: Fetch Bundled ExifTool & Build, Test & Install EGE + GUIK Inno Tools
         shell: pwsh
         run: |
           $guik = "${{ github.workspace }}/gauderio-ui-kit"
           $ege  = "${{ github.workspace }}/exif-gui-editor"
+          & "$ege/scripts/update-exiftool.ps1"
+
           cmake -S "$guik" -B "$guik/build/ci-release" -G Ninja -DCMAKE_BUILD_TYPE=Release -DGUIK_BUILD_TESTS=OFF -DGUIK_BUILD_SHOWCASE=OFF -DGUIK_BUILD_MUSIC_WIDGETS=OFF -DGUIK_BUILD_INNO_TOOLS=ON
           cmake --build "$guik/build/ci-release" --target guik_inno_tokens guik_inno_splash --parallel
 
@@ -123,10 +157,13 @@ jobs:
           SIGN_MODE: ${{ steps.sign_cfg.outputs.mode }}
         shell: pwsh
         run: |
-          $iscc = @("C:\Program Files\Inno Setup 7\ISCC.exe", "C:\Program Files (x86)\Inno Setup 7\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
-          if (-not $iscc) { $iscc = (Get-Command ISCC.exe).Source }
+          $iscc = $env:ISCC_PATH
+          if (-not $iscc -or -not (Test-Path $iscc)) {
+            $iscc = @("C:\Program Files\Inno Setup 7\ISCC.exe", "C:\Program Files (x86)\Inno Setup 7\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
+          if (-not $iscc) { throw "Inno Setup 7 ISCC.exe not found." }
           $args = [System.Collections.Generic.List[string]]::new()
-          $args.Add("/DMyAppVersion=${{ steps.ver.outputs.version }}")
+          $args.Add("/DMyAppVersion=${{ needs.resolve-version.outputs.version }}")
           if ($env:SIGN_MODE -eq 'pfx') {
             $pfx = Join-Path $env:RUNNER_TEMP "codesign.pfx"
             $env:WINDOWS_CERT_PFX_PATH = $pfx
@@ -163,61 +200,13 @@ jobs:
           name: windows-x64
           path: exif-gui-editor/dist/ExifGuiEditor_Setup.exe
 
-  package-macos:
-    name: macOS Universal Bundle (arm64 + x86_64)
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          path: exif-gui-editor
-
-      - uses: actions/checkout@v4
-        with:
-          repository: ${{ github.repository_owner }}/gauderio-ui-kit
-          path: gauderio-ui-kit
-
-      - name: Install build tools
-        run: brew install ninja
-
-      - name: Optional Import Apple Developer ID Certificate
-        env:
-          APPLE_CERT_P12_BASE64: ${{ secrets.APPLE_CERT_P12_BASE64 }}
-          APPLE_CERT_PASSWORD: ${{ secrets.APPLE_CERT_PASSWORD }}
-        run: |
-          if [ -n "${APPLE_CERT_P12_BASE64}" ]; then
-            KC="${RUNNER_TEMP}/build.keychain-db"
-            P12="${RUNNER_TEMP}/devid.p12"
-            echo "${APPLE_CERT_P12_BASE64}" | base64 --decode > "${P12}"
-            security create-keychain -p "tempbuild" "${KC}"
-            security set-keychain-settings -lut 21600 "${KC}"
-            security unlock-keychain -p "tempbuild" "${KC}"
-            security import "${P12}" -P "${APPLE_CERT_PASSWORD}" -A -t cert -f pkcs12 -k "${KC}"
-            security list-keychain -d user -s "${KC}"
-            security set-key-partition-list -S apple-tool:,apple: -k "tempbuild" "${KC}"
-            rm -f "${P12}"
-          fi
-
-      - name: Build Universal .app, .dmg & .zip
-        env:
-          APPLE_SIGN_IDENTITY: ${{ secrets.APPLE_SIGN_IDENTITY }}
-          APPLE_NOTARY_APPLE_ID: ${{ secrets.APPLE_NOTARY_APPLE_ID }}
-          APPLE_NOTARY_TEAM_ID: ${{ secrets.APPLE_NOTARY_TEAM_ID }}
-          APPLE_NOTARY_PASSWORD: ${{ secrets.APPLE_NOTARY_PASSWORD }}
-        run: |
-          chmod +x "${{ github.workspace }}/exif-gui-editor/scripts/package-macos-universal.sh"
-          GUIK_DIR="${{ github.workspace }}/gauderio-ui-kit" "${{ github.workspace }}/exif-gui-editor/scripts/package-macos-universal.sh"
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: macos-universal
-          path: |
-            exif-gui-editor/dist/*.dmg
-            exif-gui-editor/dist/*.zip
+  # macOS release packaging is temporarily disabled while macOS testing is completed.
+  # Re-enable `package-macos` and add it back to `publish-release.needs` when ready.
 
   package-linux-flatpak:
     name: Linux x86_64 (Flatpak Bundle + Metainfo Validation)
+    needs: [resolve-version]
     runs-on: ubuntu-latest
-    needs: [package-windows]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -232,7 +221,7 @@ jobs:
         shell: pwsh
         run: |
           & "${{ github.workspace }}/exif-gui-editor/scripts/sync-changelog.ps1" `
-            -Version "${{ needs.package-windows.outputs.version }}" `
+            -Version "${{ needs.resolve-version.outputs.version }}" `
             -SyncMetainfoPath "${{ github.workspace }}/exif-gui-editor/packaging/flatpak/io.github.huilianpatrikseidel.ExifGuiEditor.metainfo.xml" | Out-Null
 
       - name: Validate Desktop & AppStream Metainfo
@@ -260,7 +249,7 @@ jobs:
             "${{ github.workspace }}/exif-gui-editor/packaging/flatpak/io.github.huilianpatrikseidel.ExifGuiEditor.yml"
           mkdir -p "${{ github.workspace }}/exif-gui-editor/dist"
           flatpak build-bundle flatpak-repo \
-            "${{ github.workspace }}/exif-gui-editor/dist/ExifGuiEditor-${{ needs.package-windows.outputs.version }}-linux-x86_64.flatpak" \
+            "${{ github.workspace }}/exif-gui-editor/dist/ExifGuiEditor-${{ needs.resolve-version.outputs.version }}-linux-x86_64.flatpak" \
             io.github.huilianpatrikseidel.ExifGuiEditor
           sha256sum "${{ github.workspace }}/exif-gui-editor/dist/"*.flatpak
 
@@ -271,7 +260,7 @@ jobs:
 
   publish-release:
     name: Generate Unified latest.json & Publish GitHub Release
-    needs: [package-windows, package-macos, package-linux-flatpak]
+    needs: [resolve-version, package-windows, package-linux-flatpak]
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -286,21 +275,31 @@ jobs:
         shell: pwsh
         run: |
           $winExe = (Get-ChildItem "artifacts/windows-x64" -Filter "*.exe" | Select-Object -First 1).FullName
-          $macDmg = (Get-ChildItem "artifacts/macos-universal" -Filter "*.dmg" | Select-Object -First 1).FullName
+          $macDmg = ""
+          if (Test-Path "artifacts/macos-universal") {
+            $macItem = Get-ChildItem "artifacts/macos-universal" -Filter "*.dmg" | Select-Object -First 1
+            if ($macItem) { $macDmg = $macItem.FullName }
+          }
           New-Item -ItemType Directory -Force -Path "release-assets" | Out-Null
           Copy-Item $winExe "release-assets/" -Force
-          Get-ChildItem "artifacts/macos-universal" | Copy-Item -Destination "release-assets/" -Force
+          if (Test-Path "artifacts/macos-universal") {
+            Get-ChildItem "artifacts/macos-universal" | Copy-Item -Destination "release-assets/" -Force
+          }
           Get-ChildItem "artifacts/linux-flatpak" | Copy-Item -Destination "release-assets/" -Force
 
           & "${{ github.workspace }}/exif-gui-editor/scripts/sync-changelog.ps1" `
-            -Version "${{ needs.package-windows.outputs.version }}" `
+            -Version "${{ needs.resolve-version.outputs.version }}" `
             -OutReleaseNotesPath "${{ github.workspace }}/release-notes.md" | Out-Null
 
-          & "${{ github.workspace }}/exif-gui-editor/scripts/generate-latest-json.ps1" `
-            -Version "${{ needs.package-windows.outputs.version }}" `
-            -WindowsInstallerPath $winExe `
-            -MacAssetPath $macDmg `
-            -OutPath "release-assets/latest.json"
+          $jsonArgs = @{
+            Version              = "${{ needs.resolve-version.outputs.version }}"
+            WindowsInstallerPath = $winExe
+            OutPath              = "release-assets/latest.json"
+          }
+          if (-not [string]::IsNullOrWhiteSpace($macDmg)) {
+            $jsonArgs.MacAssetPath = $macDmg
+          }
+          & "${{ github.workspace }}/exif-gui-editor/scripts/generate-latest-json.ps1" @jsonArgs
 
       - name: Upload Release Assets (on tag push)
         if: github.ref_type == 'tag'

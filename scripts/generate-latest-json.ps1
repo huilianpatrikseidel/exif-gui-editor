@@ -71,12 +71,6 @@ if (-not [string]::IsNullOrWhiteSpace($MacAssetPath) -and (Test-Path $MacAssetPa
         sha256     = $MacHash
         size_bytes = [int64]$MacFile.Length
     }
-} else {
-    $Assets.macos_universal = [ordered]@{
-        url        = "$DownloadBase/ExifGuiEditor-$Version-macos-universal.dmg"
-        sha256     = ""
-        size_bytes = [int64]0
-    }
 }
 
 $Manifest = [ordered]@{

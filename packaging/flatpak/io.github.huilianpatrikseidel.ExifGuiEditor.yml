@@ -22,7 +22,8 @@ modules:
   - name: exiftool
     buildsystem: simple
     build-commands:
-      - perl Makefile.PL PREFIX=/app INSTALLDIRS=vendor
+      - perl Makefile.PL PREFIX=${FLATPAK_DEST}
+      - make
       - make install
     sources:
       - type: archive
