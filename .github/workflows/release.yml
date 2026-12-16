@@ -20,6 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.ver.outputs.version }}
+      full_version: ${{ steps.ver.outputs.full_version }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -28,16 +29,17 @@ jobs:
       - id: ver
         shell: pwsh
         run: |
+          $bn = (Get-Content "${{ github.workspace }}/exif-gui-editor/build_number.txt" -Raw).Trim()
           if ("${{ inputs.version }}" -ne "") {
-            $v = "${{ inputs.version }}"
+            $v = "${{ inputs.version }}".Trim().TrimStart('v', 'V')
           } elseif ("${{ github.ref_type }}" -eq "tag") {
-            $v = "${{ github.ref_name }}".TrimStart('v')
+            $v = "${{ github.ref_name }}".Trim().TrimStart('v', 'V')
           } else {
-            $base = "1.0.0"
-            $bn = (Get-Content "${{ github.workspace }}/exif-gui-editor/build_number.txt" -Raw).Trim()
-            $v = "$base.$bn"
+            $v = "1.0.0.$bn"
           }
+          $fullV = if ($v -match '^\d+\.\d+\.\d+$') { "$v.$bn" } else { $v }
           "version=$v" >> $env:GITHUB_OUTPUT
+          "full_version=$fullV" >> $env:GITHUB_OUTPUT
 
   package-windows:
     name: Windows x64 (Inno Setup 7 + GUIK Shader)
@@ -192,7 +194,7 @@ jobs:
           }
           if (-not $iscc) { throw "Inno Setup 7 ISCC.exe not found." }
           $args = [System.Collections.Generic.List[string]]::new()
-          $args.Add("/DMyAppVersion=${{ needs.resolve-version.outputs.version }}")
+          $args.Add("/DMyAppVersion=${{ needs.resolve-version.outputs.full_version }}")
           if ($env:SIGN_MODE -eq 'pfx') {
             $pfx = Join-Path $env:RUNNER_TEMP "codesign.pfx"
             $env:WINDOWS_CERT_PFX_PATH = $pfx
@@ -321,7 +323,8 @@ jobs:
             -OutReleaseNotesPath "${{ github.workspace }}/release-notes.md" | Out-Null
 
           $jsonArgs = @{
-            Version              = "${{ needs.resolve-version.outputs.version }}"
+            Version              = "${{ needs.resolve-version.outputs.full_version }}"
+            ReleaseTag           = "v${{ needs.resolve-version.outputs.version }}"
             WindowsInstallerPath = $winExe
             OutPath              = "release-assets/latest.json"
           }

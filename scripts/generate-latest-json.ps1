@@ -11,6 +11,7 @@ param(
     [string]$GithubOwner = "huilianpatrikseidel",
     [string]$GithubRepo = "exif-gui-editor",
     [string]$FlatpakAppId = "io.github.huilianpatrikseidel.ExifGuiEditor",
+    [string]$ReleaseTag = "",
     [string]$OutPath = ""
 )
 
@@ -47,7 +48,13 @@ $WinHash = (Get-FileHash -Path $WinFull -Algorithm SHA256).Hash.ToLowerInvariant
 $WinName = $WinFile.Name
 
 $BaseReleaseUrl = "https://github.com/$GithubOwner/$GithubRepo/releases"
-$Tag = "v$Version"
+$Tag = if ([string]::IsNullOrWhiteSpace($ReleaseTag)) {
+    "v$Version"
+} elseif ($ReleaseTag.StartsWith("v")) {
+    $ReleaseTag
+} else {
+    "v$ReleaseTag"
+}
 $DownloadBase = "$BaseReleaseUrl/download/$Tag"
 
 $Assets = [ordered]@{
