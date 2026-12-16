@@ -59,27 +59,46 @@ jobs:
       - name: Ensure Inno Setup 7 is installed
         shell: pwsh
         run: |
-          $iscc7 = @("C:\Program Files\Inno Setup 7\ISCC.exe", "C:\Program Files (x86)\Inno Setup 7\ISCC.exe") |
-                   Where-Object { Test-Path $_ } | Select-Object -First 1
+          function Find-InnoSetup7 {
+            $candidates = [System.Collections.Generic.List[string]]::new()
+            foreach ($p in @(
+              "$env:ProgramFiles\Inno Setup 7\ISCC.exe",
+              "${env:ProgramFiles(x86)}\Inno Setup 7\ISCC.exe",
+              "$env:LOCALAPPDATA\Programs\Inno Setup 7\ISCC.exe"
+            )) {
+              if (-not [string]::IsNullOrWhiteSpace($p)) { $candidates.Add($p) }
+            }
+            foreach ($regPath in @(
+              "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Inno Setup 7_is1",
+              "HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Inno Setup 7_is1",
+              "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Inno Setup 7_is1"
+            )) {
+              $item = Get-ItemProperty $regPath -ErrorAction SilentlyContinue
+              if ($item -and $item.InstallLocation) {
+                $candidates.Add((Join-Path $item.InstallLocation "ISCC.exe"))
+              }
+            }
+            return ($candidates | Where-Object { Test-Path $_ } | Select-Object -First 1)
+          }
+
+          $iscc7 = Find-InnoSetup7
           if (-not $iscc7) {
-            Write-Host "Installing Inno Setup 7..."
+            Write-Host "Installing Inno Setup 7 via winget..."
             try {
               winget install --id JRSoftware.InnoSetup.7 -e --silent --accept-package-agreements --accept-source-agreements
             } catch {
               Write-Warning "winget install failed: $_"
             }
-            $iscc7 = @("C:\Program Files\Inno Setup 7\ISCC.exe", "C:\Program Files (x86)\Inno Setup 7\ISCC.exe") |
-                     Where-Object { Test-Path $_ } | Select-Object -First 1
+            $iscc7 = Find-InnoSetup7
           }
           if (-not $iscc7) {
             Write-Host "Falling back to direct jrsoftware.org installer for Inno Setup 7..."
             $isInstaller = Join-Path $env:RUNNER_TEMP "innosetup7.exe"
-            & curl.exe -fsSL --retry 3 -A "curl/8.0" -o $isInstaller "https://jrsoftware.org/download.php/is.exe"
-            if ($LASTEXITCODE -ne 0) { throw "Failed to download Inno Setup installer" }
+            & curl.exe -fsSL --retry 3 -A "curl/8.0" -o $isInstaller "https://files.jrsoftware.org/is/7/innosetup-7.1.1.exe"
+            if ($LASTEXITCODE -ne 0) { throw "Failed to download Inno Setup 7 installer" }
             $p = Start-Process -FilePath $isInstaller -ArgumentList "/SP-", "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/ALLUSERS" -Wait -PassThru
             if ($p.ExitCode -ne 0) { throw "Inno Setup installer exited with $($p.ExitCode)" }
-            $iscc7 = @("C:\Program Files\Inno Setup 7\ISCC.exe", "C:\Program Files (x86)\Inno Setup 7\ISCC.exe") |
-                     Where-Object { Test-Path $_ } | Select-Object -First 1
+            $iscc7 = Find-InnoSetup7
           }
           if (-not $iscc7) {
             throw "Inno Setup 7 ISCC.exe was not found after installation."
