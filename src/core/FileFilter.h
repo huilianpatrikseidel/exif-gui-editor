@@ -35,7 +35,7 @@ struct CORELIB_EXPORT FileFilter {
     static std::string cameraOf(const MediaFile& file);
 };
 
-struct CORELIB_EXPORT FileSortOrder {
+struct FileSortOrder {
     enum class Field {
         Path,
         CaptureDate,

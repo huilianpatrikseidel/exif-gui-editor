@@ -34,7 +34,7 @@ namespace ege {
 class MetadataBatchLoader;
 }
 
-struct APPLIB_EXPORT MapMarkerCluster {
+struct MapMarkerCluster {
     double latitude = 0.0;
     double longitude = 0.0;
     int files = 0;

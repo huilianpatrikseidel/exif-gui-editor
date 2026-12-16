@@ -11,11 +11,10 @@
 #include "core/PrivacyChange.h"
 #include "core/RenameMask.h"
 #include "imaging/WatermarkRenderer.h"
-#include "ui/AppLibExport.h"
 
 namespace ege {
 
-struct APPLIB_EXPORT FileEditState {
+struct FileEditState {
     DateChange date;
     uint64_t dateGroupId = 0;
     std::string renameMaskText;

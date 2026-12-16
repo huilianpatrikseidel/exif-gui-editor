@@ -4,9 +4,7 @@
 #include <string_view>
 #include <vector>
 
-#include "core/CoreLibExport.h"
-
-struct CORELIB_EXPORT MetadataChange {
+struct MetadataChange {
     std::string copyright;       // EXIF:Copyright, XMP-dc:Rights, IPTC:CopyrightNotice
     std::string creator;         // EXIF:Artist, XMP-dc:Creator, IPTC:By-line
     std::string credit;          // IPTC:Credit, XMP-photoshop:Credit

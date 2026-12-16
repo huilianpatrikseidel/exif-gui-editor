@@ -5,10 +5,9 @@
 #include <string>
 #include <vector>
 
-#include "core/CoreLibExport.h"
 #include "geo/GeoPoint.h"
 
-struct CORELIB_EXPORT GeoChange {
+struct GeoChange {
     enum class Mode {
         None,
         TrackLog,     // a GPS log covering the session

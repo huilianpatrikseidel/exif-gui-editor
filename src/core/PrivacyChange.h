@@ -1,8 +1,6 @@
 #pragma once
 
-#include "core/CoreLibExport.h"
-
-struct CORELIB_EXPORT PrivacyChange {
+struct PrivacyChange {
     bool stripAll = false;
     bool stripCameraIdentity = false;
     bool stripGps = false;

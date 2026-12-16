@@ -8,12 +8,12 @@
 #include "core/MetadataChange.h"
 #include "core/PrivacyChange.h"
 
-struct CORELIB_EXPORT RenamePreset {
+struct RenamePreset {
     std::string name;
     std::string mask;
 };
 
-struct CORELIB_EXPORT WorkflowPreset {
+struct WorkflowPreset {
     std::string name;
     bool applyRename = false;
     std::string renameMask;
