@@ -5,9 +5,11 @@
 #include <string_view>
 #include <unordered_map>
 
+#include "common/CommonExport.h"
+
 namespace ege {
 
-class I18n {
+class EGECOMMON_EXPORT I18n {
 public:
     static I18n& instance();
 

@@ -4,9 +4,11 @@
 #include <string>
 #include <string_view>
 
+#include "common/CommonExport.h"
+
 namespace ege {
 
-struct Date {
+struct EGECOMMON_EXPORT Date {
     int year = 0;
     int month = 0;
     int day = 0;
@@ -40,7 +42,7 @@ struct Date {
     [[nodiscard]] bool operator>=(const Date& o) const noexcept { return !(*this < o); }
 };
 
-struct Time {
+struct EGECOMMON_EXPORT Time {
     int hour = -1;
     int minute = -1;
     int second = -1;
@@ -79,7 +81,7 @@ enum class TimeSpec : uint8_t {
     OffsetFromUtc = 2
 };
 
-struct DateTime {
+struct EGECOMMON_EXPORT DateTime {
     Date date;
     Time time;
     TimeSpec spec = TimeSpec::Local;

@@ -102,9 +102,10 @@ add_custom_command(
 )
 
 # ---------------------------------------------------------------------------
-# Layer 0: egeCommon (Static helper lib: UTF-8, DateTime, PlatformPaths, Subprocess, I18n)
+# Layer 0: egeCommon (Shared platform, UTF-8, DateTime, Subprocess & I18n runtime)
 # ---------------------------------------------------------------------------
-add_library(egeCommon STATIC
+add_library(egeCommon ${EGE_LIB_TYPE}
+    src/common/CommonExport.h
     src/common/Utf8.h
     src/common/Utf8.cpp
     src/common/DateTime.h
@@ -118,6 +119,7 @@ add_library(egeCommon STATIC
     "${EGE_EMBEDDED_LOC_CPP}"
     "${EGE_EMBEDDED_LOC_HPP}"
 )
+target_compile_definitions(egeCommon PRIVATE EGECOMMON_BUILD)
 target_include_directories(egeCommon PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}/src"
     "${EGE_GENERATED_DIR}"
@@ -125,11 +127,14 @@ target_include_directories(egeCommon PUBLIC
 target_link_libraries(egeCommon PUBLIC nlohmann_json::nlohmann_json)
 set_target_properties(egeCommon PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(WIN32)
-    target_link_libraries(egeCommon PUBLIC shell32 ole32 advapi32)
+    target_link_libraries(egeCommon PRIVATE shell32 ole32 advapi32)
 endif()
-if(NOT MSVC)
-    target_compile_options(egeCommon PRIVATE -Wall -Wextra -Wpedantic -Wno-unused-parameter)
-endif()
+ege_configure_library(egeCommon)
+guik_add_win32_version_resource(egeCommon
+    PRODUCT_NAME "EXIF GUI Editor"
+    DESCRIPTION "Common Platform, UTF-8 & Localization Runtime"
+    VERSION_BUILD "${BUILD_NUMBER}"
+)
 
 # ---------------------------------------------------------------------------
 # Layer 1: ExifToolLib (Persistent -stay_open session, ExifToolCommand, ExifToolLocator)
@@ -402,12 +407,12 @@ endif()
 
 install(TARGETS ExifGuiEditor RUNTIME DESTINATION "${EGE_INSTALL_BIN_DIR}")
 if(EGE_BUILD_SHARED)
-    foreach(_ege_lib IN ITEMS ExifToolLib GeoLib CoreLib ImagingLib AppLib)
+    foreach(_ege_lib IN ITEMS egeCommon ExifToolLib GeoLib CoreLib ImagingLib AppLib)
         if(UNIX AND NOT APPLE)
             set_target_properties(${_ege_lib} PROPERTIES INSTALL_RPATH "$ORIGIN")
         endif()
     endforeach()
-    install(TARGETS ExifToolLib GeoLib CoreLib ImagingLib AppLib
+    install(TARGETS egeCommon ExifToolLib GeoLib CoreLib ImagingLib AppLib
         RUNTIME DESTINATION "${EGE_INSTALL_BIN_DIR}"
         LIBRARY DESTINATION "${EGE_INSTALL_LIB_DIR}"
     )

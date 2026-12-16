@@ -5,11 +5,13 @@
 #include <string_view>
 #include <vector>
 
+#include "common/CommonExport.h"
+
 namespace ege {
 
 /// Cross-platform child process with separate non-blocking stdout/stderr pipes
 /// and automatic orphan-prevention (Win32 Job Object / Linux PR_SET_PDEATHSIG).
-class Subprocess {
+class EGECOMMON_EXPORT Subprocess {
 public:
     Subprocess();
     ~Subprocess();
