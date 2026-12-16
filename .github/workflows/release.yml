@@ -109,19 +109,29 @@ jobs:
       - name: Fetch Bundled ExifTool & Build, Test & Install EGE + GUIK Inno Tools
         shell: pwsh
         run: |
+          $ErrorActionPreference = 'Stop'
+          function Invoke-Native {
+            param([string]$Label, [scriptblock]$Cmd)
+            $global:LASTEXITCODE = 0
+            & $Cmd
+            if ($LASTEXITCODE -ne 0) {
+              throw "$Label failed with exit code $LASTEXITCODE"
+            }
+          }
+
           $guik = "${{ github.workspace }}/gauderio-ui-kit"
           $ege  = "${{ github.workspace }}/exif-gui-editor"
-          & "$ege/scripts/update-exiftool.ps1"
+          Invoke-Native "update-exiftool" { & "$ege/scripts/update-exiftool.ps1" }
 
-          cmake -S "$guik" -B "$guik/build/ci-release" -G Ninja -DCMAKE_BUILD_TYPE=Release -DGUIK_BUILD_TESTS=OFF -DGUIK_BUILD_SHOWCASE=OFF -DGUIK_BUILD_MUSIC_WIDGETS=OFF -DGUIK_BUILD_INNO_TOOLS=ON
-          cmake --build "$guik/build/ci-release" --target guik_inno_tokens guik_inno_splash --parallel
+          Invoke-Native "configure guik" { cmake -S "$guik" -B "$guik/build/ci-release" -G Ninja -DCMAKE_BUILD_TYPE=Release -DGUIK_BUILD_TESTS=OFF -DGUIK_BUILD_SHOWCASE=OFF -DGUIK_BUILD_MUSIC_WIDGETS=OFF -DGUIK_BUILD_INNO_TOOLS=ON }
+          Invoke-Native "build guik inno tools" { cmake --build "$guik/build/ci-release" --target guik_inno_tokens guik_inno_splash --parallel }
 
-          cmake -S "$ege" -B "$ege/build/ci-release" -G Ninja -DCMAKE_BUILD_TYPE=Release -DEGE_BUILD_TESTS=ON -DEGE_GUIK_DIR="$guik"
-          cmake --build "$ege/build/ci-release" --parallel
-          ctest --test-dir "$ege/build/ci-release" --output-on-failure
-          cmake --install "$ege/build/ci-release" --prefix "$ege/Deploy"
+          Invoke-Native "configure ege" { cmake -S "$ege" -B "$ege/build/ci-release" -G Ninja -DCMAKE_BUILD_TYPE=Release -DEGE_BUILD_TESTS=ON -DEGE_GUIK_DIR="$guik" }
+          Invoke-Native "build ege" { cmake --build "$ege/build/ci-release" --parallel }
+          Invoke-Native "ctest ege" { ctest --test-dir "$ege/build/ci-release" --output-on-failure }
+          Invoke-Native "install ege" { cmake --install "$ege/build/ci-release" --prefix "$ege/Deploy" }
 
-          & "$guik/build/ci-release/guik_inno_tokens.exe" --accent "#2B64EB" --out "$ege/installer/installer_guik_tokens.iss"
+          Invoke-Native "guik_inno_tokens" { & "$guik/build/ci-release/guik_inno_tokens.exe" --accent "#2B64EB" --out "$ege/installer/installer_guik_tokens.iss" }
           Copy-Item "$guik/build/ci-release/guik_inno_splash.dll" "$ege/installer/assets/guik_inno_splash.dll" -Force
 
       - name: Detect Windows Signing Configuration

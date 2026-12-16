@@ -6,6 +6,8 @@
 #include "core/RenameMask.h"
 #include "ui/AppController.h"
 
+#include <algorithm>
+
 namespace ege {
 
 DialogsView::DialogsView(guik::ApplicationContext& app, guik::Window* win,

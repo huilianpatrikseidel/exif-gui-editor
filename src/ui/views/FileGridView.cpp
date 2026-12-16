@@ -5,6 +5,8 @@
 #include "ui/AppController.h"
 #include "ui/FileGridModel.h"
 
+#include <algorithm>
+
 namespace ege {
 
 FileGridView::FileGridView(guik::ApplicationContext& app, guik::Widget* parent,

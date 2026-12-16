@@ -5,6 +5,7 @@
 #include "common/Utf8.h"
 #include "ui/AppController.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace ege {

@@ -8,6 +8,7 @@
 #include "imaging/WatermarkRenderer.h"
 #include "ui/AppController.h"
 
+#include <algorithm>
 #include <cmath>
 #include <memory>
 #include <span>

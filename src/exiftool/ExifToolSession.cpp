@@ -4,6 +4,7 @@
 #include "common/Subprocess.h"
 #include "common/Utf8.h"
 
+#include <algorithm>
 #include <chrono>
 
 namespace {

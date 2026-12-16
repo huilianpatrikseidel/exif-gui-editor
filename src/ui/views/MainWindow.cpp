@@ -15,6 +15,7 @@
 #include "ui/views/WatermarkWorkspaceView.h"
 
 #include <SDL3/SDL_scancode.h>
+#include <algorithm>
 
 namespace ege {
 
