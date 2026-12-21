@@ -34,3 +34,5 @@ tests/golden_output/
 vendor/
 
 scratch/
+
+build_number.pin

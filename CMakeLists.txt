@@ -1,13 +1,12 @@
 cmake_minimum_required(VERSION 3.24)
 
-# Read persistent build number from build_number.txt
-set(BUILD_NUMBER_FILE "${CMAKE_CURRENT_SOURCE_DIR}/build_number.txt")
-if(EXISTS "${BUILD_NUMBER_FILE}")
-    file(READ "${BUILD_NUMBER_FILE}" BUILD_NUMBER)
-    string(STRIP "${BUILD_NUMBER}" BUILD_NUMBER)
-else()
-    set(BUILD_NUMBER "1")
-    file(WRITE "${BUILD_NUMBER_FILE}" "1")
+# Build number = base + commits since anchor (see cmake/BuildNumber.cmake)
+include("${CMAKE_CURRENT_LIST_DIR}/cmake/BuildNumber.cmake")
+ege_resolve_build_number("${CMAKE_CURRENT_SOURCE_DIR}" BUILD_NUMBER)
+# Re-run configure when HEAD moves so every commit yields a new build number.
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/.git/HEAD")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/.git/HEAD" "${CMAKE_CURRENT_SOURCE_DIR}/.git/logs/HEAD")
 endif()
 
 project(ExifGuiEditor VERSION 1.0.0 LANGUAGES C CXX)

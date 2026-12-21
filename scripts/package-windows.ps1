@@ -85,7 +85,8 @@ if ($CmakeText -match 'project\s*\(\s*ExifGuiEditor\s+VERSION\s+([0-9]+\.[0-9]+\
 } else {
     $BaseVersion = "1.0.0"
 }
-$BuildNum = (Get-Content (Join-Path $RepoRoot "build_number.txt") -Raw).Trim()
+$BuildNum = (& cmake -P (Join-Path $RepoRoot "cmake\PrintBuildNumber.cmake") | Select-Object -Last 1).ToString().Trim()
+if ($BuildNum -notmatch '^\d+$') { throw "Could not resolve build number (got '$BuildNum')." }
 $FullVersion = "$BaseVersion.$BuildNum"
 Write-Host "[ege-pkg] Packaging EXIF GUI Editor v$FullVersion (Windows x64)..."
 
