@@ -55,6 +55,7 @@ RestartApplications=yes
 
 ; Icons
 UninstallDisplayIcon={app}\ExifGuiEditor.exe
+UninstallDisplayName=EXIF GUI Editor
 SetupIconFile=..\assets\icons\app-icon.ico
 
 [Languages]
