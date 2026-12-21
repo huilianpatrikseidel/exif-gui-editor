@@ -66,6 +66,8 @@ void FileGridModel::clear() {
     m_editStore.clear();
     m_plans.clear();
     m_newNames.clear();
+    m_seqNumbers.clear();
+    m_rawWillChange.clear();
     m_geoResults.clear();
     m_routePoints.clear();
     m_places.clear();
@@ -105,6 +107,7 @@ void FileGridModel::applyScanResults(uint64_t generation, std::vector<MediaFile>
 
     m_files = std::move(files);
     m_editStore.reset(m_files.size());
+    m_viewFilter.resetOrder(m_files.size());
     m_rowByPath.clear();
     m_rowByPath.reserve(m_files.size());
     for (size_t row = 0; row < m_files.size(); ++row) {
@@ -123,6 +126,7 @@ void FileGridModel::applyScanResults(uint64_t generation, std::vector<MediaFile>
 void FileGridModel::applyAppendResults(uint64_t generation, std::vector<MediaFile> files) {
     if (generation != m_generation) return;
 
+    const size_t oldCount = m_files.size();
     bool added = false;
     for (auto& mf : files) {
         if (m_rowByPath.find(mf.path) != m_rowByPath.end()) continue;
@@ -139,6 +143,7 @@ void FileGridModel::applyAppendResults(uint64_t generation, std::vector<MediaFil
         return;
     }
 
+    m_viewFilter.appendOrder(oldCount, m_files.size());
     recomputePlans();
     requestNextMetadataBatch();
 }
@@ -372,8 +377,35 @@ void FileGridModel::setFilter(const FileFilter& filter) {
     recomputePlans();
 }
 
+void FileGridModel::setStickyIds(const std::vector<uint64_t>& ids) {
+    m_viewFilter.setStickyIds(ids);
+    if (m_viewFilter.filter().editStatus != FileFilter::EditStatusFilter::Everything) {
+        m_viewFilter.rebuild(m_files, m_editStore.states(), m_plans, m_rawWillChange);
+        onModelChanged.emit();
+        onSummaryChanged.emit();
+    }
+}
+
 void FileGridModel::setSortOrder(const FileSortOrder& order) {
     if (!m_viewFilter.setSortOrder(order)) return;
+    recomputePlans();
+}
+
+std::vector<size_t> FileGridModel::displayOrderRows() const {
+    return m_viewFilter.displayOrderRows(m_files, m_editStore.states(), m_plans);
+}
+
+bool FileGridModel::reorderCustom(const std::vector<uint64_t>& movedIds, size_t targetVisibleIndex) {
+    if (!m_viewFilter.applyCustomMove(movedIds, targetVisibleIndex, m_files, m_editStore.states(), m_plans)) {
+        return false;
+    }
+    recomputePlans();
+    return true;
+}
+
+void FileGridModel::restoreCustomOrder(const FileSortOrder& sortOrder, const std::vector<size_t>& customOrder) {
+    m_viewFilter.setCustomOrder(customOrder, m_files.size());
+    m_viewFilter.setSortOrder(sortOrder);
     recomputePlans();
 }
 
@@ -431,8 +463,12 @@ void FileGridModel::setGeoChange(const GeoChange& change) {
 }
 
 void FileGridModel::recomputeGeo() {
+    recomputeGeoForOrder(m_viewFilter.visibleRows());
+}
+
+void FileGridModel::recomputeGeoForOrder(const std::vector<size_t>& orderedRows) {
     auto out = ege::BatchPlanBuilder::computeGeo(
-        m_files, m_editStore.states(), m_plans, m_viewFilter.visibleRows(), m_viewFilter.filter());
+        m_files, m_editStore.states(), m_plans, orderedRows, m_viewFilter.filter());
     m_geoResults = std::move(out.results);
     m_routePoints = std::move(out.routePoints);
     m_routeDashed = out.routeDashed;
@@ -513,24 +549,25 @@ void FileGridModel::recomputePlans() {
         changes.push_back(edit.date);
         groupIds.push_back(edit.dateGroupId);
     }
-    m_plans = DatePlanner::planPerFile(m_files, changes, groupIds);
-    m_viewFilter.rebuild(m_files, edits, m_plans);
-    recomputeGeo();
 
-    m_newNames.clear();
-    m_newNames.reserve(m_files.size());
+    const std::vector<DatePlanner::Plan> emptyPlans;
+    const std::vector<size_t> sortOrder = m_viewFilter.displayOrderRows(m_files, edits, emptyPlans);
+    m_plans = DatePlanner::planPerFile(m_files, changes, groupIds, sortOrder);
+
+    const std::vector<size_t> displayOrder = m_viewFilter.displayOrderRows(m_files, edits, m_plans);
+    recomputeGeoForOrder(displayOrder);
+
+    auto renamePlan = ege::BatchPlanBuilder::computeRenamePlans(
+        m_files, edits, m_plans, displayOrder, m_viewFilter.filter());
+    m_newNames = std::move(renamePlan.newNames);
+    m_seqNumbers = std::move(renamePlan.seqNumbers);
+
+    m_rawWillChange.assign(m_files.size(), false);
     for (size_t row = 0; row < m_files.size(); ++row) {
-        const MediaFile& file = m_files[row];
-        const FileEditState& edit = edits[row];
-        const bool renaming = !edit.renameMaskText.empty() && edit.renameMask.isValid();
-        const DatePlanner::Plan& plan = m_plans[row];
-        const ege::DateTime when =
-            plan.newTime.isValid() ? plan.newTime : file.captureTime;
-        m_newNames.push_back(
-            (renaming && when.isValid() && file.isWritable() && file.preflightProblem.empty())
-                ? edit.renameMask.preview(when, file.fileName())
-                : std::string{});
+        m_rawWillChange[row] = ege::BatchPlanBuilder::rowWillChange(
+            row, m_files, edits, m_plans, m_geoResults, m_newNames, m_viewFilter.filter());
     }
+    m_viewFilter.rebuild(m_files, edits, m_plans, m_rawWillChange);
 
     onModelChanged.emit();
     onSummaryChanged.emit();
@@ -561,7 +598,7 @@ std::vector<BatchRunner::Item> FileGridModel::buildBatch(
     const TagRecipe::Options& options) const {
     return ege::BatchPlanBuilder::buildBatch(
         m_files, m_editStore.states(), m_plans, m_geoResults,
-        m_newNames, m_viewFilter.filter(), options);
+        m_newNames, displayOrderRows(), m_seqNumbers, m_viewFilter.filter(), options);
 }
 
 std::vector<MediaFile> FileGridModel::filesToWrite() const {

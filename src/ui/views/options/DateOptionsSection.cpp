@@ -149,6 +149,9 @@ DateOptionsSection::DateOptionsSection(guik::ApplicationContext& app,
     m_fromNameTimeRow = makeHmsTimeRow(m_fromNamePane, m_fromNameHour, m_fromNameMin, m_fromNameSec, 12.0,
                                        pushFromNameTime);
 
+    m_incLbl = c->emplaceChild<guik::Label>("", &app);
+    m_incLbl->setRole(guik::TextRole::FieldLabel);
+
     m_incStepper = c->emplaceChild<guik::InputStepper>(&app);
     m_incStepper->setRange(-3600.0, 3600.0, 1.0);
     m_incStepper->setValue(0.0, false);
@@ -193,7 +196,12 @@ void DateOptionsSection::refreshTexts() {
     m_fromNameHour->setSuffix(tr("DateSection", " h"));
     m_fromNameMin->setSuffix(tr("DateSection", " m"));
     m_fromNameSec->setSuffix(tr("DateSection", " s"));
+    m_incLbl->setText(tr("DateSection", "Add per file"));
+    m_incLbl->setTooltipText(
+        tr("DateSection", "Spreads files that share one timestamp into a sequence, in grid order."));
     m_incStepper->setSuffix(tr("DateSection", " s/file"));
+    m_incStepper->setTooltipText(
+        tr("DateSection", "Spreads files that share one timestamp into a sequence, in grid order."));
     m_chkApplyDate->setLabel(tr("DateSection", "Date"));
     m_absFromFilenameBtn->setLabel(tr("DateSection", "From filename"));
     m_chkApplyTime->setLabel(tr("DateSection", "Time"));
@@ -213,6 +221,7 @@ void DateOptionsSection::syncFromController() {
     m_shiftPane->setVisible(dc.mode == DateChange::Mode::Shift);
     m_absPane->setVisible(dc.mode == DateChange::Mode::Absolute);
     m_fromNamePane->setVisible(dc.mode == DateChange::Mode::FromFilename);
+    m_incLbl->setVisible(dateModeActive);
     m_incStepper->setVisible(dateModeActive);
     m_chkSetMod->setVisible(dateModeActive);
     m_chkSetCreated->setVisible(dateModeActive);

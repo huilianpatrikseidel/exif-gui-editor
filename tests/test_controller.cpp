@@ -466,3 +466,124 @@ TEST_CASE("AppController Undo/Redo, jumpToHistory, sorting, GPS filter, presets,
 
     ege::setAppLocalDataDirOverride({});
 }
+
+TEST_CASE("Custom gallery order drives DatePlanner increment, RenameMask sequence tokens, BatchRunner order, and Undo/Redo", "[controller][order][rename][dates]") {
+    ege_test::TempDir cfgDir;
+    ege::setAppLocalDataDirOverride(cfgDir.path);
+    AppSettings::instance().reload();
+    AppSettings::instance().setExifToolPath({});
+
+    ege_test::TempDir mediaDir;
+    const std::string p1 = mediaDir.filePath("Alpha.jpg");
+    const std::string p2 = mediaDir.filePath("Beta.jpg");
+    const std::string p3 = mediaDir.filePath("Gamma.jpg");
+    REQUIRE(ege_test::writeBlankJpeg(p1));
+    REQUIRE(ege_test::writeBlankJpeg(p2));
+    REQUIRE(ege_test::writeBlankJpeg(p3));
+
+    ege::ManualUiDispatcher disp;
+    AppController ctrl(&disp);
+    ctrl.openPaths({mediaDir.path});
+    REQUIRE(disp.waitUntil([&]() {
+        return ctrl.fileModel()->rowCount() == 3 && !ctrl.loading();
+    }, 5000));
+
+    // Reorder Gamma (index 2) to slot 0 -> auto-switches to Sort::Custom
+    ctrl.setSortOrder(FileSortOrder::Field::Name, true);
+    const uint64_t idAlpha = ctrl.fileModel()->tileAtVisibleRow(0).id;
+    const uint64_t idBeta = ctrl.fileModel()->tileAtVisibleRow(1).id;
+    const uint64_t idGamma = ctrl.fileModel()->tileAtVisibleRow(2).id;
+
+    ctrl.reorderFiles({idGamma}, 0);
+    CHECK(ctrl.sortOrder().field == FileSortOrder::Field::Custom);
+    REQUIRE(ctrl.fileModel()->visibleRowCount() == 3);
+    CHECK(ctrl.fileModel()->tileAtVisibleRow(0).id == idGamma);
+    CHECK(ctrl.fileModel()->tileAtVisibleRow(1).id == idAlpha);
+    CHECK(ctrl.fileModel()->tileAtVisibleRow(2).id == idBeta);
+
+    // Date increment (+10 s/file) must follow visual Custom order: Gamma(+0s), Alpha(+10s), Beta(+20s)
+    ctrl.setDateMode(DateChange::Mode::Absolute);
+    ctrl.setDateAbsolute(ege::Date(2026, 6, 1), ege::Time(10, 0, 0), true, true);
+    ctrl.setDateIncrementSeconds(10);
+    CHECK(ctrl.fileModel()->tileAtVisibleRow(0).tooltip.find("10:00:00") != std::string::npos);
+    CHECK(ctrl.fileModel()->tileAtVisibleRow(1).tooltip.find("10:00:10") != std::string::npos);
+    CHECK(ctrl.fileModel()->tileAtVisibleRow(2).tooltip.find("10:00:20") != std::string::npos);
+
+    // RenameMask %03n sequence numbers follow visual Custom order both in preview and BatchRunner!
+    RenameMask seqOnly("%03n - %f.%e");
+    REQUIRE(seqOnly.isValid());
+    CHECK_FALSE(seqOnly.requiresDate());
+    CHECK(seqOnly.usesSequence());
+    ctrl.setRenameMask("%03n - %f.%e");
+    CHECK(ctrl.fileModel()->tileAtVisibleRow(0).newFileName == "001 - Gamma.jpg");
+    CHECK(ctrl.fileModel()->tileAtVisibleRow(1).newFileName == "002 - Alpha.jpg");
+    CHECK(ctrl.fileModel()->tileAtVisibleRow(2).newFileName == "003 - Beta.jpg");
+
+    const auto batch = ctrl.fileModel()->buildBatch(TagRecipe::Options{});
+    REQUIRE(batch.size() == 3);
+    CHECK(batch[0].path == p3);
+    CHECK(batch[1].path == p1);
+    CHECK(batch[2].path == p2);
+    const std::string joinedCmd0 = ege::join(batch[0].command.arguments(), " ");
+    CHECK(joinedCmd0.find("001 - ") != std::string::npos);
+
+    // Undo / Redo preserves Custom order & Sort field cleanly
+    REQUIRE(ctrl.undo()); // Undo rename mask
+    REQUIRE(ctrl.undo()); // Undo date increment
+    REQUIRE(ctrl.undo()); // Undo setDateAbsolute
+    REQUIRE(ctrl.undo()); // Undo setDateMode
+    REQUIRE(ctrl.undo()); // Undo reorderFiles
+    CHECK(ctrl.sortOrder().field == FileSortOrder::Field::Name);
+    CHECK(ctrl.fileModel()->tileAtVisibleRow(0).id == idAlpha);
+
+    REQUIRE(ctrl.redo());
+    CHECK(ctrl.sortOrder().field == FileSortOrder::Field::Custom);
+    CHECK(ctrl.fileModel()->tileAtVisibleRow(0).id == idGamma);
+
+    ege::setAppLocalDataDirOverride({});
+}
+
+TEST_CASE("Meta-filter EditStatusFilter (Modified/Unchanged) keeps sticky selection during live edits", "[controller][filter]") {
+    ege_test::TempDir cfgDir;
+    ege::setAppLocalDataDirOverride(cfgDir.path);
+    AppSettings::instance().reload();
+    AppSettings::instance().setExifToolPath({});
+
+    ege_test::TempDir mediaDir;
+    REQUIRE(ege_test::writeBlankJpeg(mediaDir.filePath("One.jpg")));
+    REQUIRE(ege_test::writeBlankJpeg(mediaDir.filePath("Two.jpg")));
+
+    ege::ManualUiDispatcher disp;
+    AppController ctrl(&disp);
+    ctrl.openPaths({mediaDir.path});
+    REQUIRE(disp.waitUntil([&]() {
+        return ctrl.fileModel()->rowCount() == 2 && !ctrl.loading();
+    }, 5000));
+
+    const uint64_t id1 = ctrl.fileModel()->tileAtVisibleRow(0).id;
+    const uint64_t id2 = ctrl.fileModel()->tileAtVisibleRow(1).id;
+
+    // Filter UnchangedOnly (2) and edit selected id1 -> remains sticky visible while selected!
+    ctrl.setFilterEditStatus(static_cast<int>(FileFilter::EditStatusFilter::UnchangedOnly));
+    REQUIRE(ctrl.fileModel()->visibleRowCount() == 2);
+    ctrl.setSelectedFileId(id1);
+    ctrl.setCopyright("© Photographer");
+    CHECK(ctrl.fileModel()->visibleRowCount() == 2); // Sticky keep while still selected!
+
+    // Clear selection -> id1 leaves UnchangedOnly, yet Export batch still includes id1!
+    ctrl.clearFileSelection();
+    REQUIRE(ctrl.fileModel()->visibleRowCount() == 1);
+    CHECK(ctrl.fileModel()->tileAtVisibleRow(0).id == id2);
+    CHECK(ctrl.fileModel()->plannedChangeCount() == 1);
+    CHECK(ctrl.fileModel()->buildBatch(TagRecipe::Options{}).size() == 1);
+
+    // Filter ModifiedOnly (1) -> shows only id1
+    ctrl.setFilterEditStatus(static_cast<int>(FileFilter::EditStatusFilter::ModifiedOnly));
+    REQUIRE(ctrl.fileModel()->visibleRowCount() == 1);
+    CHECK(ctrl.fileModel()->tileAtVisibleRow(0).id == id1);
+
+    ctrl.clearFilters();
+    CHECK(ctrl.fileModel()->visibleRowCount() == 2);
+
+    ege::setAppLocalDataDirOverride({});
+}

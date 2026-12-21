@@ -117,19 +117,34 @@ std::vector<DatePlanner::Plan> DatePlanner::plan(const std::vector<MediaFile>& f
 
 std::vector<DatePlanner::Plan> DatePlanner::planPerFile(const std::vector<MediaFile>& files,
                                                         const std::vector<DateChange>& changes,
-                                                        const std::vector<uint64_t>& groupIds) {
-    std::vector<Plan> plans;
-    plans.reserve(files.size());
-
+                                                        const std::vector<uint64_t>& groupIds,
+                                                        const std::vector<size_t>& orderedRows) {
+    std::vector<Plan> plans(files.size());
     std::unordered_map<uint64_t, int> changedSoFarByGroup;
     const DateChange emptyChange;
-    for (size_t i = 0; i < files.size(); ++i) {
-        const DateChange& change = (i < changes.size()) ? changes[i] : emptyChange;
-        const uint64_t gid = (i < groupIds.size()) ? groupIds[i] : 0;
+
+    auto processRow = [&](size_t row) {
+        const DateChange& change = (row < changes.size()) ? changes[row] : emptyChange;
+        const uint64_t gid = (row < groupIds.size()) ? groupIds[row] : 0;
         int& seqCount = changedSoFarByGroup[gid];
-        Plan entry = planSingleFile(files[i], change, seqCount);
+        Plan entry = planSingleFile(files[row], change, seqCount);
         if (entry.willChange) ++seqCount;
-        plans.push_back(std::move(entry));
+        plans[row] = std::move(entry);
+    };
+
+    if (orderedRows.empty()) {
+        for (size_t i = 0; i < files.size(); ++i) processRow(i);
+        return plans;
+    }
+
+    std::vector<bool> visited(files.size(), false);
+    for (size_t row : orderedRows) {
+        if (row >= files.size() || visited[row]) continue;
+        visited[row] = true;
+        processRow(row);
+    }
+    for (size_t i = 0; i < files.size(); ++i) {
+        if (!visited[i]) processRow(i);
     }
     return plans;
 }

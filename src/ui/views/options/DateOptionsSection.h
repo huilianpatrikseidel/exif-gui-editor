@@ -41,6 +41,7 @@ private:
     guik::InputStepper* m_fromNameHour = nullptr;
     guik::InputStepper* m_fromNameMin = nullptr;
     guik::InputStepper* m_fromNameSec = nullptr;
+    guik::Label* m_incLbl = nullptr;
     guik::InputStepper* m_incStepper = nullptr;
     guik::Checkbox* m_chkSetMod = nullptr;
     guik::Checkbox* m_chkSetCreated = nullptr;

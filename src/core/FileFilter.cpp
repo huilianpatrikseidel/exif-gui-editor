@@ -11,7 +11,7 @@ std::string FileFilter::cameraOf(const MediaFile& file) {
     return make + " " + model;
 }
 
-bool FileFilter::accepts(const MediaFile& file) const {
+bool FileFilter::acceptsAttributes(const MediaFile& file) const {
     switch (kinds) {
         case Kinds::PhotosOnly:
             if (file.kind != MediaFile::Kind::Photo) return false;
@@ -46,6 +46,23 @@ bool FileFilter::accepts(const MediaFile& file) const {
         const ege::Date when = file.captureTime.toLocalTime().date;
         if (from.isValid() && when < from) return false;
         if (to.isValid() && when > to) return false;
+    }
+
+    return true;
+}
+
+bool FileFilter::accepts(const MediaFile& file, bool rowWillChange) const {
+    if (!acceptsAttributes(file)) return false;
+
+    switch (editStatus) {
+        case EditStatusFilter::ModifiedOnly:
+            if (!rowWillChange) return false;
+            break;
+        case EditStatusFilter::UnchangedOnly:
+            if (rowWillChange) return false;
+            break;
+        case EditStatusFilter::Everything:
+            break;
     }
 
     return true;

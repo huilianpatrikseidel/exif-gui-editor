@@ -1,6 +1,7 @@
 #include "ui/views/FilterBarView.h"
 
 #include "common/I18n.h"
+#include "common/Utf8.h"
 #include "ui/AppController.h"
 
 namespace ege {
@@ -18,8 +19,8 @@ FilterBarView::FilterBarView(guik::ApplicationContext& app, guik::Widget* parent
     m_bar->style().gap = 8.0f;
 
     m_kindsSeg = m_bar->emplaceChild<guik::SegmentedButton>(&app);
-    m_kindsSeg->style().width = 168.0f;
-    m_kindsSeg->style().min_width = 132.0f;
+    m_kindsSeg->style().width = 186.0f;
+    m_kindsSeg->style().min_width = 148.0f;
     m_kindsSeg->style().flex_shrink = 1.0f;
     m_kindsSeg->style().height = 32.0f;
     m_kindsSeg->onSelectionChanged.connect([this](size_t idx) {
@@ -27,36 +28,12 @@ FilterBarView::FilterBarView(guik::ApplicationContext& app, guik::Widget* parent
         m_ctrl.setFilterKinds(static_cast<int>(idx));
     });
 
-    m_gpsSeg = m_bar->emplaceChild<guik::SegmentedButton>(&app);
-    m_gpsSeg->style().width = 162.0f;
-    m_gpsSeg->style().min_width = 128.0f;
-    m_gpsSeg->style().flex_shrink = 1.0f;
-    m_gpsSeg->style().height = 32.0f;
-    m_gpsSeg->onSelectionChanged.connect([this](size_t idx) {
-        if (m_syncing) return;
-        m_ctrl.setFilterGps(static_cast<int>(idx));
-    });
-
-    m_cameraDrop = m_bar->emplaceChild<guik::DropdownList>(&app);
-    m_cameraDrop->style().width = 148.0f;
-    m_cameraDrop->style().min_width = 104.0f;
-    m_cameraDrop->style().flex_shrink = 1.0f;
-    m_cameraDrop->style().height = 32.0f;
-    m_cameraDrop->onSelectionChanged.connect([this](size_t idx, std::string_view) {
-        if (m_syncing) return;
-        if (idx == 0 || idx >= m_cameraOptions.size()) {
-            m_ctrl.setFilterCamera({});
-        } else {
-            m_ctrl.setFilterCamera(m_cameraOptions[idx]);
-        }
-    });
-
     m_searchBox = m_bar->emplaceChild<guik::Textbox>("", &app);
     m_searchBox->setLeadingIcon("search");
     m_searchBox->setClearable(true);
     m_searchBox->style().flex_grow = 1.0f;
     m_searchBox->style().flex_shrink = 1.0f;
-    m_searchBox->style().min_width = 120.0f;
+    m_searchBox->style().min_width = 160.0f;
     m_searchBox->style().height = 32.0f;
     m_searchBox->onValueChanged.connect([this](std::string_view text) {
         if (m_syncing) return;
@@ -67,14 +44,16 @@ FilterBarView::FilterBarView(guik::ApplicationContext& app, guik::Widget* parent
     });
 
     m_sortDrop = m_bar->emplaceChild<guik::DropdownList>(&app);
-    m_sortDrop->style().width = 124.0f;
-    m_sortDrop->style().min_width = 96.0f;
+    m_sortDrop->style().width = 144.0f;
+    m_sortDrop->style().min_width = 112.0f;
     m_sortDrop->style().flex_shrink = 1.0f;
     m_sortDrop->style().height = 32.0f;
     m_sortDrop->onSelectionChanged.connect([this](size_t idx, std::string_view) {
         if (m_syncing) return;
         const auto cur = m_ctrl.sortOrder();
-        m_ctrl.setSortOrder(static_cast<FileSortOrder::Field>(idx), cur.ascending);
+        const auto nextField = static_cast<FileSortOrder::Field>(idx);
+        const bool nextAsc = (nextField == FileSortOrder::Field::Custom) ? true : cur.ascending;
+        m_ctrl.setSortOrder(nextField, nextAsc);
     });
 
     m_sortDirBtn = m_bar->emplaceChild<guik::Button>("↑", guik::ButtonVariant::Outline, &app);
@@ -86,13 +65,13 @@ FilterBarView::FilterBarView(guik::ApplicationContext& app, guik::Widget* parent
         m_ctrl.setSortOrder(cur.field, !cur.ascending);
     });
 
-    m_dateBtn = m_bar->emplaceChild<guik::Button>("", guik::ButtonVariant::Outline, &app);
-    m_dateBtn->setLeadingIcon("calendar");
-    m_dateBtn->style().width = 116.0f;
-    m_dateBtn->style().min_width = 92.0f;
-    m_dateBtn->style().flex_shrink = 1.0f;
-    m_dateBtn->style().height = 32.0f;
-    m_dateBtn->onClick.connect([this]() { openDateDialog(); });
+    m_filtersBtn = m_bar->emplaceChild<guik::Button>("", guik::ButtonVariant::Outline, &app);
+    m_filtersBtn->setLeadingIcon("filter");
+    m_filtersBtn->style().width = 120.0f;
+    m_filtersBtn->style().min_width = 96.0f;
+    m_filtersBtn->style().flex_shrink = 0.0f;
+    m_filtersBtn->style().height = 32.0f;
+    m_filtersBtn->onClick.connect([this]() { openFiltersDialog(); });
 
     m_clearBtn = m_bar->emplaceChild<guik::Button>("", guik::ButtonVariant::Ghost, &app);
     m_clearBtn->style().width = 72.0f;
@@ -106,15 +85,52 @@ FilterBarView::FilterBarView(guik::ApplicationContext& app, guik::Widget* parent
     m_statusLbl->style().width = 112.0f;
     m_statusLbl->setVisible(false);
 
-    // Date range dialog overlay
-    m_dateDlg = overlayRoot->emplaceChild<guik::Dialog>("", &app);
-    m_dateDlg->setDialogSize(368.0f, 452.0f);
-    auto* body = m_dateDlg->bodyHost();
+    // Unified Meta-Filter modal dialog (auto-height)
+    m_filtersDlg = overlayRoot->emplaceChild<guik::Dialog>("", &app);
+    m_filtersDlg->setDialogWidth(420.0f);
+    auto* body = m_filtersDlg->bodyHost();
     body->style().direction = guik::FlexDirection::Column;
-    body->style().gap = 10.0f;
+    body->style().gap = 8.0f;
+
+    m_editStatusLbl = body->emplaceChild<guik::Label>("", &app);
+    m_editStatusLbl->setRole(guik::TextRole::FieldLabel);
+    m_editStatusSeg = body->emplaceChild<guik::SegmentedButton>(&app);
+    m_editStatusSeg->style().height = 30.0f;
+    m_editStatusSeg->onSelectionChanged.connect([this](size_t idx) {
+        if (m_syncing) return;
+        m_ctrl.setFilterEditStatus(static_cast<int>(idx));
+        updateFiltersButton();
+    });
+
+    m_gpsLbl = body->emplaceChild<guik::Label>("", &app);
+    m_gpsLbl->setRole(guik::TextRole::FieldLabel);
+    m_gpsSeg = body->emplaceChild<guik::SegmentedButton>(&app);
+    m_gpsSeg->style().height = 30.0f;
+    m_gpsSeg->onSelectionChanged.connect([this](size_t idx) {
+        if (m_syncing) return;
+        m_ctrl.setFilterGps(static_cast<int>(idx));
+        updateFiltersButton();
+    });
+
+    m_cameraLbl = body->emplaceChild<guik::Label>("", &app);
+    m_cameraLbl->setRole(guik::TextRole::FieldLabel);
+    m_cameraDrop = body->emplaceChild<guik::DropdownList>(&app);
+    m_cameraDrop->style().height = 32.0f;
+    m_cameraDrop->onSelectionChanged.connect([this](size_t idx, std::string_view) {
+        if (m_syncing) return;
+        if (idx == 0 || idx >= m_cameraOptions.size()) {
+            m_ctrl.setFilterCamera({});
+        } else {
+            m_ctrl.setFilterCamera(m_cameraOptions[idx]);
+        }
+        updateFiltersButton();
+    });
+
+    m_dateSecLbl = body->emplaceChild<guik::Label>("", &app);
+    m_dateSecLbl->setRole(guik::TextRole::FieldLabel);
 
     m_dateTargetSeg = body->emplaceChild<guik::SegmentedButton>(&app);
-    m_dateTargetSeg->style().height = 30.0f;
+    m_dateTargetSeg->style().height = 28.0f;
     m_dateTargetSeg->onSelectionChanged.connect([this](size_t idx) {
         if (m_syncing) return;
         const auto ep = (idx == 1) ? guik::CalendarRangeEndpoint::End : guik::CalendarRangeEndpoint::Start;
@@ -128,14 +144,14 @@ FilterBarView::FilterBarView(guik::ApplicationContext& app, guik::Widget* parent
     });
 
     m_rangeLbl = body->emplaceChild<guik::Label>("", &app);
-    m_rangeLbl->setRole(guik::TextRole::FieldLabel);
+    m_rangeLbl->setRole(guik::TextRole::Caption);
     m_rangeLbl->setAlign(guik::TextAlignH::Center);
     m_rangeLbl->setMuted(true);
-    m_rangeLbl->style().height = 22.0f;
+    m_rangeLbl->style().height = 18.0f;
 
     m_calendar = body->emplaceChild<guik::CalendarPicker>(&app);
     m_calendar->setSelectionMode(guik::CalendarSelectionMode::Range);
-    m_calendar->style().height = 256.0f;
+    m_calendar->style().height = 230.0f;
     m_calendar->onActiveEndpointChanged.connect([this](guik::CalendarRangeEndpoint ep) {
         m_syncing = true;
         if (m_dateTargetSeg) {
@@ -148,24 +164,29 @@ FilterBarView::FilterBarView(guik::ApplicationContext& app, guik::Widget* parent
             const Date from = (start && start->isValid()) ? Date(start->year, start->month, start->day) : Date();
             const Date to = (end && end->isValid()) ? Date(end->year, end->month, end->day) : Date();
             m_ctrl.setFilterDateRange(from, to);
-            updateDateButtonLabel();
+            updateFiltersButton();
         });
 
-    m_dateDlg->onConfirmed.connect([this](bool confirmed) {
+    m_futureLbl = body->emplaceChild<guik::Label>("", &app);
+    m_futureLbl->setRole(guik::TextRole::Caption);
+    m_futureLbl->setMuted(true);
+    m_futureLbl->setWordWrap(true);
+
+    m_filtersDlg->onConfirmed.connect([this](bool confirmed) {
         if (!confirmed) {
-            m_calendar->clearDateRange(false);
-            m_ctrl.setFilterDateRange({}, {});
+            m_ctrl.clearFilters();
+            if (m_calendar) m_calendar->clearDateRange(false);
             if (m_dateTargetSeg) m_dateTargetSeg->setSelectedIndex(0, false);
-            updateDateButtonLabel();
+            updateFiltersButton();
         }
-        m_dateDlg->close();
+        m_filtersDlg->close();
     });
 
     refreshTexts();
     syncFromController();
 }
 
-void FilterBarView::openDateDialog() {
+void FilterBarView::openFiltersDialog() {
     const Date from = m_ctrl.filterFrom();
     const Date to = m_ctrl.filterTo();
     std::optional<guik::CalendarDate> sOpt;
@@ -177,22 +198,34 @@ void FilterBarView::openDateDialog() {
         m_calendar->activeRangeEndpoint() == guik::CalendarRangeEndpoint::End ? 1 : 0, false);
     const Date v = from.isValid() ? from : (to.isValid() ? to : Date::currentDate());
     m_calendar->setViewMonth(v.year, v.month);
-    updateDateButtonLabel();
-    m_dateDlg->open();
+    updateFiltersButton();
+    m_filtersDlg->open();
 }
 
-void FilterBarView::updateDateButtonLabel() {
+void FilterBarView::updateFiltersButton() {
+    const FileFilter& f = m_ctrl.filter();
+    int metaCount = 0;
+    if (f.editStatus != FileFilter::EditStatusFilter::Everything) ++metaCount;
+    if (f.gps != FileFilter::GpsFilter::Everything) ++metaCount;
+    if (!f.camera.empty()) ++metaCount;
+    if (f.from.isValid() || f.to.isValid()) ++metaCount;
+
+    if (metaCount > 0) {
+        m_filtersBtn->setVariant(guik::ButtonVariant::Secondary);
+        m_filtersBtn->setLabel(arg1(tr("FilterBar", "Filters (%1)"), std::to_string(metaCount)));
+    } else {
+        m_filtersBtn->setVariant(guik::ButtonVariant::Outline);
+        m_filtersBtn->setLabel(tr("OptionsColumn", "Filters"));
+    }
+
     const Date from = m_ctrl.filterFrom();
     const Date to = m_ctrl.filterTo();
     if (!from.isValid() && !to.isValid()) {
-        m_dateBtn->setLabel(tr("FilterBar", "Dates"));
         m_rangeLbl->setText(tr("FilterBar", "From: ") + tr("FilterBar", "Any") + "  →  " +
                             tr("FilterBar", "To: ") + tr("FilterBar", "Any"));
     } else {
         const std::string fStr = from.isValid() ? from.toIsoString() : tr("FilterBar", "Any");
         const std::string tStr = to.isValid() ? to.toIsoString() : tr("FilterBar", "Any");
-        m_dateBtn->setLabel((from.isValid() ? from.toIsoString() : "…") + " – " +
-                            (to.isValid() ? to.toIsoString() : "…"));
         m_rangeLbl->setText(tr("FilterBar", "From: ") + fStr + "  →  " +
                             tr("FilterBar", "To: ") + tStr);
     }
@@ -205,27 +238,39 @@ void FilterBarView::refreshTexts() {
         tr("FilterBar", "Photos"),
         tr("FilterBar", "Videos"),
     });
-    m_gpsSeg->setSegments({
-        tr("FilterBar", "All GPS"),
-        tr("FilterBar", "GPS"),
-        tr("FilterBar", "No GPS"),
-    });
     m_sortDrop->setOptions({
         tr("FilterBar", "Sort: Path"),
         tr("FilterBar", "Sort: Date"),
         tr("FilterBar", "Sort: Name"),
         tr("FilterBar", "Sort: Size"),
         tr("FilterBar", "Sort: GPS"),
+        tr("FilterBar", "Sort: Custom"),
     });
     m_searchBox->setPlaceholder(tr("FilterBar", "Search name…"));
     m_clearBtn->setLabel(tr("FilterBar", "Clear"));
-    m_dateDlg->setTitle(tr("FilterBar", "Filter by Date"));
-    m_dateDlg->setButtons(tr("FilterBar", "Done"), tr("FilterBar", "Clear"));
+
+    m_filtersDlg->setTitle(tr("OptionsColumn", "Filters"));
+    m_filtersDlg->setButtons(tr("FilterBar", "Done"), tr("FilterBar", "Clear"));
+    m_editStatusLbl->setText(tr("FilterBar", "Changes"));
+    m_editStatusSeg->setSegments({
+        tr("FilterBar", "All"),
+        tr("FilterBar", "Modified"),
+        tr("FilterBar", "Unchanged"),
+    });
+    m_gpsLbl->setText(tr("OptionsColumn", "Location"));
+    m_gpsSeg->setSegments({
+        tr("FilterBar", "All GPS"),
+        tr("FilterBar", "GPS"),
+        tr("FilterBar", "No GPS"),
+    });
+    m_cameraLbl->setText(tr("FilterBar", "Camera"));
+    m_dateSecLbl->setText(tr("FilterBar", "Capture date"));
     m_dateTargetSeg->setSegments({
         tr("FilterBar", "From: "),
         tr("FilterBar", "To: "),
     });
-    updateDateButtonLabel();
+    m_futureLbl->setText(tr("FilterBar", "Ratings & color tags will appear here in a future update."));
+    updateFiltersButton();
     m_syncing = false;
     syncFromController();
 }
@@ -233,11 +278,15 @@ void FilterBarView::refreshTexts() {
 void FilterBarView::syncFromController() {
     m_syncing = true;
     m_kindsSeg->setSelectedIndex(static_cast<size_t>(m_ctrl.filterKinds()), false);
+    m_editStatusSeg->setSelectedIndex(static_cast<size_t>(m_ctrl.filterEditStatus()), false);
     m_gpsSeg->setSelectedIndex(static_cast<size_t>(m_ctrl.filterGps()), false);
+
     const auto sort = m_ctrl.sortOrder();
     m_sortDrop->setSelectedIndex(static_cast<size_t>(sort.field), false);
     m_sortDirBtn->setLabel(sort.ascending ? "↑" : "↓");
-    m_sortDirBtn->setEnabled(sort.field != FileSortOrder::Field::Path);
+    m_sortDirBtn->setEnabled(
+        sort.field != FileSortOrder::Field::Path &&
+        sort.field != FileSortOrder::Field::Custom);
 
     std::vector<std::string> opts;
     opts.push_back(tr("FilterBar", "Any camera"));
@@ -260,7 +309,7 @@ void FilterBarView::syncFromController() {
         m_searchBox->setText(m_ctrl.filterName(), false);
     }
 
-    updateDateButtonLabel();
+    updateFiltersButton();
     if (m_calendar) {
         auto optFromCtrl = [](const Date& d) -> std::optional<guik::CalendarDate> {
             if (!d.isValid()) return std::nullopt;

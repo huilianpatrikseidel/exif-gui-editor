@@ -25,11 +25,23 @@ public:
         std::string trackError;
     };
 
+    struct RenamePlanOutput {
+        std::vector<std::string> newNames;
+        std::vector<size_t> seqNumbers;
+    };
+
     [[nodiscard]] static GeoPlanOutput computeGeo(
         const std::vector<MediaFile>& files,
         const std::vector<FileEditState>& edits,
         const std::vector<DatePlanner::Plan>& plans,
-        const std::vector<size_t>& visibleRows,
+        const std::vector<size_t>& orderedRows,
+        const FileFilter& filter);
+
+    [[nodiscard]] static RenamePlanOutput computeRenamePlans(
+        const std::vector<MediaFile>& files,
+        const std::vector<FileEditState>& edits,
+        const std::vector<DatePlanner::Plan>& plans,
+        const std::vector<size_t>& orderedRows,
         const FileFilter& filter);
 
     [[nodiscard]] static bool rowWillChange(
@@ -47,6 +59,8 @@ public:
         const std::vector<DatePlanner::Plan>& plans,
         const std::vector<GeoResolver::Result>& geoResults,
         const std::vector<std::string>& newNames,
+        const std::vector<size_t>& orderedRows,
+        const std::vector<size_t>& seqNumbers,
         const FileFilter& filter,
         const TagRecipe::Options& options);
 };

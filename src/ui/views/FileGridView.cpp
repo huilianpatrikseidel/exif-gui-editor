@@ -31,6 +31,7 @@ FileGridView::FileGridView(guik::ApplicationContext& app, guik::Widget* parent,
     m_grid->style().min_width = 0.0f;
     m_grid->setCellSize(164.0f, 196.0f);
     m_grid->setMultiSelectEnabled(true);
+    m_grid->setReorderEnabled(true);
 
     m_emptyFilterBox = m_root->emplaceChild<guik::Container>(&app);
     m_emptyFilterBox->setVariant(guik::ContainerVariant::Transparent);
@@ -60,6 +61,10 @@ FileGridView::FileGridView(guik::ApplicationContext& app, guik::Widget* parent,
 
     m_grid->onMultiSelectionChanged.connect([this](const std::vector<uint64_t>& ids) {
         m_ctrl.setSelectedFileIds(ids, m_grid ? m_grid->selectedId() : 0);
+    });
+
+    m_grid->onItemsReordered.connect([this](const std::vector<uint64_t>& ids, size_t targetIdx) {
+        m_ctrl.reorderFiles(ids, targetIdx);
     });
 
     m_grid->onVisibleRangeChanged.connect([this](size_t first, size_t last) {

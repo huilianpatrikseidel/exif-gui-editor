@@ -84,7 +84,7 @@ BatchPlanBuilder::GeoPlanOutput BatchPlanBuilder::computeGeo(
         const MediaFile& file = files[row];
         const GeoChange& gc = (row < edits.size()) ? edits[row].geo : emptyEdit.geo;
 
-        if (gc.isNoop() || !file.isWritable() || !file.preflightProblem.empty() || !filter.accepts(file)) {
+        if (gc.isNoop() || !file.isWritable() || !file.preflightProblem.empty() || !filter.acceptsAttributes(file)) {
             out.results.push_back(GeoResolver::Result{});
             continue;
         }
@@ -207,6 +207,47 @@ BatchPlanBuilder::GeoPlanOutput BatchPlanBuilder::computeGeo(
     return out;
 }
 
+BatchPlanBuilder::RenamePlanOutput BatchPlanBuilder::computeRenamePlans(
+    const std::vector<MediaFile>& files,
+    const std::vector<FileEditState>& edits,
+    const std::vector<DatePlanner::Plan>& plans,
+    const std::vector<size_t>& orderedRows,
+    const FileFilter& filter) {
+    RenamePlanOutput out;
+    out.newNames.resize(files.size());
+    out.seqNumbers.assign(files.size(), 1);
+
+    const FileEditState emptyEdit;
+    size_t seqCounter = 0;
+    std::vector<bool> visited(files.size(), false);
+
+    auto processRow = [&](size_t row) {
+        if (row >= files.size() || visited[row]) return;
+        visited[row] = true;
+
+        const MediaFile& file = files[row];
+        const FileEditState& edit = (row < edits.size()) ? edits[row] : emptyEdit;
+        const bool renaming = !edit.renameMaskText.empty() && edit.renameMask.isValid();
+        if (!renaming || !file.isWritable() || !file.preflightProblem.empty() ||
+            !filter.acceptsAttributes(file)) {
+            return;
+        }
+
+        const DateTime when = (row < plans.size() && plans[row].newTime.isValid())
+            ? plans[row].newTime
+            : file.captureTime;
+        if (edit.renameMask.requiresDate() && !when.isValid()) return;
+
+        const size_t seqNum = ++seqCounter;
+        out.seqNumbers[row] = seqNum;
+        out.newNames[row] = edit.renameMask.preview(when, file.fileName(), seqNum);
+    };
+
+    for (size_t row : orderedRows) processRow(row);
+    for (size_t row = 0; row < files.size(); ++row) processRow(row);
+    return out;
+}
+
 bool BatchPlanBuilder::rowWillChange(
     size_t row,
     const std::vector<MediaFile>& files,
@@ -217,7 +258,7 @@ bool BatchPlanBuilder::rowWillChange(
     const FileFilter& filter) {
     if (row >= files.size()) return false;
     const MediaFile& file = files[row];
-    if (!file.isWritable() || !file.preflightProblem.empty() || !filter.accepts(file)) {
+    if (!file.isWritable() || !file.preflightProblem.empty() || !filter.acceptsAttributes(file)) {
         return false;
     }
 
@@ -245,12 +286,27 @@ std::vector<BatchRunner::Item> BatchPlanBuilder::buildBatch(
     const std::vector<DatePlanner::Plan>& plans,
     const std::vector<GeoResolver::Result>& geoResults,
     const std::vector<std::string>& newNames,
+    const std::vector<size_t>& orderedRows,
+    const std::vector<size_t>& seqNumbers,
     const FileFilter& filter,
     const TagRecipe::Options& options) {
     std::vector<BatchRunner::Item> items;
     const FileEditState emptyEdit;
 
+    std::vector<size_t> iterOrder;
+    iterOrder.reserve(files.size());
+    std::vector<bool> seen(files.size(), false);
+    for (size_t row : orderedRows) {
+        if (row < files.size() && !seen[row]) {
+            seen[row] = true;
+            iterOrder.push_back(row);
+        }
+    }
     for (size_t row = 0; row < files.size(); ++row) {
+        if (!seen[row]) iterOrder.push_back(row);
+    }
+
+    for (size_t row : iterOrder) {
         if (!rowWillChange(row, files, edits, plans, geoResults, newNames, filter)) continue;
 
         const MediaFile& file = files[row];
@@ -272,9 +328,15 @@ std::vector<BatchRunner::Item> BatchPlanBuilder::buildBatch(
             perFile.geoPosition = geoResults[row].position;
         }
         if (renaming) {
-            perFile.renameMask = edit.renameMask.exifToolDateFormat();
-            perFile.renameSourceTag =
-                plan.newTime.isValid() ? std::string("CreateDate") : file.captureTimeSource;
+            const size_t seqNum = (row < seqNumbers.size()) ? seqNumbers[row] : 1;
+            perFile.renameMask = edit.renameMask.exifToolDateFormat(seqNum);
+            if (plan.newTime.isValid()) {
+                perFile.renameSourceTag = "CreateDate";
+            } else if (!file.captureTimeSource.empty()) {
+                perFile.renameSourceTag = file.captureTimeSource;
+            } else if (!edit.renameMask.requiresDate()) {
+                perFile.renameSourceTag = "FileModifyDate";
+            }
         }
 
         BatchRunner::Item item;

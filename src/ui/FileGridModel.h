@@ -163,9 +163,14 @@ public:
     void setFilter(const FileFilter& filter);
     [[nodiscard]] FileFilter filter() const { return m_viewFilter.filter(); }
     [[nodiscard]] int filteredOutCount() const;
+    void setStickyIds(const std::vector<uint64_t>& ids);
 
     void setSortOrder(const FileSortOrder& order);
     [[nodiscard]] FileSortOrder sortOrder() const noexcept { return m_viewFilter.sortOrder(); }
+    [[nodiscard]] const std::vector<size_t>& customOrder() const noexcept { return m_viewFilter.customOrder(); }
+    [[nodiscard]] std::vector<size_t> displayOrderRows() const;
+    bool reorderCustom(const std::vector<uint64_t>& movedIds, size_t targetVisibleIndex);
+    void restoreCustomOrder(const FileSortOrder& sortOrder, const std::vector<size_t>& customOrder);
 
     [[nodiscard]] std::vector<std::string> camerasPresent() const;
 
@@ -216,6 +221,7 @@ private:
     void requestNextMetadataBatch();
     void recomputePlans();
     void recomputeGeo();
+    void recomputeGeoForOrder(const std::vector<size_t>& orderedRows);
 
     [[nodiscard]] bool rowWillChange(size_t row) const;
     void setLoading(bool loading);
@@ -229,6 +235,8 @@ private:
     std::unordered_map<std::string, size_t> m_rowByPath;
 
     std::vector<std::string> m_newNames;
+    std::vector<size_t> m_seqNumbers;
+    std::vector<bool> m_rawWillChange;
 
     std::vector<GeoPoint> m_routePoints;
     bool m_routeDashed = true;

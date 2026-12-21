@@ -3,6 +3,7 @@
 #include "common/I18n.h"
 #include "common/Utf8.h"
 
+#include <algorithm>
 #include <cstdio>
 
 namespace {
@@ -62,6 +63,39 @@ bool isFilenameTokenChar(char c) noexcept {
     return c == 'f' || c == 'e' || c == 'c';
 }
 
+bool parseSequenceToken(std::string_view mask, size_t pctIdx, size_t& outEndIdx, int& outWidth) noexcept {
+    if (pctIdx + 1 >= mask.size() || mask[pctIdx] != '%') return false;
+    if (mask[pctIdx + 1] == 'n') {
+        outWidth = 1;
+        outEndIdx = pctIdx + 1;
+        return true;
+    }
+    if (pctIdx + 2 < mask.size() &&
+        mask[pctIdx + 1] >= '2' && mask[pctIdx + 1] <= '6' &&
+        mask[pctIdx + 2] == 'n') {
+        outWidth = mask[pctIdx + 1] - '0';
+        outEndIdx = pctIdx + 2;
+        return true;
+    }
+    if (pctIdx + 3 < mask.size() &&
+        mask[pctIdx + 1] == '0' &&
+        mask[pctIdx + 2] >= '2' && mask[pctIdx + 2] <= '6' &&
+        mask[pctIdx + 3] == 'n') {
+        outWidth = mask[pctIdx + 2] - '0';
+        outEndIdx = pctIdx + 3;
+        return true;
+    }
+    return false;
+}
+
+std::string formatSequence(size_t sequenceNumber, int width) {
+    const size_t n = std::max<size_t>(1, sequenceNumber);
+    if (width <= 1) return std::to_string(n);
+    char buf[32];
+    std::snprintf(buf, sizeof(buf), "%0*zu", width, n);
+    return buf;
+}
+
 }  // namespace
 
 RenameMask::RenameMask(const std::string& mask) : m_mask(mask) {
@@ -85,6 +119,14 @@ RenameMask::RenameMask(const std::string& mask) : m_mask(mask) {
         if (i + 1 >= mask.size()) {
             m_error = ege::tr("RenameMask", "the mask ends with a stray '%'");
             return;
+        }
+        // Sequential gallery-order counter token: %n, %02n..%06n, %2n..%6n
+        size_t seqEnd = 0;
+        int seqWidth = 1;
+        if (parseSequenceToken(mask, i, seqEnd, seqWidth)) {
+            m_usesSequence = true;
+            i = seqEnd;
+            continue;
         }
         // Legacy double-percent filename tokens: %%f, %%e, %%c, %%-c
         if (mask[i + 1] == '%') {
@@ -122,6 +164,7 @@ RenameMask::RenameMask(const std::string& mask) : m_mask(mask) {
                 std::string(1, mask[i + 1]));
             return;
         }
+        m_requiresDate = true;
         ++i;
     }
 
@@ -130,14 +173,21 @@ RenameMask::RenameMask(const std::string& mask) : m_mask(mask) {
     }
 }
 
-std::string RenameMask::exifToolDateFormat() const {
+std::string RenameMask::exifToolDateFormat(size_t sequenceNumber) const {
     if (!isValid()) return {};
     std::string out;
-    out.reserve(m_mask.size() + 8);
+    out.reserve(m_mask.size() + 12);
     for (size_t i = 0; i < m_mask.size(); ++i) {
         const char c = m_mask[i];
         if (c != '%' || i + 1 >= m_mask.size()) {
             out.push_back(c);
+            continue;
+        }
+        size_t seqEnd = 0;
+        int seqWidth = 1;
+        if (parseSequenceToken(m_mask, i, seqEnd, seqWidth)) {
+            out.append(formatSequence(sequenceNumber, seqWidth));
+            i = seqEnd;
             continue;
         }
         if (m_mask[i + 1] == '%') {
@@ -167,7 +217,7 @@ std::string RenameMask::exifToolDateFormat() const {
     return out;
 }
 
-std::string RenameMask::substituteDates(const ege::DateTime& when) const {
+std::string RenameMask::substituteDates(const ege::DateTime& when, size_t sequenceNumber) const {
     if (!isValid()) return {};
 
     std::string out;
@@ -177,6 +227,13 @@ std::string RenameMask::substituteDates(const ege::DateTime& when) const {
         const char c = m_mask[i];
         if (c != '%') {
             out.push_back(c);
+            continue;
+        }
+        size_t seqEnd = 0;
+        int seqWidth = 1;
+        if (parseSequenceToken(m_mask, i, seqEnd, seqWidth)) {
+            out.append(formatSequence(sequenceNumber, seqWidth));
+            i = seqEnd;
             continue;
         }
         if (m_mask[i + 1] == '%') {
@@ -195,30 +252,29 @@ std::string RenameMask::substituteDates(const ege::DateTime& when) const {
             ++i;
             continue;
         }
-        bool known = false;
-        out.append(formatDateToken(m_mask[i + 1], when, &known));
+        if (when.isValid()) {
+            bool known = false;
+            out.append(formatDateToken(m_mask[i + 1], when, &known));
+        }
         ++i;
     }
     return out;
 }
 
 std::string RenameMask::preview(const ege::DateTime& when,
-                                const std::string& originalFileName) const {
-    if (!isValid() || !when.isValid()) return {};
+                                const std::string& originalFileName,
+                                size_t sequenceNumber) const {
+    if (!isValid()) return {};
+    if (m_requiresDate && !when.isValid()) return {};
 
-    std::string out = substituteDates(when);
+    const std::string fname = ege::fileNameOf(originalFileName);
+    const size_t dot = fname.find_last_of('.');
+    const std::string exactExt = (dot != std::string::npos && dot > 0 && dot + 1 < fname.size())
+        ? fname.substr(dot + 1) : std::string{};
+
+    std::string out = substituteDates(when, sequenceNumber);
     out = ege::replaceAll(out, "%f", ege::completeBaseNameOf(originalFileName));
-    out = ege::replaceAll(out, "%e", ege::extensionLowerOf(originalFileName));
-    // Preserve exact case of extension from originalFileName (matching QFileInfo::suffix())
-    {
-        const std::string fname = ege::fileNameOf(originalFileName);
-        const size_t dot = fname.find_last_of('.');
-        const std::string exactExt = (dot != std::string::npos && dot > 0 && dot + 1 < fname.size())
-            ? fname.substr(dot + 1) : std::string{};
-        out = substituteDates(when);
-        out = ege::replaceAll(out, "%f", ege::completeBaseNameOf(originalFileName));
-        out = ege::replaceAll(out, "%e", exactExt);
-    }
+    out = ege::replaceAll(out, "%e", exactExt);
     out = ege::replaceAll(out, "%-c", "");
     out = ege::replaceAll(out, "%c", "");
     return out;
@@ -233,6 +289,7 @@ std::vector<std::string> RenameMask::describeTokens() {
         ege::tr("RenameMask", "%H — hour"),
         ege::tr("RenameMask", "%M — minute"),
         ege::tr("RenameMask", "%S — second"),
+        ege::tr("RenameMask", "%03n — sequential number in gallery order"),
         ege::tr("RenameMask", "%f — original name"),
         ege::tr("RenameMask", "%e — extension"),
         ege::tr("RenameMask", "%-c — number, if a name repeats"),

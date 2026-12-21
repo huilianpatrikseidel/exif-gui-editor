@@ -24,5 +24,6 @@ public:
 
     static std::vector<Plan> planPerFile(const std::vector<MediaFile>& files,
                                          const std::vector<DateChange>& changes,
-                                         const std::vector<uint64_t>& groupIds);
+                                         const std::vector<uint64_t>& groupIds,
+                                         const std::vector<size_t>& orderedRows = {});
 };

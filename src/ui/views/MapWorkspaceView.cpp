@@ -91,6 +91,7 @@ MapWorkspaceView::MapWorkspaceView(guik::ApplicationContext& app,
     m_filmstrip = leftCol->emplaceChild<guik::ThumbnailGrid>(&app);
     m_filmstrip->setLayoutMode(guik::ThumbnailLayoutMode::Filmstrip);
     m_filmstrip->setMultiSelectEnabled(true);
+    m_filmstrip->setReorderEnabled(true);
     m_filmstrip->style().height = 104.0f;
     m_filmstrip->style().flex_shrink = 0.0f;
     m_filmstrip->setCellSize(96.0f, 84.0f);
@@ -104,6 +105,9 @@ MapWorkspaceView::MapWorkspaceView(guik::ApplicationContext& app,
                 }
             }
         }
+    });
+    m_filmstrip->onItemsReordered.connect([this](const std::vector<uint64_t>& ids, size_t targetIdx) {
+        m_ctrl.reorderFiles(ids, targetIdx);
     });
     m_filmstrip->onVisibleRangeChanged.connect([this](size_t first, size_t last) {
         requestVisibleFilmstripThumbs(first, last);

@@ -72,6 +72,8 @@ void EditHistoryController::record(FileGridModel& model,
                                    uint64_t mergeId,
                                    const std::function<void()>& apply) {
     const auto beforeEdits = model.editStates();
+    const auto beforeCustomOrder = model.customOrder();
+    const FileSortOrder beforeSortOrder = model.sortOrder();
     const DateChange beforeDraftDate = drafts.draftDate;
     const GeoChange beforeDraftGeo = drafts.geo.draftGeo();
     const WatermarkRenderer::Options beforeDraftWm = drafts.draftWatermark;
@@ -81,6 +83,8 @@ void EditHistoryController::record(FileGridModel& model,
     apply();
 
     const auto& afterEdits = model.editStates();
+    const auto afterCustomOrder = model.customOrder();
+    const FileSortOrder afterSortOrder = model.sortOrder();
     const DateChange afterDraftDate = drafts.draftDate;
     const GeoChange afterDraftGeo = drafts.geo.draftGeo();
     const WatermarkRenderer::Options afterDraftWm = drafts.draftWatermark;
@@ -101,8 +105,10 @@ void EditHistoryController::record(FileGridModel& model,
         !sameDate(beforeDraftDate, afterDraftDate) ||
         !sameGeo(beforeDraftGeo, afterDraftGeo) ||
         !sameWatermark(beforeDraftWm, afterDraftWm);
+    const bool orderChanged =
+        (beforeSortOrder != afterSortOrder) || (beforeCustomOrder != afterCustomOrder);
 
-    if (beforePatch.empty() && !draftsChanged) {
+    if (beforePatch.empty() && !draftsChanged && !orderChanged) {
         return;
     }
 
@@ -115,12 +121,16 @@ void EditHistoryController::record(FileGridModel& model,
 
     auto redoFn = [modelPtr, draftDatePtr, geoPtr, draftWmPtr, groupIdPtr, targetsPtr,
                    afterPatch = std::move(afterPatch),
-                   afterDraftDate, afterDraftGeo, afterDraftWm, afterGroupId, afterTargets]() {
+                   afterDraftDate, afterDraftGeo, afterDraftWm, afterGroupId, afterTargets,
+                   afterSortOrder, afterCustomOrder, orderChanged]() {
         *draftDatePtr = afterDraftDate;
         geoPtr->setDraftGeo(afterDraftGeo);
         *draftWmPtr = afterDraftWm;
         *groupIdPtr = afterGroupId;
         *targetsPtr = afterTargets;
+        if (orderChanged) {
+            modelPtr->restoreCustomOrder(afterSortOrder, afterCustomOrder);
+        }
         if (!afterPatch.empty()) {
             modelPtr->applyEditPatch(afterPatch);
         }
@@ -128,12 +138,16 @@ void EditHistoryController::record(FileGridModel& model,
 
     auto undoFn = [modelPtr, draftDatePtr, geoPtr, draftWmPtr, groupIdPtr, targetsPtr,
                    beforePatch = std::move(beforePatch),
-                   beforeDraftDate, beforeDraftGeo, beforeDraftWm, beforeGroupId, beforeTargets]() {
+                   beforeDraftDate, beforeDraftGeo, beforeDraftWm, beforeGroupId, beforeTargets,
+                   beforeSortOrder, beforeCustomOrder, orderChanged]() {
         *draftDatePtr = beforeDraftDate;
         geoPtr->setDraftGeo(beforeDraftGeo);
         *draftWmPtr = beforeDraftWm;
         *groupIdPtr = beforeGroupId;
         *targetsPtr = beforeTargets;
+        if (orderChanged) {
+            modelPtr->restoreCustomOrder(beforeSortOrder, beforeCustomOrder);
+        }
         if (!beforePatch.empty()) {
             modelPtr->applyEditPatch(beforePatch);
         }

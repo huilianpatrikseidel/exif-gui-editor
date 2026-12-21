@@ -189,6 +189,8 @@ public:
     void setFilterKinds(int kinds);
     [[nodiscard]] int filterGps() const { return static_cast<int>(m_filter.gps); }
     void setFilterGps(int gpsFilter);
+    [[nodiscard]] int filterEditStatus() const { return static_cast<int>(m_filter.editStatus); }
+    void setFilterEditStatus(int statusFilter);
     [[nodiscard]] std::string filterCamera() const { return m_filter.camera; }
     void setFilterCamera(const std::string& camera);
     [[nodiscard]] std::string filterName() const { return m_filter.nameContains; }
@@ -200,6 +202,7 @@ public:
     void setFilterDateRange(const ege::Date& from, const ege::Date& to);
     [[nodiscard]] FileSortOrder sortOrder() const;
     void setSortOrder(FileSortOrder::Field field, bool ascending);
+    void reorderFiles(const std::vector<uint64_t>& movedIds, size_t targetVisibleIndex);
     [[nodiscard]] std::vector<std::string> camerasPresent() const;
     [[nodiscard]] std::string filterStatus() const;
     [[nodiscard]] const FileFilter& filter() const { return m_filter; }

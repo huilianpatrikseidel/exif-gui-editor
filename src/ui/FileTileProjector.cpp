@@ -115,7 +115,7 @@ FileGridModel::TileViewData FileTileProjector::tileAtRow(const Context& ctx, siz
     td.secondaryChanged = (!newName.empty() && newName != td.fileName) || (changeActive && plan.willChange);
     td.newFileName = newName;
     td.pendingGeo = row < ctx.geoResults.size() && ctx.geoResults[row].ok();
-    td.filteredOut = !ctx.filter.accepts(file);
+    td.filteredOut = !ctx.filter.accepts(file, td.willChange);
     td.hasSidecar = file.hasSidecar;
     td.sidecarPath = file.sidecarPath;
 

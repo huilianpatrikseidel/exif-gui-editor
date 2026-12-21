@@ -15,6 +15,7 @@ std::vector<RenamePreset> PresetController::factoryRenamePresets() const {
         {tr("AppController", "Compact Date (YYYYMMDD_HHMMSS)"), "%Y%m%d_%H%M%S_%f%-c.%e"},
         {tr("AppController", "Date Only (YYYY-MM-DD)"), "%Y-%m-%d_%f%-c.%e"},
         {tr("AppController", "Original Name - Date & Time"), "%f_%Y-%m-%d_%H-%M-%S%-c.%e"},
+        {tr("AppController", "Sequence - Original Name (001)"), "%03n - %f%-c.%e"},
     };
 }
 

@@ -281,6 +281,9 @@ void AppController::setSelectedFileIds(std::vector<uint64_t> ids, uint64_t prima
     if (m_selectedFileId == nextPrimary && m_selectedFileIds == clean) return;
     m_selectedFileId = nextPrimary;
     m_selectedFileIds = std::move(clean);
+    if (m_model) {
+        m_model->setStickyIds(m_selectedFileIds);
+    }
     onSelectionChanged.emit(m_selectedFileId);
     onMultiSelectionChanged.emit(m_selectedFileIds);
 }
@@ -410,6 +413,13 @@ void AppController::setFilterGps(int gpsFilter) {
     pushFilter();
 }
 
+void AppController::setFilterEditStatus(int statusFilter) {
+    const auto value = static_cast<FileFilter::EditStatusFilter>(std::clamp(statusFilter, 0, 2));
+    if (m_filter.editStatus == value) return;
+    m_filter.editStatus = value;
+    pushFilter();
+}
+
 void AppController::setFilterCamera(const std::string& camera) {
     if (m_filter.camera == camera) return;
     m_filter.camera = camera;
@@ -452,6 +462,15 @@ void AppController::setSortOrder(FileSortOrder::Field field, bool ascending) {
     onStateChanged.emit();
 }
 
+void AppController::reorderFiles(const std::vector<uint64_t>& movedIds, size_t targetVisibleIndex) {
+    if (!m_model || movedIds.empty()) return;
+    recordEditCommand(ege::tr("History", "Reorder gallery"), 0, [this, movedIds, targetVisibleIndex]() {
+        m_model->reorderCustom(movedIds, targetVisibleIndex);
+    });
+    onOutputChanged.emit();
+    onStateChanged.emit();
+}
+
 void AppController::clearFilters() {
     if (m_filter.isNoop()) return;
     m_filter = FileFilter();
@@ -462,6 +481,7 @@ std::vector<std::string> AppController::camerasPresent() const { return m_model-
 std::string AppController::filterStatus() const { return ege::SessionController::filterStatus(*m_model, m_filter); }
 
 void AppController::pushFilter() {
+    m_model->setStickyIds(m_selectedFileIds);
     m_model->setFilter(m_filter);
     onOutputChanged.emit();
     onStateChanged.emit();
