@@ -78,7 +78,7 @@ $SplashDll = Join-Path $GuikInnoBin "guik_inno_splash.dll"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 Copy-Item $SplashDll (Join-Path $AssetsDir "guik_inno_splash.dll") -Force
 
-# 3. Resolve full version from CMakeLists.txt + build_number.txt
+# 3. Resolve full version from CMakeLists.txt + git commit count
 $CmakeText = Get-Content (Join-Path $RepoRoot "CMakeLists.txt") -Raw
 if ($CmakeText -match 'project\s*\(\s*ExifGuiEditor\s+VERSION\s+([0-9]+\.[0-9]+\.[0-9]+)') {
     $BaseVersion = $Matches[1]
