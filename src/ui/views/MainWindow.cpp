@@ -41,7 +41,7 @@ MainWindow::MainWindow(guik::ApplicationContext& app, AppController& controller,
     m_app.theme().setAccentColor(guik::Color::fromHex(ui::kBrandAccentHex));
 
     m_win = m_app.windows().createWindow({
-        .title = "exif gui editor",
+        .title = "EXIF GUI Editor",
         .size = {1280, 800},
         .min_size = {960, 620},
         .chrome_mode = guik::WindowChromeMode::CustomStandard,

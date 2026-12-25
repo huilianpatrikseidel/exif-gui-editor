@@ -3,7 +3,9 @@ param(
     [string]$GuikDir = "",
     [switch]$RunTests,
     [switch]$Install,
-    [switch]$Clean
+    [switch]$Clean,
+    [switch]$NoBump,
+    [switch]$Reconfigure
 )
 
 $ErrorActionPreference = "Stop"
@@ -50,18 +52,33 @@ if (-not [string]::IsNullOrWhiteSpace($GuikDir)) {
 
 Push-Location $RepoRoot
 try {
-    Write-Host "[ege] Configuring preset: $Preset"
-    & cmake @ConfigArgs
-    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $EffectiveGuikDir = if (-not [string]::IsNullOrWhiteSpace($GuikDir)) {
+        $GuikDir
+    } else {
+        Join-Path (Split-Path -Parent $RepoRoot) "gauderio-ui-kit"
+    }
+    $BumpScript = Join-Path $EffectiveGuikDir "cmake\GuikBumpBuild.cmake"
+    if (Test-Path $BumpScript) {
+        $BumpFlag = if ($NoBump) { "ON" } else { "OFF" }
+        & cmake "-DSRC_DIR=$($RepoRoot -replace '\\', '/')" "-DNO_BUMP=$BumpFlag" -P $BumpScript
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    }
 
-    # Seed workspace .guik-deps from first configure so future -Clean builds stay offline
-    $LocalDepsDir = Join-Path $BuildDir "_deps"
-    if (Test-Path $LocalDepsDir) {
-        foreach ($srcDir in (Get-ChildItem $LocalDepsDir -Directory -Filter "*-src" -ErrorAction SilentlyContinue)) {
-            $target = Join-Path $WorkspaceDeps $srcDir.Name
-            if (-not (Test-Path $target)) {
-                New-Item -ItemType Directory -Force -Path $WorkspaceDeps | Out-Null
-                Copy-Item -Path $srcDir.FullName -Destination $target -Recurse
+    $NeedsConfigure = $Clean -or $Reconfigure -or -not (Test-Path (Join-Path $BuildDir "build.ninja"))
+    if ($NeedsConfigure) {
+        Write-Host "[ege] Configuring preset: $Preset"
+        & cmake @ConfigArgs
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+        # Seed workspace .guik-deps from first configure so future -Clean builds stay offline
+        $LocalDepsDir = Join-Path $BuildDir "_deps"
+        if (Test-Path $LocalDepsDir) {
+            foreach ($srcDir in (Get-ChildItem $LocalDepsDir -Directory -Filter "*-src" -ErrorAction SilentlyContinue)) {
+                $target = Join-Path $WorkspaceDeps $srcDir.Name
+                if (-not (Test-Path $target)) {
+                    New-Item -ItemType Directory -Force -Path $WorkspaceDeps | Out-Null
+                    Copy-Item -Path $srcDir.FullName -Destination $target -Recurse
+                }
             }
         }
     }

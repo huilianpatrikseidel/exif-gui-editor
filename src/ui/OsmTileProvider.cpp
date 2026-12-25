@@ -5,9 +5,7 @@
 
 #include <guik/platform/http_client.hpp>
 
-#ifndef EGE_APP_VERSION
-#define EGE_APP_VERSION "1.0.0"
-#endif
+#include "ege_version.hpp"
 
 #include <fstream>
 #include <limits>
@@ -103,7 +101,7 @@ void OsmTileProvider::requestTile(int z, int x, int y) {
             const std::string url = "https://tile.openstreetmap.org/" +
                 std::to_string(z) + "/" + std::to_string(x) + "/" + std::to_string(y) + ".png";
             guik::HttpRequestOptions httpOpts;
-            httpOpts.user_agent = std::string("ExifGuiEditor/") + EGE_APP_VERSION +
+            httpOpts.user_agent = std::string("ExifGuiEditor/") + ege::appVersionString() +
                 " (+https://github.com/huilianpatrikseidel/exif-gui-editor)";
             httpOpts.timeout_ms = 8000;
             const guik::HttpResponse resp = guik::httpGet(url, httpOpts);

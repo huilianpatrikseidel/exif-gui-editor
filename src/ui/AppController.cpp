@@ -13,9 +13,7 @@
 #include "ui/MetadataPrivacyController.h"
 #include "ui/SessionController.h"
 
-#ifndef EGE_APP_VERSION
-#  define EGE_APP_VERSION "1.0.0.0"
-#endif
+#include "ege_version.hpp"
 
 namespace {
 
@@ -535,11 +533,9 @@ void AppController::setExifToolPath(const std::string& path) {
     onSettingsChanged.emit();
 }
 
-std::string AppController::appVersion() const { return EGE_APP_VERSION; }
+std::string AppController::appVersion() const { return ege::appVersionString(); }
 std::string AppController::buildNumber() const {
-    const std::string v = appVersion();
-    const size_t idx = v.find_last_of('.');
-    return (idx != std::string::npos) ? v.substr(idx + 1) : v;
+    return std::to_string(ege::appBuildNumberValue());
 }
 
 std::string AppController::mapCacheDirectory() const {

@@ -78,15 +78,15 @@ $SplashDll = Join-Path $GuikInnoBin "guik_inno_splash.dll"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 Copy-Item $SplashDll (Join-Path $AssetsDir "guik_inno_splash.dll") -Force
 
-# 3. Resolve full version from CMakeLists.txt + git commit count
+# 3. Resolve full version from CMakeLists.txt + build_number.txt
 $CmakeText = Get-Content (Join-Path $RepoRoot "CMakeLists.txt") -Raw
 if ($CmakeText -match 'project\s*\(\s*ExifGuiEditor\s+VERSION\s+([0-9]+\.[0-9]+\.[0-9]+)') {
     $BaseVersion = $Matches[1]
 } else {
     $BaseVersion = "1.0.0"
 }
-$BuildNum = (& cmake -P (Join-Path $RepoRoot "cmake\PrintBuildNumber.cmake") | Select-Object -Last 1).ToString().Trim()
-if ($BuildNum -notmatch '^\d+$') { throw "Could not resolve build number (got '$BuildNum')." }
+$BuildNum = (Get-Content (Join-Path $RepoRoot "build_number.txt") -Raw).Trim()
+if ($BuildNum -notmatch '^\d+$') { throw "Could not resolve build number from build_number.txt (got '$BuildNum')." }
 $FullVersion = "$BaseVersion.$BuildNum"
 Write-Host "[ege-pkg] Packaging EXIF GUI Editor v$FullVersion (Windows x64)..."
 

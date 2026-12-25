@@ -1,14 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
 
-# Build number = base + commits since anchor (see cmake/BuildNumber.cmake)
-include("${CMAKE_CURRENT_LIST_DIR}/cmake/BuildNumber.cmake")
-ege_resolve_build_number("${CMAKE_CURRENT_SOURCE_DIR}" BUILD_NUMBER)
-# Re-run configure when HEAD moves so every commit yields a new build number.
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/.git/HEAD")
-    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
-        "${CMAKE_CURRENT_SOURCE_DIR}/.git/HEAD" "${CMAKE_CURRENT_SOURCE_DIR}/.git/logs/HEAD")
-endif()
-
 project(ExifGuiEditor VERSION 1.0.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
@@ -53,6 +44,14 @@ set(GUIK_BUILD_MUSIC_WIDGETS OFF CACHE BOOL "" FORCE)
 set(GUIK_BUILD_SHOWCASE OFF CACHE BOOL "" FORCE)
 set(GUIK_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 add_subdirectory("${EGE_GUIK_DIR}" "${CMAKE_BINARY_DIR}/_deps/guik" EXCLUDE_FROM_ALL)
+
+include("${EGE_GUIK_DIR}/cmake/GuikBuildNumber.cmake")
+guik_setup_app_build_number(
+    TARGET ege_version
+    NAMESPACE ege
+    SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}"
+    PROJECT_VERSION "${PROJECT_VERSION}"
+)
 
 # Helper for clean MinGW/MSVC DLL exports + dead-code stripping in Release
 function(ege_configure_library target_name)
@@ -132,7 +131,7 @@ ege_configure_library(egeCommon)
 guik_add_win32_version_resource(egeCommon
     PRODUCT_NAME "EXIF GUI Editor"
     DESCRIPTION "Common Platform, UTF-8 & Localization Runtime"
-    VERSION_BUILD "${BUILD_NUMBER}"
+    VERSION_BUILD "AUTO"
 )
 
 # ---------------------------------------------------------------------------
@@ -153,7 +152,7 @@ ege_configure_library(ExifToolLib)
 guik_add_win32_version_resource(ExifToolLib
     PRODUCT_NAME "EXIF GUI Editor"
     DESCRIPTION "ExifTool Subprocess Engine"
-    VERSION_BUILD "${BUILD_NUMBER}"
+    VERSION_BUILD "AUTO"
 )
 
 # ---------------------------------------------------------------------------
@@ -182,7 +181,7 @@ ege_configure_library(GeoLib)
 guik_add_win32_version_resource(GeoLib
     PRODUCT_NAME "EXIF GUI Editor"
     DESCRIPTION "Offline Geocoding & GPX Engine"
-    VERSION_BUILD "${BUILD_NUMBER}"
+    VERSION_BUILD "AUTO"
 )
 
 # ---------------------------------------------------------------------------
@@ -226,7 +225,7 @@ ege_configure_library(CoreLib)
 guik_add_win32_version_resource(CoreLib
     PRODUCT_NAME "EXIF GUI Editor"
     DESCRIPTION "Core Metadata & Batch Engine"
-    VERSION_BUILD "${BUILD_NUMBER}"
+    VERSION_BUILD "AUTO"
 )
 
 # ---------------------------------------------------------------------------
@@ -253,7 +252,7 @@ ege_configure_library(ImagingLib)
 guik_add_win32_version_resource(ImagingLib
     PRODUCT_NAME "EXIF GUI Editor"
     DESCRIPTION "Image & Video Decoding Engine"
-    VERSION_BUILD "${BUILD_NUMBER}"
+    VERSION_BUILD "AUTO"
 )
 
 set(EGE_GITHUB_OWNER "huilianpatrikseidel" CACHE STRING "GitHub owner or organization for update manifest and App ID")
@@ -335,7 +334,6 @@ add_library(AppLib ${EGE_LIB_TYPE}
 )
 target_compile_definitions(AppLib PRIVATE
     APPLIB_BUILD
-    EGE_APP_VERSION="${PROJECT_VERSION}.${BUILD_NUMBER}"
     EGE_APP_ID="${EGE_APP_ID}"
     EGE_UPDATE_MANIFEST_URL="${EGE_UPDATE_MANIFEST_URL}"
 )
@@ -345,6 +343,7 @@ target_link_libraries(AppLib PUBLIC
     guik::widgets_std
     guik::platform_extras
 )
+target_link_libraries(AppLib PRIVATE ege_version)
 if(WIN32)
     target_link_libraries(AppLib PRIVATE ole32 shell32)
 endif()
@@ -352,7 +351,7 @@ ege_configure_library(AppLib)
 guik_add_win32_version_resource(AppLib
     PRODUCT_NAME "EXIF GUI Editor"
     DESCRIPTION "Application Controllers & Views"
-    VERSION_BUILD "${BUILD_NUMBER}"
+    VERSION_BUILD "AUTO"
 )
 
 # ---------------------------------------------------------------------------
@@ -364,7 +363,7 @@ guik_add_win32_version_resource(ExifGuiEditor
     PRODUCT_NAME "EXIF GUI Editor"
     DESCRIPTION "EXIF GUI Editor"
     ICON_PATH "${CMAKE_CURRENT_SOURCE_DIR}/assets/icons/app-icon.ico"
-    VERSION_BUILD "${BUILD_NUMBER}"
+    VERSION_BUILD "AUTO"
 )
 target_link_libraries(ExifGuiEditor PRIVATE AppLib)
 if(WIN32)

@@ -8,6 +8,9 @@ EXIFTOOL_VERSION="${EXIFTOOL_VERSION:-13.68}"
 
 BASE_VER="$(sed -n 's/.*project(ExifGuiEditor VERSION \([0-9.]*\).*/\1/p' "${REPO_ROOT}/CMakeLists.txt" | head -n1)"
 BASE_VER="${BASE_VER:-1.0.0}"
+if [ "${GUIK_NO_BUMP:-0}" != "1" ] && [ -z "${GUIK_BUILD_NUMBER:-}" ] && [ -f "${GUIK_DIR}/cmake/GuikBumpBuild.cmake" ]; then
+    cmake "-DSRC_DIR=${REPO_ROOT}" -DNO_BUMP=OFF -P "${GUIK_DIR}/cmake/GuikBumpBuild.cmake"
+fi
 BUILD_NUM="$(tr -d '[:space:]' < "${REPO_ROOT}/build_number.txt")"
 FULL_VER="${BASE_VER}.${BUILD_NUM:-1}"
 

@@ -19,28 +19,27 @@ jobs:
     name: Resolve Release Version
     runs-on: ubuntu-latest
     outputs:
+      build_number: ${{ steps.ver.outputs.build_number }}
       version: ${{ steps.ver.outputs.version }}
       full_version: ${{ steps.ver.outputs.full_version }}
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
           path: exif-gui-editor
 
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/gauderio-ui-kit
+          path: gauderio-ui-kit
+          sparse-checkout: scripts
+
       - id: ver
-        shell: pwsh
-        run: |
-          $bn = (& cmake -P "${{ github.workspace }}/exif-gui-editor/cmake/PrintBuildNumber.cmake" | Select-Object -Last 1).ToString().Trim()
-          if ("${{ inputs.version }}" -ne "") {
-            $v = "${{ inputs.version }}".Trim().TrimStart('v', 'V')
-          } elseif ("${{ github.ref_type }}" -eq "tag") {
-            $v = "${{ github.ref_name }}".Trim().TrimStart('v', 'V')
-          } else {
-            $v = "1.0.0.$bn"
-          }
-          $fullV = if ($v -match '^\d+\.\d+\.\d+$') { "$v.$bn" } else { $v }
-          "version=$v" >> $env:GITHUB_OUTPUT
-          "full_version=$fullV" >> $env:GITHUB_OUTPUT
+        env:
+          APP_DIR: ${{ github.workspace }}/exif-gui-editor
+          INPUT_VERSION: ${{ inputs.version }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: bash "${{ github.workspace }}/gauderio-ui-kit/scripts/ci-resolve-build-number.sh"
 
   package-windows:
     name: Windows x64 (Inno Setup 7 + GUIK Shader)
@@ -49,8 +48,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
           path: exif-gui-editor
+
+      - name: Write resolved build number
+        shell: pwsh
+        run: Set-Content -Path "${{ github.workspace }}/exif-gui-editor/build_number.txt" -Value "${{ needs.resolve-version.outputs.build_number }}" -NoNewline
 
       - uses: actions/checkout@v4
         with:
@@ -243,8 +245,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
           path: exif-gui-editor
+
+      - name: Write resolved build number
+        run: echo "${{ needs.resolve-version.outputs.build_number }}" > "${{ github.workspace }}/exif-gui-editor/build_number.txt"
 
       - uses: actions/checkout@v4
         with:
@@ -275,9 +279,6 @@ jobs:
           curl -fsSL https://github.com/harfbuzz/harfbuzz/archive/refs/tags/15.2.0.tar.gz | tar -xz --strip-components=1 -C "${VDIR}/harfbuzz-src"
           curl -fsSL https://github.com/nlohmann/json/archive/refs/tags/v3.12.0.tar.gz | tar -xz --strip-components=1 -C "${VDIR}/nlohmann_json-src"
 
-      - name: Pin build number for Flatpak sandbox (no git history inside)
-        run: echo "${{ needs.resolve-version.outputs.full_version }}" | awk -F. '{print $NF}' > exif-gui-editor/build_number.pin
-
       - name: Build Flatpak Repo & Export Single-File .flatpak Bundle
         run: |
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
@@ -302,7 +303,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
           path: exif-gui-editor
 
       - uses: actions/download-artifact@v4

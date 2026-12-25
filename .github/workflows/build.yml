@@ -6,9 +6,38 @@ on:
   pull_request:
     branches: [ "main", "master" ]
 
+permissions:
+  contents: read
+
 jobs:
+  resolve-version:
+    name: Resolve Build Number
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      build_number: ${{ steps.ver.outputs.build_number }}
+      version: ${{ steps.ver.outputs.version }}
+      full_version: ${{ steps.ver.outputs.full_version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: exif-gui-editor
+
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/gauderio-ui-kit
+          path: gauderio-ui-kit
+          sparse-checkout: scripts
+
+      - id: ver
+        env:
+          APP_DIR: ${{ github.workspace }}/exif-gui-editor
+        run: bash "${{ github.workspace }}/gauderio-ui-kit/scripts/ci-resolve-build-number.sh"
+
   build:
     name: ${{ matrix.os }}
+    needs: [resolve-version]
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -19,6 +48,10 @@ jobs:
     - uses: actions/checkout@v4
       with:
         path: exif-gui-editor
+
+    - name: Write resolved build number
+      shell: bash
+      run: echo "${{ needs.resolve-version.outputs.build_number }}" > "${{ github.workspace }}/exif-gui-editor/build_number.txt"
 
     - name: Checkout gauderio-ui-kit
       uses: actions/checkout@v4
