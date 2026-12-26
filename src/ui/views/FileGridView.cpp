@@ -10,7 +10,7 @@
 namespace ege {
 
 FileGridView::FileGridView(guik::ApplicationContext& app, guik::Widget* parent,
-                           AppController& controller, AsyncThumbnailCache& sharedCache)
+                           AppController& controller, guik::AsyncThumbnailCache& sharedCache)
     : m_app(app)
     , m_ctrl(controller)
     , m_thumbCache(sharedCache) {
@@ -67,15 +67,7 @@ FileGridView::FileGridView(guik::ApplicationContext& app, guik::Widget* parent,
         m_ctrl.reorderFiles(ids, targetIdx);
     });
 
-    m_grid->onVisibleRangeChanged.connect([this](size_t first, size_t last) {
-        m_lastFirst = first;
-        m_lastLast = last;
-        requestVisibleThumbnails(first, last);
-    });
-
-    m_thumbCache.onThumbnailReady.connect([this](uint64_t id, guik::TextureHandle tex, guik::Vec2I pxSize) {
-        m_grid->setItemTexture(id, tex, pxSize);
-    });
+    m_grid->setThumbnailCache(&m_thumbCache);
 
     refreshTexts();
 }
@@ -109,8 +101,6 @@ void FileGridView::rebuildItems() {
     const auto& tok = m_app.tokens();
     std::vector<guik::ThumbnailItem> items;
     items.reserve(visCount);
-    m_visibleIdPaths.clear();
-    m_visibleIdPaths.reserve(visCount);
 
     for (size_t i = 0; i < visCount; ++i) {
         const auto td = model->tileAtVisibleRow(i);
@@ -151,33 +141,13 @@ void FileGridView::rebuildItems() {
                 break;
         }
 
-        // Reuse already-uploaded GPU texture immediately without flicker
-        const auto cached = m_thumbCache.lookupOrRequest(td.id, i < ui::kInitialThumbPrefetch ? td.path : std::string{});
-        item.texture = cached.texture;
-        item.texture_size = cached.pixelSize;
-
-        m_visibleIdPaths.emplace_back(td.id, td.path);
+        item.thumbnail_key = td.path;
+        item.thumbnail_path = td.path;
         items.push_back(std::move(item));
     }
 
     m_grid->setItems(std::move(items));
     m_grid->setSelectedIds(m_ctrl.selectedFileIds(), m_ctrl.selectedFileId(), false);
-    if (visCount > 0) {
-        requestVisibleThumbnails(m_lastFirst, std::min(visCount, std::max<size_t>(m_lastLast, ui::kInitialThumbPrefetch)));
-    }
-}
-
-void FileGridView::requestVisibleThumbnails(size_t first, size_t last) {
-    if (m_visibleIdPaths.empty()) return;
-    const size_t lo = (first >= 4) ? (first - 4) : 0;
-    const size_t hi = std::min(m_visibleIdPaths.size(), last + 8);
-    for (size_t i = lo; i < hi; ++i) {
-        const auto& [id, path] = m_visibleIdPaths[i];
-        const auto cached = m_thumbCache.lookupOrRequest(id, path);
-        if (cached.texture != 0) {
-            m_grid->setItemTexture(id, cached.texture, cached.pixelSize);
-        }
-    }
 }
 
 }  // namespace ege

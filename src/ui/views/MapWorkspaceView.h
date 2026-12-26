@@ -9,7 +9,6 @@
 
 #include <guik/guik.hpp>
 
-#include "ui/AsyncThumbnailCache.h"
 #include "ui/OsmTileProvider.h"
 
 class AppController;
@@ -23,7 +22,7 @@ public:
                      guik::Window* win,
                      guik::Widget* parent,
                      AppController& controller,
-                     AsyncThumbnailCache& sharedCache,
+                     guik::AsyncThumbnailCache& sharedCache,
                      std::function<void()> onRequestOpenExport);
     ~MapWorkspaceView();
 
@@ -34,12 +33,10 @@ public:
     void refreshTexts();
 
 private:
-    void requestVisibleFilmstripThumbs(size_t first, size_t last);
-
     guik::ApplicationContext& m_app;
     guik::Window* m_win = nullptr;
     AppController& m_ctrl;
-    AsyncThumbnailCache& m_thumbCache;
+    guik::AsyncThumbnailCache& m_thumbCache;
     std::function<void()> m_onRequestOpenExport;
 
     guik::Widget* m_root = nullptr;
@@ -71,7 +68,6 @@ private:
     guik::Label* m_summaryLbl = nullptr;
     guik::Button* m_reviewExportBtn = nullptr;
 
-    std::vector<std::pair<uint64_t, std::string>> m_stripIdPaths;
     std::shared_ptr<std::atomic<bool>> m_alive = std::make_shared<std::atomic<bool>>(true);
     bool m_hasCenteredOnce = false;
     bool m_syncing = false;

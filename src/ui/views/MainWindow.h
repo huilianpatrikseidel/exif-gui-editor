@@ -7,8 +7,6 @@
 
 #include <guik/guik.hpp>
 
-#include "ui/AsyncThumbnailCache.h"
-
 class AppController;
 
 namespace ege {
@@ -63,7 +61,7 @@ private:
     guik::Widget* m_galleryRoot = nullptr;
     guik::StatusBar* m_statusBar = nullptr;
 
-    std::unique_ptr<AsyncThumbnailCache> m_thumbCache;
+    std::unique_ptr<guik::AsyncThumbnailCache> m_thumbCache;
     std::unique_ptr<EmptyDropView> m_emptyView;
     std::unique_ptr<FilterBarView> m_filterBar;
     std::unique_ptr<FileGridView> m_fileGrid;

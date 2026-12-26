@@ -9,7 +9,6 @@
 #include <guik/guik.hpp>
 
 #include "imaging/ImageBuffer.h"
-#include "ui/AsyncThumbnailCache.h"
 
 class AppController;
 
@@ -22,7 +21,7 @@ public:
                            guik::Window* win,
                            guik::Widget* parent,
                            AppController& controller,
-                           AsyncThumbnailCache& sharedCache,
+                           guik::AsyncThumbnailCache& sharedCache,
                            std::function<void()> onRequestOpenExport);
     ~WatermarkWorkspaceView();
 
@@ -37,12 +36,11 @@ private:
     void ensureBaseImageLoaded();
     void recompositePreview();
     void destroyPreviewTexture();
-    void requestVisibleFilmstripThumbs(size_t first, size_t last);
 
     guik::ApplicationContext& m_app;
     guik::Window* m_win = nullptr;
     AppController& m_ctrl;
-    AsyncThumbnailCache& m_thumbCache;
+    guik::AsyncThumbnailCache& m_thumbCache;
     std::function<void()> m_onRequestOpenExport;
 
     guik::Widget* m_root = nullptr;
@@ -70,7 +68,6 @@ private:
     guik::Label* m_summaryLbl = nullptr;
     guik::Button* m_reviewExportBtn = nullptr;
 
-    std::vector<std::pair<uint64_t, std::string>> m_stripIdPaths;
     std::string m_loadedPath;
     ImageBuffer m_baseImage;
     guik::TextureHandle m_previewTex = 0;

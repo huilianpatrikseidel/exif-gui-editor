@@ -19,7 +19,7 @@ WatermarkWorkspaceView::WatermarkWorkspaceView(guik::ApplicationContext& app,
                                                guik::Window* win,
                                                guik::Widget* parent,
                                                AppController& controller,
-                                               AsyncThumbnailCache& sharedCache,
+                                               guik::AsyncThumbnailCache& sharedCache,
                                                std::function<void()> onRequestOpenExport)
     : m_app(app)
     , m_win(win)
@@ -90,12 +90,7 @@ WatermarkWorkspaceView::WatermarkWorkspaceView(guik::ApplicationContext& app,
         m_ctrl.setSelectedFileIds(ids, primary);
         ensureBaseImageLoaded();
     });
-    m_filmstrip->onVisibleRangeChanged.connect([this](size_t first, size_t last) {
-        requestVisibleFilmstripThumbs(first, last);
-    });
-    m_thumbCache.onThumbnailReady.connect([this](uint64_t id, guik::TextureHandle tex, guik::Vec2I pxSize) {
-        m_filmstrip->setItemTexture(id, tex, pxSize);
-    });
+    m_filmstrip->setThumbnailCache(&m_thumbCache);
 
     // --- Right: Dedicated Watermark Inspector --------------------------------
     auto* rightPanel = m_root->emplaceChild<guik::Container>(&app);
@@ -275,8 +270,6 @@ void WatermarkWorkspaceView::rebuildFilmstrip() {
 
     std::vector<guik::ThumbnailItem> items;
     items.reserve(n);
-    m_stripIdPaths.clear();
-    m_stripIdPaths.reserve(n);
 
     for (size_t i = 0; i < n; ++i) {
         const auto td = model->tileAtVisibleRow(i);
@@ -296,11 +289,8 @@ void WatermarkWorkspaceView::rebuildFilmstrip() {
             it.badge_bg = tok.color.bg.surface_elevated;
             it.badge_fg = tok.color.text.muted;
         }
-        const auto cached = m_thumbCache.lookupOrRequest(td.id, i < ui::kInitialThumbPrefetch ? td.path : std::string{});
-        it.texture = cached.texture;
-        it.texture_size = cached.pixelSize;
-
-        m_stripIdPaths.emplace_back(td.id, td.path);
+        it.thumbnail_key = td.path;
+        it.thumbnail_path = td.path;
         items.push_back(std::move(it));
     }
     m_filmstrip->setItems(std::move(items));
@@ -314,19 +304,6 @@ void WatermarkWorkspaceView::syncSelection() {
         m_filmstrip->scrollToId(m_ctrl.selectedFileId());
     }
     if (m_active) ensureBaseImageLoaded();
-}
-
-void WatermarkWorkspaceView::requestVisibleFilmstripThumbs(size_t first, size_t last) {
-    if (m_stripIdPaths.empty()) return;
-    const size_t lo = (first >= 2) ? (first - 2) : 0;
-    const size_t hi = std::min(m_stripIdPaths.size(), last + 4);
-    for (size_t i = lo; i < hi; ++i) {
-        const auto& [id, path] = m_stripIdPaths[i];
-        const auto cached = m_thumbCache.lookupOrRequest(id, path);
-        if (cached.texture != 0) {
-            m_filmstrip->setItemTexture(id, cached.texture, cached.pixelSize);
-        }
-    }
 }
 
 void WatermarkWorkspaceView::ensureBaseImageLoaded() {

@@ -244,9 +244,9 @@ add_library(ImagingLib ${EGE_LIB_TYPE}
 )
 target_compile_definitions(ImagingLib PRIVATE IMAGINGLIB_BUILD)
 target_include_directories(ImagingLib PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/third_party/stb")
-target_link_libraries(ImagingLib PUBLIC egeCommon guik::render_sdf)
+target_link_libraries(ImagingLib PUBLIC egeCommon guik::render_sdf guik::platform_extras)
 if(WIN32)
-    target_link_libraries(ImagingLib PRIVATE ole32 shell32 gdi32 user32 mfplat mfreadwrite mfuuid)
+    target_link_libraries(ImagingLib PRIVATE gdi32 user32)
 endif()
 ege_configure_library(ImagingLib)
 guik_add_win32_version_resource(ImagingLib
@@ -299,8 +299,6 @@ add_library(AppLib ${EGE_LIB_TYPE}
     src/ui/SessionController.cpp
     src/ui/AppController.h
     src/ui/AppController.cpp
-    src/ui/AsyncThumbnailCache.h
-    src/ui/AsyncThumbnailCache.cpp
     src/ui/OsmTileProvider.h
     src/ui/OsmTileProvider.cpp
     src/ui/views/EmptyDropView.h

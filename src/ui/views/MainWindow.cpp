@@ -35,7 +35,7 @@ MainWindow::MainWindow(guik::ApplicationContext& app, AppController& controller,
                        bool headlessOffscreen)
     : m_app(app)
     , m_ctrl(controller)
-    , m_thumbCache(std::make_unique<AsyncThumbnailCache>(app))
+    , m_thumbCache(std::make_unique<guik::AsyncThumbnailCache>(app))
     , m_headlessOffscreen(headlessOffscreen) {
     // Configure app brand accent once; guik::ThemeManager preserves it across Dark <-> Light fades.
     m_app.theme().setAccentColor(guik::Color::fromHex(ui::kBrandAccentHex));
