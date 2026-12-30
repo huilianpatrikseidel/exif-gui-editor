@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "appId": "{8E4A2B1C-6D39-4F0E-B122-9A5C7E8D0101}",
+  "legacyInnoAppId": "{7C3E1F4A-2B58-4D0E-9A61-5E8C7B2D93F1}",
+  "appName": "EXIF GUI Editor",
+  "brandTitle": "exif gui editor",
+  "version": "1.0.0.150",
+  "publisher": "Huilian Patrik Seidel",
+  "executable": "ExifGuiEditor.exe",
+  "outputFile": "../dist/ExifGuiEditor_Setup.exe",
+  "privileges": "choice",
+  "defaultScope": "all",
+  "branding": {
+    "accentColor": "#2B64EB",
+    "backdropPattern": "AutoByAccentHue",
+    "initialTheme": "system",
+    "iconIco": "../assets/icons/app-icon.ico"
+  },
+  "license": {
+    "file": "../LICENSE.txt"
+  },
+  "shortcuts": {
+    "startMenu": true,
+    "desktopDefault": false
+  },
+  "processCheck": {
+    "executables": ["ExifGuiEditor.exe"],
+    "useRestartManager": true
+  },
+  "compression": {
+    "level": 9,
+    "extreme": true,
+    "dictMb": 64,
+    "enableBcj": true,
+    "targetArch": "x64"
+  },
+  "components": [
+    {
+      "id": "core",
+      "name": { "pt-BR": "Aplicativo Principal", "en-US": "Main Application" },
+      "required": true,
+      "defaultSelected": true,
+      "sourceDir": "../Deploy",
+      "destDir": "{InstallDir}"
+    }
+  ]
+}
